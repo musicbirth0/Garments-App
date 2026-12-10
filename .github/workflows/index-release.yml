@@ -1,0 +1,72 @@
+name: Update Android release manifest
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to validate
+        required: true
+        type: string
+
+permissions:
+  contents: write
+concurrency:
+  group: garments-release-manifest
+  cancel-in-progress: false
+
+jobs:
+  validate-and-index:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate signed APK and prepare update metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$RELEASE_TAG" --repo "$REPO" --json isDraft,isPrerelease,body,assets > /tmp/release.json
+          jq -e '.isDraft == false and .isPrerelease == false' /tmp/release.json >/dev/null
+          gh release download "$RELEASE_TAG" --repo "$REPO" --pattern Garments-App.apk --dir /tmp/garments-release
+          apk=/tmp/garments-release/Garments-App.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/aapt" ]]; then sdkmanager "build-tools;35.0.0"; fi
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > /tmp/signers.txt
+          signer="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/signers.txt)"
+          [[ "$signer" =~ ^[0-9a-fA-F]{64}$ ]]
+          "$tools/aapt" dump badging "$apk" > /tmp/badging.txt
+          sha="$(sha256sum "$apk" | cut -d' ' -f1)"
+          export APK_SHA="$sha" APK_SIGNER="$signer"
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          p = pathlib.Path('update.json')
+          old = json.loads(p.read_text())
+          badging = pathlib.Path('/tmp/badging.txt').read_text()
+          m = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging, re.M)
+          assert m and m[1] == 'com.garments.app', 'Unexpected application ID'
+          assert 'application-debuggable' not in badging, 'Debug APK rejected'
+          code, name = int(m[2]), m[3]
+          assert 0 < code <= 2147483647 and code > old['versionCode'], 'Version code must increase'
+          signer = os.environ['APK_SIGNER'].lower()
+          assert not old.get('signerSha256') or old['signerSha256'] == signer, 'Signing certificate changed'
+          release = json.loads(pathlib.Path('/tmp/release.json').read_text())
+          assets = [a for a in release['assets'] if a['name'] == 'Garments-App.apk']
+          assert len(assets) == 1 and assets[0]['size'] <= 200 * 1024 * 1024, 'Invalid APK asset'
+          url = 'https://github.com/' + os.environ['REPO'] + '/releases/download/' + os.environ['RELEASE_TAG'] + '/Garments-App.apk'
+          p.write_text(json.dumps(dict(versionCode=code,versionName=name,apkUrl=url,sha256=os.environ['APK_SHA'],signerSha256=signer,releaseNotes=(release.get('body') or '')[:3000]), indent=2, ensure_ascii=False)+'\n')
+          PY
+      - name: Publish update metadata
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          git commit -m "Index verified Garments App release"
+          git push origin HEAD:main
