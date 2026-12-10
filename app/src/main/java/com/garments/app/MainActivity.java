@@ -1,125 +1,136 @@
 package com.garments.app;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.app.*;
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.*;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.view.View;
-import android.view.ViewGroup;
+import android.provider.MediaStore;
+import android.view.*;
 import android.widget.*;
-import androidx.core.content.FileProvider;
 import org.json.*;
-import java.io.File;
-import java.math.BigDecimal;
-import java.text.NumberFormat;
-import java.util.Locale;
-import java.util.UUID;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ExecutorService;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
-    private final int INK=0xff17382f, GREEN=0xff176b59, BG=0xfff3f6f3, MUTED=0xff54685e;
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private SharedPreferences prefs;
-    private JSONArray items=new JSONArray();
-    private LinearLayout list;
-    private TextView summary, updateStatus;
-    private Button updateButton;
-    private EditText search;
-    private Updates.Release available;
-    private File pendingApk;
-    private boolean busy=false;
-    private final NumberFormat rupees=NumberFormat.getCurrencyInstance(new Locale("en","IN"));
-
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        prefs=getSharedPreferences("inventory_v1", MODE_PRIVATE);
-        try { items=new JSONArray(prefs.getString("items","[]")); }
-        catch(JSONException e) { new AlertDialog.Builder(this).setTitle("Inventory data could not be read").setMessage("Your stored data has not been overwritten.").setPositiveButton("Close",(d,w)->finish()).show(); return; }
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(BG);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20),dp(16),dp(20),dp(24));
-        scroll.addView(root); setContentView(scroll);
-        root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bar;
-            if(android.os.Build.VERSION.SDK_INT>=30){bar=insets.getInsets(android.view.WindowInsets.Type.systemBars());v.setPadding(dp(20)+bar.left,dp(16)+bar.top,dp(20)+bar.right,dp(24)+bar.bottom);}
-            return insets;
-        });
-        TextView eyebrow=label("INVENTORY  /  Cloth 'O' Fit",12,MUTED); root.addView(eyebrow);
-        TextView title=label("Your stock, organized.",29,INK); title.setTypeface(null,Typeface.BOLD); root.addView(title);
-        summary=label("",17,INK); summary.setPadding(dp(16),dp(18),dp(16),dp(18)); summary.setBackground(bg(0xffdcece4,14)); add(root,summary,14);
-        Button addButton=button("+  Add garment",true); add(root,addButton,12); addButton.setOnClickListener(v->editItem(-1));
-        search=new EditText(this); search.setSingleLine(true); search.setTextSize(16); search.setHint("Search name, SKU or size"); search.setPadding(dp(12),dp(8),dp(12),dp(8)); search.setBackground(bg(Color.WHITE,12)); add(root,search,12);
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int b,int c){render();} public void afterTextChanged(Editable e){}});
-        list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); add(root,list,12);
-        LinearLayout update=new LinearLayout(this); update.setOrientation(LinearLayout.VERTICAL); update.setPadding(dp(16),dp(14),dp(16),dp(14)); update.setBackground(bg(Color.WHITE,14)); add(root,update,18);
-        TextView uTitle=label("App updates",18,INK); uTitle.setTypeface(null,Typeface.BOLD); update.addView(uTitle);
-        updateStatus=label("Version "+Updates.currentName(this)+" • Ready to check",14,MUTED); add(update,updateStatus,6);
-        updateButton=button("Check for updates",false); add(update,updateButton,6);
-        updateButton.setOnClickListener(v->{if(pendingApk!=null)install();else if(available!=null)download();else check(true);});
-        render(); check(false);
-    }
+    private static final int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb, PURPLE=0xff792ac5;
+    private static final int ITEM=101,VENDOR=102,PHOTO=103;
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private SQLiteDatabase db;
+    private LinearLayout root, body;
+    private TextView status;
+    private EditText vendor, category, rate, design, fabric, notes;
+    private ImageView photoView;
+    private Bitmap photo;
+    private String page="Home";
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        getWindow().setStatusBarColor(0xff211036);
+        getWindow().setNavigationBarColor(0xff211036);
+        db=openOrCreateDatabase("cloth_fit_v1.db",MODE_PRIVATE,null);
+        db.execSQL("CREATE TABLE IF NOT EXISTS items (code TEXT PRIMARY KEY, data TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
+        show("Home");
+    }
+    private GradientDrawable glass(boolean accent){
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffa34ee5,0xff5820a0}:new int[]{0xff543c72,0xff302145});
+        d.setCornerRadius(dp(17));d.setStroke(dp(1),0xff9475b6);return d;
+    }
+    private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
-    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(primary?Color.WHITE:GREEN);b.setBackground(bg(primary?GREEN:0xffe6f1eb,10));b.setMinHeight(dp(48));b.setPadding(dp(12),dp(6),dp(12),dp(6));return b;}
-    private void add(LinearLayout parent,View child,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);parent.addView(child,p);}
-    private void render(){
-        list.removeAllViews(); long units=0;BigDecimal value=BigDecimal.ZERO;int matches=0;
-        String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
-        for(int i=0;i<items.length();i++){
-            JSONObject a=items.optJSONObject(i);if(a==null)continue;
-            int stock=a.optInt("stock");BigDecimal price=new BigDecimal(a.optString("price","0"));units+=stock;value=value.add(price.multiply(BigDecimal.valueOf(stock)));
-            String name=a.optString("name"),sku=a.optString("sku"),size=a.optString("size");
-            if(!(name+" "+sku+" "+size).toLowerCase(Locale.ROOT).contains(q))continue;
-            matches++; final int index=i;
-            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(14),dp(14),dp(14),dp(14));row.setBackground(bg(Color.WHITE,12));
-            TextView heading=label(name,18,INK);heading.setTypeface(null,Typeface.BOLD);row.addView(heading);
-            add(row,label("SKU: "+sku+"   •   Size: "+size,14,MUTED),5);
-            add(row,label(stock+" in stock   •   "+rupees.format(price)+" / item",15,GREEN),5);
-            Button edit=button("Edit / delete",false);add(row,edit,8);edit.setOnClickListener(v->editItem(index));add(list,row,8);
-        }
-        summary.setText(items.length()+" styles  •  "+units+" units\nStock value: "+rupees.format(value));
-        if(matches==0){TextView empty=label(items.length()==0?"No garments yet. Add your first item to start tracking stock.":"No matching garments.",16,MUTED);empty.setPadding(dp(10),dp(20),dp(10),dp(20));add(list,empty,4);}
+    private void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
+    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackground(glass(true));b.setMinHeight(dp(48));b.setOnClickListener(v->a.run());return b;}
+    private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(glass(false));TextView t=label(title,19,WHITE);t.setTypeface(null,Typeface.BOLD);c.addView(t);add(c,label(subtitle,14,MUTED),5);add(body,c,12);return c;}
+    private void show(String p){
+        page=p;root=vertical();root.setPadding(dp(16),dp(12),dp(16),dp(12));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff27123f,0xff48216a,0xff19142f}));
+        root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(16)+i.left,dp(12)+i.top,dp(16)+i.right,dp(12)+i.bottom);}return in;});
+        TextView brand=label("Cloth ‘O’ Fit",29,WHITE);brand.setTypeface(null,Typeface.BOLD);root.addView(brand);
+        add(root,label(p+"  •  Garment sample management",14,MUTED),3);
+        ScrollView sc=new ScrollView(this);body=vertical();body.setPadding(0,dp(6),0,dp(14));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav=new LinearLayout(this);nav.setBackground(glass(false));
+        for(String n:new String[]{"Home","Samples","Barcode","Masters"}){TextView t=label(n,13,n.equals(p)?WHITE:MUTED);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(17),0,dp(17));t.setOnClickListener(v->show(n));nav.addView(t,new LinearLayout.LayoutParams(0,-2,1));}
+        root.addView(nav);setContentView(root);
+        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;}
     }
-    private EditText field(LinearLayout p,String hint,String value,int type){EditText e=new EditText(this);e.setHint(hint);e.setSingleLine(true);e.setInputType(type);e.setText(value);p.addView(e);return e;}
-    private void editItem(int index){
-        JSONObject old=index>=0?items.optJSONObject(index):new JSONObject(); if(old==null)return;
-        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(22),dp(8),dp(22),dp(8));
-        EditText name=field(form,"Garment name",old.optString("name"),1),sku=field(form,"SKU / product code",old.optString("sku"),1),size=field(form,"Size",old.optString("size"),1),stock=field(form,"Quantity",old.optString("stock"),2),price=field(form,"Unit price (INR)",old.optString("price"),8194);
-        ScrollView sc=new ScrollView(this);sc.addView(form);
-        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(index<0?"Add garment":"Edit garment").setView(sc).setNegativeButton("Cancel",null).setPositiveButton("Save",null);
-        if(index>=0)b.setNeutralButton("Delete",(d,w)->new AlertDialog.Builder(this).setTitle("Delete this garment?").setMessage(old.optString("name")).setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->{items.remove(index);save();}).show());
-        AlertDialog dialog=b.create();dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
-            try{
-                String n=name.getText().toString().trim(),s=sku.getText().toString().trim(),z=size.getText().toString().trim();
-                if(n.isEmpty()||s.isEmpty()||z.isEmpty())throw new IllegalArgumentException("Name, SKU and size are required.");
-                int qty=Integer.parseInt(stock.getText().toString().trim());BigDecimal p=new BigDecimal(price.getText().toString().trim());
-                if(qty<0||qty>100000000||p.signum()<0||p.scale()>2||p.compareTo(new BigDecimal("100000000"))>0)throw new IllegalArgumentException("Enter a valid non-negative quantity and price (up to 2 decimal places).");
-                for(int i=0;i<items.length();i++){JSONObject a=items.optJSONObject(i);if(i!=index&&a!=null&&s.equalsIgnoreCase(a.optString("sku"))&&z.equalsIgnoreCase(a.optString("size")))throw new IllegalArgumentException("This SKU and size already exist.");}
-                JSONObject item=new JSONObject().put("id",old.optString("id",UUID.randomUUID().toString())).put("name",n).put("sku",s).put("size",z).put("stock",qty).put("price",p.toPlainString());
-                if(index<0)items.put(item);else items.put(index,item);save();dialog.dismiss();
-            }catch(Exception e){Toast.makeText(this,e instanceof NumberFormatException?"Enter valid quantity and price.":e.getMessage(),Toast.LENGTH_LONG).show();}
-        }));dialog.show();
+    private long count(String table){return android.database.DatabaseUtils.queryNumEntries(db,table);}
+    private void home(){
+        card("Welcome","Your garment workspace • Offline ready");
+        card("Item Master",count("items")+" indexed items").setOnClickListener(v->show("Barcode"));
+        card("Vendor Master",count("vendors")+" records").setOnClickListener(v->show("Masters"));
+        card("Total Samples",count("samples")+" locally saved samples").setOnClickListener(v->show("Samples"));
+        add(body,button("+ Add New Sample",()->show("New Sample")),16);
+        card("Master data","Import CSV files from Google Drive using the Android file picker.").setOnClickListener(v->show("Masters"));
     }
-    private void save(){if(!prefs.edit().putString("items",items.toString()).commit())Toast.makeText(this,"Could not save inventory",Toast.LENGTH_LONG).show();render();}
-    private void status(String s,boolean enable){updateStatus.setText(s);updateButton.setEnabled(enable);}
-    private void check(boolean manual){
-        if(busy)return;busy=true;status("Checking GitHub for updates…",false);
-        worker.execute(()->{try{Updates.Release r=Updates.check(this);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy=false;available=r;updateButton.setText(r==null?"Check for updates":"Download version "+r.name);status(r==null?"Version "+Updates.currentName(this)+" • No newer release":"Version "+r.name+" is available",true);if(r!=null)new AlertDialog.Builder(this).setTitle("Update available: "+r.name).setMessage(r.notes.isEmpty()?"A newer version is ready.":r.notes).setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->download()).show();});}catch(Exception e){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy=false;status("Update check unavailable. Try again later.",true);});}});
+    private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));add(body,e,10);return e;}
+    private void barcode(){
+        card("Barcode lookup","Type or paste an item barcode. USB and Bluetooth keyboard-style scanners can enter it here.");
+        EditText code=field("Enter barcode / item code");code.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        LinearLayout results=vertical();
+        Runnable lookup=()->{results.removeAllViews();String key=code.getText().toString().trim();if(key.isEmpty())return;
+            try(Cursor c=db.rawQuery("SELECT data FROM items WHERE code=?",new String[]{key})){
+                if(!c.moveToFirst()){add(results,label("Item not found. Import or refresh the Item Master.",16,MUTED),15);return;}
+                JSONObject item=new JSONObject(c.getString(0));Iterator<String> k=item.keys();
+                while(k.hasNext()){String n=k.next();TextView t=label(n+"   •   "+item.optString(n),16,WHITE);t.setPadding(dp(13),dp(12),dp(13),dp(12));t.setBackground(glass(false));add(results,t,6);}
+            }catch(Exception e){add(results,label("Lookup failed: "+e.getMessage(),14,MUTED),8);}
+        };
+        add(body,button("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
     }
-    private void download(){if(busy||available==null)return;busy=true;Updates.Release r=available;status("Downloading and verifying update…",false);
-        worker.execute(()->{try{File f=Updates.download(this,r,percent->runOnUiThread(()->{if(!isDestroyed())updateStatus.setText("Downloading update: "+percent+"%");}));runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy=false;pendingApk=f;updateButton.setText("Install verified update");status("Update verified. Android will ask for approval.",true);install();});}catch(Exception e){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy=false;status("Update rejected or download failed: "+e.getMessage(),true);});}});
+    private void masters(){
+        card("Item Master",count("items")+" barcode records");
+        add(body,button("Import Item Master CSV",()->pick(ITEM)),8);
+        card("Vendor Master",count("vendors")+" vendor records");
+        add(body,button("Import Vendor Master CSV",()->pick(VENDOR)),8);
+        status=label("Choose a CSV from Google Drive or local storage. Imports replace the selected master only after successful parsing.",14,MUTED);add(body,status,16);
     }
-    private void install(){if(pendingApk==null)return;if(!getPackageManager().canRequestPackageInstalls()){
-        new AlertDialog.Builder(this).setTitle("Installation permission required").setMessage("Android has not authorized this app to request APK installation. Only continue if you trust this official update. If your device administrator restricts installations, leave the setting unchanged.").setNegativeButton("Cancel",null).setPositiveButton("Android settings",(d,w)->{try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}catch(Exception e){Toast.makeText(this,"Installation settings unavailable",Toast.LENGTH_LONG).show();}}).show();return;}
-        try{Uri uri=FileProvider.getUriForFile(this,getPackageName()+".updates",pendingApk);Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){Toast.makeText(this,"Android installer unavailable",Toast.LENGTH_LONG).show();}
+    private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,req);}
+    private void newSample(){
+        photo=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
+        add(body,button("Capture garment photo",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}}),8);
+        vendor=field("Vendor name");category=field("Product category");rate=field("Rate (INR)");rate.setInputType(8194);design=field("Design number");fabric=field("Fabric");notes=field("Notes");
+        add(body,button("Save Sample",()->saveSample()),16);
     }
-    @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
+    private void saveSample(){
+        if(vendor.getText().toString().trim().isEmpty()||design.getText().toString().trim().isEmpty()){toast("Vendor and design number are required");return;}
+        try{
+            JSONObject o=new JSONObject();o.put("Vendor",vendor.getText());o.put("Category",category.getText());o.put("Rate",rate.getText());o.put("Design",design.getText());o.put("Fabric",fabric.getText());o.put("Notes",notes.getText());o.put("Created",System.currentTimeMillis());
+            if(photo!=null){File f=new File(getFilesDir(),UUID.randomUUID()+".jpg");try(FileOutputStream out=new FileOutputStream(f)){photo.compress(Bitmap.CompressFormat.JPEG,85,out);}o.put("Photo",f.getAbsolutePath());}
+            ContentValues cv=new ContentValues();cv.put("data",o.toString());db.insertOrThrow("samples",null,cv);show("Samples");
+        }catch(Exception e){toast("Save failed: "+e.getMessage());}
+    }
+    private void samples(){
+        add(body,button("+ Add New Sample",()->show("New Sample")),10);
+        try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC LIMIT 200",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));LinearLayout v=card(o.optString("Design"),o.optString("Vendor")+" • "+o.optString("Category")+" • ₹"+o.optString("Rate"));if(o.has("Photo")){ImageView im=new ImageView(this);im.setAdjustViewBounds(true);im.setMaxHeight(dp(150));im.setImageURI(Uri.fromFile(new File(o.optString("Photo"))));add(v,im,8);}}}catch(Exception e){toast(e.getMessage());}
+    }
+    @Override protected void onActivityResult(int req,int result,Intent data){
+        super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null)return;
+        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null)photoView.setImageBitmap(photo);}return;}
+        if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
+    }
+    private static List<String> csvRow(PushbackReader r)throws IOException{
+        ArrayList<String> a=new ArrayList<>();StringBuilder s=new StringBuilder();boolean quote=false,any=false;int x;
+        while((x=r.read())!=-1){any=true;char ch=(char)x;if(ch=='"'){if(quote){int next=r.read();if(next=='"')s.append('"');else{quote=false;if(next!=-1)r.unread(next);}}else if(s.length()==0)quote=true;else s.append(ch);}
+            else if(!quote&&ch==','){a.add(s.toString());s.setLength(0);}
+            else if(!quote&&(ch=='\n'||ch=='\r')){if(ch=='\r'){int next=r.read();if(next!=-1&&next!='\n')r.unread(next);}a.add(s.toString());return a;}else s.append(ch);}
+        if(quote)throw new IOException("Unclosed quoted CSV field");if(!any)return null;a.add(s.toString());return a;
+    }
+    private void importCsv(Uri uri,int req){
+        String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
+        try(InputStream in=getContentResolver().openInputStream(uri);PushbackReader r=new PushbackReader(new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8)),1)){
+            List<String> h=csvRow(r);if(h==null)throw new IOException("Empty file");h.set(0,h.get(0).replace("\ufeff",""));int key=-1;
+            if(req==ITEM){for(int i=0;i<h.size();i++){String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")){key=i;break;}}if(key<0)for(int i=0;i<h.size();i++)if(h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","").equals("itemcode")){key=i;break;}if(key<0)throw new IOException("CSV needs a Barcode or Item Code column");}
+            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=row.get(key).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
+            success=true;message="Imported "+n+" records";
+        }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
+        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&page.equals("Masters"))show("Masters");if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});
+    }
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
 }
