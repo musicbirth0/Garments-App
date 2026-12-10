@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
             if(android.os.Build.VERSION.SDK_INT>=30){bar=insets.getInsets(android.view.WindowInsets.Type.systemBars());v.setPadding(dp(20)+bar.left,dp(16)+bar.top,dp(20)+bar.right,dp(24)+bar.bottom);}
             return insets;
         });
-        TextView eyebrow=label("INVENTORY  /  GARMENTS APP",12,MUTED); root.addView(eyebrow);
+        TextView eyebrow=label("INVENTORY  /  Cloth 'O' Fit",12,MUTED); root.addView(eyebrow);
         TextView title=label("Your stock, organized.",29,INK); title.setTypeface(null,Typeface.BOLD); root.addView(title);
         summary=label("",17,INK); summary.setPadding(dp(16),dp(18),dp(16),dp(18)); summary.setBackground(bg(0xffdcece4,14)); add(root,summary,14);
         Button addButton=button("+  Add garment",true); add(root,addButton,12); addButton.setOnClickListener(v->editItem(-1));

@@ -1,4 +1,4 @@
-# Garments App
+# Cloth 'O' Fit
 
 Android 9+ inventory starter. Stock records are stored on the device; this repository is public and must not contain customer records, secrets or signing keys.
 
