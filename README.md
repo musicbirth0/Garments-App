@@ -1,20 +1,13 @@
 # Garments App
 
-Public distribution repository for official Android APK updates. No APK is available yet.
+Android 9+ inventory starter. Stock records are stored on the device; this repository is public and must not contain customer records, secrets or signing keys.
 
-## Releases
+## Cloud builds
 
-Official downloads will be available on the [Releases page](https://github.com/musicbirth0/Garments-App/releases).
+The [Actions page](https://github.com/musicbirth0/Garments-App/actions) shows automatic Gradle builds on standard hosted runners. Each successful build produces a debug test APK and an unsigned production APK. Test APKs use a separate application ID and are not official updates. They may use different debug certificates on subsequent runs. Use sample data only.
 
-The planned in-app updater will check for newer versions over HTTPS. Each release must have an increasing Android versionCode, the same application ID and a compatible signing certificate. Android requires the user's approval to install an update.
+The production app needs a consistent private release signing key. Sign and test it before publishing it as Garments-App.apk on a stable GitHub Release. The release-indexing workflow validates the APK and updates update.json. No official release has been published yet.
 
-## Release process
+## Local development
 
-1. Build and test the application from its source project.
-2. Sign the APK using the existing release signing key.
-3. Publish the APK, version metadata and release notes to GitHub Releases.
-4. Verify that an existing installation detects and installs the update without losing data.
-
-Automatic builds and update checks will be configured once the Android source project and release signing setup are available.
-
-Do not store signing keys, credentials, customer records or confidential business data in this public repository.
+Open this repository in Android Studio with JDK 17, SDK 35 and Gradle 8.9. The source is public for cloud builds. Do not store sensitive business data or signing credentials here.
