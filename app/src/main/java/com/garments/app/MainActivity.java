@@ -56,31 +56,55 @@ public class MainActivity extends Activity {
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
-    private GradientDrawable glass(boolean accent){
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffaa4be0,0xff7625b9,0xff591b95}:light?new int[]{0xfffefcff,0xfff0e6fa}:new int[]{0xff61497d,0xff3e2a55,0xff30203f});
-        d.setCornerRadius(dp(20));d.setStroke(dp(1),light&&!accent?0xffd9c9e8:0xff9475b6);return d;
+    private static final int TEAL=0xff00877f;
+    private int surface(){return light?0xffffffff:0xff172c3c;}
+    private int outline(){return light?0xffdce5ea:0xff304859;}
+    private GradientDrawable panel(int fill,int edge,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
+    private GradientDrawable glass(boolean accent){return accent?panel(TEAL,0,13):panel(surface(),outline(),16);}
+    private android.graphics.drawable.Drawable ripple(int fill,int border,int radius){
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2275cfc5),panel(fill,border,radius),null);
+    }
+    private TextView heading(String text,int size){TextView t=label(text,size,WHITE);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
+    private void section(String text){add(body,heading(text,17),22);}
+    private Button secondary(String text,Runnable action){Button b=button(text,action);b.setTextColor(WHITE);b.setBackground(ripple(surface(),outline(),12));return b;}
+    private Button selector(String text,Runnable action){Button b=secondary(text+"   ›",action);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);b.setPadding(dp(16),dp(10),dp(14),dp(10));return b;}
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
     private void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
-    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTypeface(null,Typeface.BOLD);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),glass(true),null));b.setMinHeight(dp(54));b.setElevation(dp(3));b.setOnClickListener(v->a.run());return b;}
-    private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(glass(false));TextView t=label(title,19,WHITE);t.setTypeface(null,Typeface.BOLD);c.addView(t);add(c,label(subtitle,14,MUTED),5);add(body,c,12);return c;}
+    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(TEAL,0,12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setElevation(0);b.setOnClickListener(v->a.run());return b;}
+    private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.addView(heading(title,18));TextView detail=label(subtitle,13,MUTED);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
     private void show(String p){
-        page=p;WHITE=light?0xff28183d:0xfffaf4ff;MUTED=light?0xff665478:0xffd5c5eb;root=vertical();root.setPadding(dp(16),dp(12),dp(16),dp(12));
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,light?new int[]{0xfff8f2ff,0xffe9d9f7,0xfff6f0fc}:new int[]{0xff150d29,0xff382052,0xff20112f}));
-        root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(16)+i.left,dp(12)+i.top,dp(16)+i.right,dp(12)+i.bottom);}return in;});
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView menu=label(p.equals("Home")?"☰":"‹",27,WHITE);menu.setPadding(dp(4),0,dp(16),0);menu.setOnClickListener(v->{if(p.equals("Home"))show("More");else show("Home");});top.addView(menu);
-        TextView brand=label(p.equals("Home")?"Cloth ‘O’ Fit":p,23,WHITE);brand.setTypeface(null,Typeface.BOLD);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView bell=label("♧",24,WHITE);bell.setContentDescription("Master refresh status");bell.setOnClickListener(v->show("Masters"));top.addView(bell);root.addView(top);
-        ScrollView sc=new ScrollView(this);body=vertical();body.setPadding(0,dp(6),0,dp(14));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=new LinearLayout(this);nav.setBackground(glass(false));nav.setPadding(dp(5),dp(5),dp(5),dp(5));nav.setElevation(dp(8));
-        String[] names={"Home","Samples","Barcode","Masters","More"};
-        String[] icons={"⌂","◇","▥","▱","•••"};
-        for(int j=0;j<names.length;j++){String n=names[j];LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(7),0,dp(7));if(n.equals(p))tab.setBackground(glass(true));IconView ic=new IconView(j,n.equals(p)?Color.WHITE:WHITE);tab.addView(ic,new LinearLayout.LayoutParams(dp(25),dp(25)));TextView t=label(n,11,n.equals(p)?Color.WHITE:MUTED);t.setGravity(Gravity.CENTER);tab.addView(t);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
+        page=p;WHITE=light?0xff142a38:0xffeef5f8;MUTED=light?0xff536b79:0xffaec2cd;
+        getWindow().setStatusBarColor(0xff0b2030);getWindow().setNavigationBarColor(0xff0b2030);
+        root=vertical();root.setBackgroundColor(light?0xfff1f5f8:0xff0d202e);
+        root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(i.left,i.top,i.right,i.bottom);}return in;});
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff0b2030);top.setPadding(dp(18),dp(12),dp(18),dp(12));
+        if(p.equals("Home")){ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.garments_launcher);top.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));}
+        else{TextView back=label("‹",32,Color.WHITE);back.setGravity(Gravity.CENTER);back.setContentDescription("Back to home");back.setOnClickListener(v->show("Home"));top.addView(back,new LinearLayout.LayoutParams(dp(36),dp(40)));}
+        TextView brand=label(p.equals("Home")?"Cloth ‘O’ Fit":p.equals("Barcode")?"Barcode Master":p.equals("Masters")?"Masters & Sync":p,20,Color.WHITE);brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));brand.setPadding(dp(10),0,0,0);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        IconView sync=new IconView(6,0xff68d9cd);sync.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);sync.setContentDescription("Masters and sync");sync.setOnClickListener(v->show("Masters"));top.addView(sync,new LinearLayout.LayoutParams(dp(27),dp(27)));root.addView(top);
+        ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);body=vertical();body.setPadding(dp(18),dp(10),dp(18),dp(24));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav=new LinearLayout(this);nav.setBackgroundColor(0xff0b2030);nav.setPadding(dp(5),dp(6),dp(5),dp(6));
+        String[] names={"Home","Barcode","Samples","Masters","More"};String[] titles={"Home","Scan","Samples","Masters","More"};int[] kinds={0,2,1,3,4};
+        for(int j=0;j<names.length;j++){String n=names[j];boolean active=n.equals(p)||(p.equals("New Sample")&&n.equals("Samples"));int ink=active?0xff62e3d3:0xff9eb3c1;LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(6),0,dp(5));if(active)tab.setBackground(panel(0xff193b48,0,12));IconView ic=new IconView(kinds[j],ink);tab.addView(ic,new LinearLayout.LayoutParams(dp(23),dp(23)));TextView t=label(titles[j],11,ink);t.setGravity(Gravity.CENTER);add(tab,t,3);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
         root.addView(nav);setContentView(root);root.requestApplyInsets();
-        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":card("Cloth ‘O’ Fit","Offline sample workspace");add(body,button(light?"Switch to dark theme":"Switch to light theme",()->{light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");}),12);add(body,button("Masters & Sync",()->show("Masters")),12);card("App updates","Installed version "+Updates.currentName(this));add(body,button("Check for updates",()->checkUpdates(true)),8);break;}
-        body.setAlpha(0f);body.setTranslationY(dp(8));body.animate().alpha(1f).translationY(0f).setDuration(160).start();
+        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":more();break;}
+        body.setAlpha(0f);body.setTranslationY(dp(5));body.animate().alpha(1f).translationY(0f).setDuration(160).start();
+    }
+    private void more(){
+        card("Workspace settings","Manage your connection, appearance and app version.");
+        section("Device setup");
+        add(body,selector("Scan setup QR",()->scanSetup()),8);
+        add(body,selector("Show setup QR",()->showSetupQr()),8);
+        add(body,selector("Backend connection",()->configureApi()),8);
+        section("Appearance");
+        add(body,selector("Theme  •  "+(light?"Light":"Dark"),()->{light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");}),8);
+        section("App updates");
+        card("Cloth ‘O’ Fit", "Installed version "+Updates.currentName(this));
+        add(body,button("Check for updates",()->checkUpdates(true)),8);
+        add(body,secondary("Masters & Sync",()->show("Masters")),8);
     }
     private long count(String table){return android.database.DatabaseUtils.queryNumEntries(db,table);}
     private void tile(LinearLayout row,String icon,String title,String value,boolean accent,Runnable action){
@@ -92,14 +116,25 @@ public class MainActivity extends Activity {
     private void shortcut(LinearLayout row,String icon,String name,Runnable action){
         LinearLayout t=vertical();t.setGravity(Gravity.CENTER);t.setPadding(dp(4),dp(13),dp(4),dp(13));t.setBackground(glass(false));t.addView(new IconView(name.contains("Barcode")?2:name.contains("Vendor")?5:3,WHITE),new LinearLayout.LayoutParams(dp(26),dp(26)));TextView tx=label(name,12,WHITE);tx.setGravity(Gravity.CENTER);add(t,tx,5);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(t,lp);t.setOnClickListener(v->action.run());
     }
+    private void actionTile(LinearLayout row,String title,String sub,int kind,int fill,int ink,Runnable action){
+        LinearLayout t=vertical();t.setBackground(ripple(fill,0,18));t.setPadding(dp(16),dp(16),dp(14),dp(14));t.setMinimumHeight(dp(119));t.addView(new IconView(kind,ink),new LinearLayout.LayoutParams(dp(30),dp(30)));TextView name=label(title,16,ink);name.setTypeface(Typeface.create("sans-serif-medium",0));add(t,name,10);add(t,label(sub,12,ink),4);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(t,lp);t.setOnClickListener(v->action.run());
+    }
     private void home(){
-        LinearLayout branding=new LinearLayout(this);branding.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.garments_launcher);branding.addView(logo,new LinearLayout.LayoutParams(dp(58),dp(58)));
-        LinearLayout words=vertical();words.setPadding(dp(12),0,0,0);TextView title=label("Cloth ‘O’ Fit",26,WHITE);title.setTypeface(null,Typeface.BOLD_ITALIC);words.addView(title);words.addView(label("Garment Sample Management",12,MUTED));branding.addView(words);add(body,branding,12);
-        TextView greeting=label("Welcome",24,WHITE);greeting.setTypeface(null,Typeface.BOLD);add(body,greeting,15);add(body,label("Capture, organize and manage your garment samples & masters.",14,MUTED),3);
-        LinearLayout first=new LinearLayout(this);tile(first,"♙","Total Vendors",number(count("vendors")),true,()->show("Masters"));tile(first,"◇","Total Samples",number(count("samples")),false,()->show("Samples"));add(body,first,16);
-        LinearLayout second=new LinearLayout(this);tile(second,"☁","Pending Sync",number(pending()),true,()->show("Masters"));tile(second,"▥","Item Master",number(count("items")),false,()->show("Barcode"));add(body,second,9);
-        add(body,button("+  Add New Sample",()->show("New Sample")),15);
-        add(body,label("Quick Access",17,WHITE),16);LinearLayout quick=new LinearLayout(this);shortcut(quick,"▥","Barcode Master",()->show("Barcode"));shortcut(quick,"▱","Item Master",()->show("Masters"));shortcut(quick,"♙","Vendor Master",()->show("Masters"));add(body,quick,8);
+        int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        add(body,heading(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening",27),14);
+        add(body,label("Your garment workspace",14,MUTED),4);
+        section("Quick actions");
+        LinearLayout a=new LinearLayout(this);
+        actionTile(a,"Barcode Master","Find an item",2,0xffc6f2e5,0xff075e58,()->show("Barcode"));
+        actionTile(a,"New Sample","Capture a garment",1,0xffe2e4f8,0xff424a83,()->show("New Sample"));add(body,a,10);
+        LinearLayout b=new LinearLayout(this);
+        actionTile(b,"Masters & Sync","Manage master files",3,0xfffbe3cf,0xff8a4d24,()->show("Masters"));
+        actionTile(b,"Samples","Browse saved samples",1,0xffd2e8fa,0xff214f7c,()->show("Samples"));add(body,b,10);
+        section("Workspace overview");
+        LinearLayout first=new LinearLayout(this);tile(first,"","Total Vendors",number(count("vendors")),false,()->show("Masters"));tile(first,"","Total Samples",number(count("samples")),false,()->show("Samples"));add(body,first,10);
+        LinearLayout second=new LinearLayout(this);tile(second,"","Pending Sync",number(pending()),false,()->show("Masters"));tile(second,"","Item Master",number(count("items")),false,()->show("Barcode"));add(body,second,10);
+        LinearLayout c=card("Sync status",pending()==0?"No pending samples":"Pending samples: "+number(pending()));
+        add(c,label("Item master  •  "+refreshLabel(ITEM),12,MUTED),8);add(c,secondary("Open sync workspace",()->show("Masters")),10);
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));add(body,e,10);return e;}
     private void barcode(){
@@ -110,24 +145,26 @@ public class MainActivity extends Activity {
         Runnable lookup=()->{results.removeAllViews();String key=code.getText().toString().trim();if(key.isEmpty())return;
             try(Cursor c=db.rawQuery("SELECT data FROM items WHERE code=?",new String[]{key})){
                 if(!c.moveToFirst()){add(results,label("Item not found. Import or refresh the Item Master.",16,MUTED),15);return;}
-                JSONObject item=new JSONObject(c.getString(0));Iterator<String> k=item.keys();
-                while(k.hasNext()){String n=k.next();TextView t=label(n+"   •   "+item.optString(n),16,WHITE);t.setPadding(dp(13),dp(12),dp(13),dp(12));t.setBackground(glass(false));add(results,t,6);}
+                JSONObject item=new JSONObject(c.getString(0));LinearLayout detail=vertical();detail.setPadding(dp(16),dp(14),dp(16),dp(14));detail.setBackground(glass(false));add(results,detail,8);add(detail,heading("Item details",19),0);add(detail,label(key,14,MUTED),4);Iterator<String> k=item.keys();
+                while(k.hasNext()){String n=k.next();LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);row.setPadding(0,dp(9),0,dp(9));TextView name=label(n.replace("_"," "),12,MUTED);TextView value=label(item.optString(n),14,WHITE);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(value,new LinearLayout.LayoutParams(0,-2,1.2f));View line=new View(this);line.setBackgroundColor(outline());detail.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));detail.addView(row);}
             }catch(Exception e){add(results,label("Lookup failed: "+e.getMessage(),14,MUTED),8);}
         };
         scanCode=code;scanLookup=lookup;add(body,button("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
     }
     private void masters(){
-        card("Masters & Sync","Connect the V3 backend or import local CSV files.");
-        add(body,button("Scan setup QR",()->scanSetup()),8);
-        add(body,button("Show setup QR for another device",()->showSetupQr()),8);
-        add(body,button("Configure backend URL and access key",()->configureApi()),8);
-        add(body,button("Sync pending samples",()->syncSamples()),8);
-        add(body,button("Refresh linked master files",()->refreshMasters(true)),8);
-        card("Item Master",count("items")+" barcode records • "+refreshLabel(ITEM));
-        add(body,button("Import Item Master CSV",()->pick(ITEM)),8);
-        card("Vendor Master",count("vendors")+" vendor records • "+refreshLabel(VENDOR));
-        add(body,button("Import Vendor Master CSV",()->pick(VENDOR)),8);
-        status=label("Link each master once. Automatic refresh every 24 hours when online and app is active; cached data remains available offline. "+(refreshing?"Refreshing…":"Use manual refresh to override the interval."),14,MUTED);add(body,status,16);
+        boolean configured=!sources.getString("api_url","").isEmpty();
+        LinearLayout connection=card("Backend connection",configured?"Connection configured":"Not configured — activate a device or enter settings");
+        add(connection,secondary("Configure connection",()->configureApi()),10);
+        add(connection,secondary("Scan setup QR",()->scanSetup()),8);
+        add(connection,secondary("Show setup QR for another device",()->showSetupQr()),8);
+        section("Master data");
+        LinearLayout item=card("Item Master",number(count("items"))+" records  •  "+refreshLabel(ITEM));
+        add(item,secondary("Import Item Master CSV",()->pick(ITEM)),10);
+        LinearLayout vendor=card("Vendor Master",number(count("vendors"))+" records  •  "+refreshLabel(VENDOR));
+        add(vendor,secondary("Import Vendor Master CSV",()->pick(VENDOR)),10);
+        add(body,button("Refresh linked master files",()->refreshMasters(true)),16);
+        add(body,secondary("Sync pending samples",()->syncSamples()),8);
+        status=label((refreshing?"Refreshing…  ":"")+"Masters refresh every 24 hours while online. Cached data remains available offline.",13,MUTED);add(body,status,16);
     }
     private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,req);}
     private static String norm(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
@@ -170,24 +207,24 @@ public class MainActivity extends Activity {
     }
     private void newSample(){
         formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();
-        photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
+        section("01  Garment image");photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
         add(body,button("Capture garment photo",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}}),8);
-        add(body,button("Select photo from gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}),8);
-        add(body,button("Edit photo background",()->editBackground()),8);
-        sampleFields=vertical();add(body,sampleFields,10);renderSampleFields();
-        rate=field("Rate (INR)");rate.setInputType(8194);
+        add(body,secondary("Select photo from gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}),8);
+        add(body,secondary("Edit photo background",()->editBackground()),8);
+        section("02  Sample details");sampleFields=vertical();add(body,sampleFields,10);renderSampleFields();
+        section("03  Pricing & save");rate=field("Rate (INR)");rate.setInputType(8194);
         add(body,button("Save Sample",()->saveSample()),16);
     }
     private void clearDetails(){attributes.clear();sizes.clear();colours.clear();}
     private void renderSampleFields(){
         sampleFields.removeAllViews();
-        add(sampleFields,button("Vendor: "+(selectedVendor.isEmpty()?"Select":selectedVendor),()->choose("Vendor","vendor",false,x->{selectedVendor=x;selectedBrand="";selectedDept="";clearDetails();renderSampleFields();})),6);
-        add(sampleFields,button("Brand: "+(selectedBrand.isEmpty()?"Select":selectedBrand),()->{if(selectedVendor.isEmpty()){toast("Select vendor first");return;}choose("Brand","category2",false,x->{selectedBrand=x;selectedDept="";clearDetails();renderSampleFields();});}),6);
-        add(sampleFields,button("Product: "+(selectedDept.isEmpty()?"Select":selectedDept),()->{if(selectedBrand.isEmpty()){toast("Select brand first");return;}choose("Product","dept",false,x->{selectedDept=x;clearDetails();renderSampleFields();});}),6);
+        add(sampleFields,selector("Vendor: "+(selectedVendor.isEmpty()?"Select":selectedVendor),()->choose("Vendor","vendor",false,x->{selectedVendor=x;selectedBrand="";selectedDept="";clearDetails();renderSampleFields();})),6);
+        add(sampleFields,selector("Brand: "+(selectedBrand.isEmpty()?"Select":selectedBrand),()->{if(selectedVendor.isEmpty()){toast("Select vendor first");return;}choose("Brand","category2",false,x->{selectedBrand=x;selectedDept="";clearDetails();renderSampleFields();});}),6);
+        add(sampleFields,selector("Product: "+(selectedDept.isEmpty()?"Select":selectedDept),()->{if(selectedBrand.isEmpty()){toast("Select brand first");return;}choose("Product","dept",false,x->{selectedDept=x;clearDetails();renderSampleFields();});}),6);
         String[][] fields={{"DGN No.","category1"},{"Size","category4"},{"Colour","string_desc5"},{"Style 1","category5"},{"Style 2","string_desc1"},{"Neck","string_desc4"},{"Fab","string_desc3"}};
         for(String[] f:fields){String title=f[0],key=f[1];Set<String> multi=key.equals("category4")?sizes:key.equals("string_desc5")?colours:null;
             String value=multi==null?attributes.getOrDefault(key,""):android.text.TextUtils.join(", ",multi);
-            add(sampleFields,button(title+": "+(value.isEmpty()?"Select":value),()->{if(selectedDept.isEmpty()){toast("Select product first");return;}choose(title,key,true,x->{if(multi==null)attributes.put(key,x);else multi.add(x);renderSampleFields();});}),6);
+            add(sampleFields,selector(title+": "+(value.isEmpty()?"Select":value),()->{if(selectedDept.isEmpty()){toast("Select product first");return;}choose(title,key,true,x->{if(multi==null)attributes.put(key,x);else multi.add(x);renderSampleFields();});}),6);
             if(multi!=null&&!multi.isEmpty()){LinearLayout chips=new LinearLayout(this);chips.setOrientation(LinearLayout.VERTICAL);for(String x:new ArrayList<>(multi)){Button chip=new Button(this);chip.setText(x+"  ✕");chip.setOnClickListener(w->{multi.remove(x);renderSampleFields();});chips.addView(chip);}add(sampleFields,chips,2);}
         }
         add(sampleFields,label(sizes.size()+" sizes × "+colours.size()+" colours = "+(sizes.size()*colours.size())+" workbook rows",14,MUTED),10);
