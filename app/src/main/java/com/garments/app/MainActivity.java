@@ -100,8 +100,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public boolean hasUpdate(){return availableUpdate!=null;}
     public String updateMessage(){return availableUpdate==null?"No newer published update detected.":"Update available: "+availableUpdate.name+" — "+availableUpdate.notes;}
     public void installAvailableUpdate(){if(availableUpdate!=null)downloadUpdate(availableUpdate);}
-    private static final String DOWNLOAD_PAGE="https://github.com/musicbirth0/Garments-App/actions/workflows/build-apk.yml";
-    private void shareDownload(){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,"Download Cloth O Fit test APK from the latest successful build (Garments-App-test ZIP): "+DOWNLOAD_PAGE);startActivity(Intent.createChooser(i,"Share app download"));}
+    private static final String DOWNLOAD_PAGE="https://musicbirth0.github.io/Garments-App/";
+    private void shareDownload(){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,"Download Cloth O Fit for Android: "+DOWNLOAD_PAGE);startActivity(Intent.createChooser(i,"Share app download"));}
 
     public void action(String name){
         switch(name){
@@ -522,17 +522,57 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
         io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
     }
+    private void progress(int value,String message,boolean active,boolean failed){
+        runOnUiThread(()->{if(!isDestroyed())ComposeWorkspace.syncProgress(this,value,message,active,failed);});
+    }
     private void refreshRemote(boolean manual){
         if(!online()||(!manual&&!due(ITEM)&&!due(VENDOR)))return;refreshing=true;
-        io.execute(()->{String error="";try{JSONObject m=api(new JSONObject().put("action","masters")).getJSONObject("masters");
-            for(int req:new int[]{ITEM,VENDOR}){if(!manual&&!due(req))continue;JSONObject meta=m.getJSONObject(req==ITEM?"item":"vendor");String id=meta.getString("id");long modified=meta.getLong("modified");if(!id.matches("[A-Za-z0-9_-]+"))throw new IOException("Invalid master ID");
-                if(id.equals(sources.getString("remote_id"+req,""))&&modified==sources.getLong("remote_modified"+req,-1)&&count(req==ITEM?"items":"vendors")>0){sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).apply();continue;}
-                File temp=File.createTempFile("master",".csv",getCacheDir());try{java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL("https://drive.usercontent.google.com/download?id="+id+"&export=download&confirm=t").openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);
-                    try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(temp)){String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");byte[] buf=new byte[65536];int n;long total=0;while((n=in.read(buf))!=-1){total+=n;if(total>meta.getLong("size"))throw new IOException("Unexpected master size");out.write(buf,0,n);}if(total!=meta.getLong("size"))throw new IOException("Incomplete master download");}finally{conn.disconnect();}
-                    if(importCsv(Uri.fromFile(temp),req))sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();
-                }finally{temp.delete();}
-            }
-        }catch(Exception e){error="Master refresh failed; cache retained. "+e.getMessage();}final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});});
+        progress(0,"Checking connected master files…",true,false);
+        io.execute(()->{
+            String error="";int percent=0;
+            try{
+                JSONObject m=api(new JSONObject().put("action","masters")).getJSONObject("masters");
+                List<Integer> targets=new ArrayList<>();
+                for(int req:new int[]{ITEM,VENDOR})if(manual||due(req))targets.add(req);
+                int countTargets=targets.size(),completed=0,changed=0;
+                for(int req:targets){
+                    String name=req==ITEM?"Item Master":"Vendor Master";
+                    int start=completed*100/Math.max(1,countTargets);
+                    int finish=(completed+1)*100/Math.max(1,countTargets);
+                    JSONObject meta=m.getJSONObject(req==ITEM?"item":"vendor");
+                    String id=meta.getString("id");long modified=meta.getLong("modified");
+                    if(!id.matches("[A-Za-z0-9_-]+"))throw new IOException("Invalid master ID");
+                    if(id.equals(sources.getString("remote_id"+req,""))&&modified==sources.getLong("remote_modified"+req,-1)&&count(req==ITEM?"items":"vendors")>0){
+                        sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).apply();
+                        completed++;percent=Math.min(99,finish);progress(percent,name+" is already current",true,false);continue;
+                    }
+                    File temp=File.createTempFile("master",".csv",getCacheDir());
+                    try{
+                        java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL("https://drive.usercontent.google.com/download?id="+id+"&export=download&confirm=t").openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);
+                        long expected=meta.getLong("size");if(expected<=0)throw new IOException("Empty master file");
+                        int downloadEnd=start+(finish-start)*70/100;
+                        progress(start,"Downloading "+name+"…",true,false);
+                        try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(temp)){
+                            String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");
+                            byte[] buf=new byte[65536];int n,last=-1;long total=0;
+                            while((n=in.read(buf))!=-1){
+                                total+=n;if(total>expected)throw new IOException("Unexpected master size");out.write(buf,0,n);
+                                int downloadPercent=(int)(total*100/expected);
+                                percent=start+(downloadEnd-start)*downloadPercent/100;
+                                if(downloadPercent!=last){last=downloadPercent;progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);}
+                            }
+                            if(total!=expected)throw new IOException("Incomplete master download");
+                        }finally{conn.disconnect();}
+                        percent=downloadEnd;progress(percent,"Importing "+name+" into local database…",true,false);
+                        if(!importCsv(Uri.fromFile(temp),req))throw new IOException(name+" import failed");
+                        sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();changed++;
+                    }finally{temp.delete();}
+                    completed++;percent=Math.min(99,finish);progress(percent,name+" updated",true,false);
+                }
+                progress(100,changed==0?"All master data is up to date":"Master data update complete",false,false);
+            }catch(Exception e){error="Master refresh failed: "+e.getMessage();progress(Math.min(99,percent),error,false,true);}
+            final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});
+        });
     }
     @Override protected void onResume(){super.onResume();if(sources!=null){refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){

@@ -51,9 +51,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 
 private val MotionEase=CubicBezierEasing(.2f,0f,0f,1f)
+private data class SyncState(val percent:Int,val message:String,val active:Boolean,val failed:Boolean)
 private data class ScreenState(val page:String,val light:Boolean,val revision:Int)
 object ComposeWorkspace {
-    private class Session(initial:ScreenState){var screen by mutableStateOf(initial)}
+    private class Session(initial:ScreenState){var screen by mutableStateOf(initial);var sync by mutableStateOf(SyncState(0,"",false,false))}
+    @JvmStatic fun syncProgress(activity:MainActivity,percent:Int,message:String,active:Boolean,failed:Boolean){sessions[activity]?.sync=SyncState(percent,message,active,failed)}
     private val sessions=java.util.WeakHashMap<MainActivity,Session>()
     @JvmStatic fun unmount(activity:MainActivity){sessions.remove(activity)}
     @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) {
@@ -67,7 +69,7 @@ object ComposeWorkspace {
             ) else darkColorScheme(
                 primary=Color(0xFFB9AFF8), onPrimary=Color(0xFF160F32), background=Color(0xFF100925), surface=Color(0xFF211B3E), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF302B52),secondaryContainer=Color(0xFF443B69)
             )) {
-                Workspace(activity,screen.page,screen.light,screen.revision)
+                Workspace(activity,screen.page,screen.light,screen.revision,session.sync)
             }
         }
     }
@@ -118,12 +120,12 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int){
+@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState){
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
             BackgroundPlate(light,false)
             Scaffold(
-                topBar={TopAppBar(
+                topBar={Column{TopAppBar(
                     colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,titleContentColor=if(light)Navy else WhiteIce,navigationIconContentColor=if(light)Navy else WhiteIce,actionIconContentColor=if(light)Navy else WhiteIce),
                     title={Row(verticalAlignment=Alignment.CenterVertically){
                         if(page=="Home"){Surface(shape=RoundedCornerShape(15.dp),color=Color.White){Image(painterResource(R.drawable.garments_launcher),null,Modifier.size(44.dp).padding(5.dp))};Spacer(Modifier.width(10.dp))}
@@ -135,7 +137,7 @@ private val LocalLight=compositionLocalOf{false}
                         Spacer(Modifier.width(6.dp))
                         Surface(onClick={a.action("refresh")},shape=RoundedCornerShape(14.dp),color=if(light)Color.White.copy(alpha=.75f)else WhiteIce.copy(alpha=.13f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.22f))){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.Refresh,"Refresh masters",tint=if(light)Navy else Mint)}}
                         Spacer(Modifier.width(10.dp))
-                    })},
+                    });if(sync.message.isNotEmpty())SyncProgressPanel(sync,light)}},
                 bottomBar={Surface(modifier=Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth().shadow(8.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color.White.copy(alpha=.88f)else Navy.copy(alpha=.92f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.20f))){
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=4.dp)){
                         val cell=maxWidth/5
@@ -186,6 +188,16 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 
+@Composable private fun SyncProgressPanel(sync:SyncState,light:Boolean){
+    val tint=if(sync.failed)MaterialTheme.colorScheme.error else if(light)Color(0xFF087EA0)else Color(0xFFB9AFF8)
+    Surface(modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),shape=RoundedCornerShape(16.dp),color=if(light)Color.White.copy(alpha=.88f)else Color(0xFF292143).copy(alpha=.94f),border=BorderStroke(1.dp,tint.copy(alpha=.35f))){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){Text(sync.message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,maxLines=2);Text(sync.percent.toString()+"%",fontWeight=FontWeight.Bold,color=tint)}
+            LinearProgressIndicator(progress={sync.percent/100f},modifier=Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),color=tint,trackColor=tint.copy(alpha=.16f))
+            if(sync.failed)Text("Previous data retained for any failed import.",style=MaterialTheme.typography.labelSmall)
+        }
+    }
+}
 @Composable private fun Section(text:String){Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current

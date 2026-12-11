@@ -8,6 +8,7 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/build-apk.yml'
+      - 'site/**'
 permissions:
   contents: read
 concurrency:
@@ -44,3 +45,36 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Prepare APK download website
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p _site
+          cp site/index.html _site/index.html
+          cp app/build/outputs/apk/debug/app-debug.apk _site/Cloth-O-Fit.apk
+          python - <<'PY'
+          import json, hashlib, pathlib, datetime, re, os
+          apk=pathlib.Path('_site/Cloth-O-Fit.apk')
+          version=re.search(r'versionName\s*=\s*"([^"]+)"',pathlib.Path('app/build.gradle.kts').read_text()).group(1)
+          pathlib.Path('_site/build.json').write_text(json.dumps(dict(version=version, bytes=apk.stat().st_size,sha256=hashlib.sha256(apk.read_bytes()).hexdigest(),commit=os.environ['GITHUB_SHA'],date=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+  publish-download-page:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/deploy-pages@v4
+        id: deployment
