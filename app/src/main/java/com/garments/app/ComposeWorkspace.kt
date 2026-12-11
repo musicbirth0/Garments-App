@@ -165,11 +165,10 @@ private val LocalLight=compositionLocalOf{false}
                 key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
                         val d=1f-motion.value
-                        alpha=.94f+.06f*motion.value
+                        alpha=if(effect=="Cross Fade") .80f+.20f*motion.value else .94f+.06f*motion.value
                         when(effect){
                             "Silk Glide"->translationX=d*8f
                             "Float Up"->translationY=d*8f
-                            "Zoom Flow"->{scaleX=1f-d*.015f;scaleY=scaleX}
                             "Ribbon Sweep"->{translationX=-d*6f;translationY=d*4f}
                             "Soft Drop"->translationY=-d*8f
                         }
@@ -284,7 +283,7 @@ private val LocalLight=compositionLocalOf{false}
     Panel{Section("Appearance");Row(verticalAlignment=Alignment.CenterVertically){Text("Light theme",Modifier.weight(1f));Switch(checked=light,onCheckedChange={a.action("theme")})}
         Section("Navigation transition")
         var chosen by remember{mutableStateOf(a.transitionName())}
-        val effects=listOf("Silk Glide" to "→","Soft Fade" to "◐","Float Up" to "↑","Zoom Flow" to "⊕","Ribbon Sweep" to "↗","Soft Drop" to "↓")
+        val effects=listOf("Silk Glide" to "→","Soft Fade" to "◐","Float Up" to "↑","Cross Fade" to "◫","Ribbon Sweep" to "↗","Soft Drop" to "↓")
         effects.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){group.forEach{(effect,symbol)->
             val active=chosen==effect
             Surface(onClick={chosen=effect;a.setTransition(effect)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.65f),border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha=.35f))){
@@ -349,21 +348,21 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun PickerSheet(a:MainActivity,f:Field,vendor:String,brand:String,dept:String,initial:Set<String>,onClose:()->Unit,onSingle:(String)->Unit,onMulti:(Set<String>)->Unit){
     var options by remember(f.key){mutableStateOf<List<String>>(emptyList())}
-    var loading by remember(f.key){mutableStateOf(true)};var error by remember(f.key){mutableStateOf("")};var query by remember(f.key){mutableStateOf("")}
+    var loading by remember(f.key){mutableStateOf(true)};var error by remember(f.key){mutableStateOf("")};var query by remember(f.key){mutableStateOf("")};var searching by remember(f.key){mutableStateOf(false)};var retry by remember(f.key){mutableStateOf(0)}
     val selected=remember(f.key){mutableStateListOf<String>().apply{addAll(initial)}}
-    LaunchedEffect(f.key,vendor,brand,dept){a.loadOptions(f.key,vendor,brand,dept,{options=it;loading=false},{error=it;loading=false})}
+    LaunchedEffect(f.key,vendor,brand,dept,retry){loading=true;error="";a.loadOptions(f.key,vendor,brand,dept,{options=it;loading=false},{error=it;loading=false})}
     val filtered=remember(options,query){options.filter{it.contains(query,true)}}
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
-            OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp))
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty())Text("Master lookup failed: "+error) else Text(if(options.isEmpty())"No matching master data. Refresh masters or check previous selections." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));IconButton(onClick={searching=!searching;if(!searching)query=""}){Icon(Icons.Default.Search,"Search options")}}
+            if(searching) OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp))
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(options.isEmpty())"No matching master data. Refresh masters or check previous selections." else if(filtered.isEmpty())"No options match your search." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp)){
                 items(filtered){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else selected.add(x)}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
                     Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Text(x,Modifier.weight(1f));if(f.multi)Checkbox(checked=x in selected,onCheckedChange=null)else Icon(Icons.Default.KeyboardArrowRight,null)}
                 }}
             }
-            if(f.custom&&query.isNotBlank()&&options.none{it.equals(query.trim(),true)})OutlinedButton(onClick={val x=query.trim();if(f.multi){if(x !in selected)selected.add(x);query=""}else onSingle(x)},modifier=Modifier.fillMaxWidth()){Text("+ Add custom value")}
+            if(searching&&f.custom&&query.isNotBlank()&&options.none{it.equals(query.trim(),true)})OutlinedButton(onClick={val x=query.trim();if(f.multi){if(x !in selected)selected.add(x);query=""}else onSingle(x)},modifier=Modifier.fillMaxWidth()){Text("+ Add custom value")}
             if(f.multi){Text(selected.joinToString(", "),style=MaterialTheme.typography.bodySmall);Button(colors=sampleButtonColors(),border=sampleBorder(),onClick={onMulti(selected.toSet())},modifier=Modifier.fillMaxWidth()){Text("Apply ("+selected.size+")")}}
         }
     }

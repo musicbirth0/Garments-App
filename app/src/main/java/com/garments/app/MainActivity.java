@@ -21,6 +21,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb; private static final int PURPLE=0xff6153ad;
     private static final int ITEM=101,VENDOR=102,PHOTO=103;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final ExecutorService lookupIo=Executors.newSingleThreadExecutor();
     private SQLiteDatabase db;
     private LinearLayout root, body;
     private TextView status;
@@ -47,12 +48,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         getWindow().setStatusBarColor(0xff191a29);
         getWindow().setNavigationBarColor(0xff191a29);
         db=openOrCreateDatabase("cloth_fit_v1.db",MODE_PRIVATE,null);
+        db.enableWriteAheadLogging();
         db.execSQL("CREATE TABLE IF NOT EXISTS items (code TEXT PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
         light=sources.getBoolean("light_theme",false);
         show("Home");
+        warmVendorOptions();
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
@@ -86,7 +89,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public String masterStatus(int req){return refreshLabel(req);}
     public boolean configured(){return !sources.getString("api_url","").isEmpty();}
     public String versionLabel(){return Updates.currentName(this);}
-    public String transitionName(){return sources.getString("nav_transition","Silk Glide");}
+    public String transitionName(){String s=sources.getString("nav_transition","Silk Glide");return "Zoom Flow".equals(s)?"Cross Fade":s;}
     public void setTransition(String name){sources.edit().putString("nav_transition",name).apply();}
     public String connectionUrl(){return sources.getString("api_url","");}
     public boolean saveConnection(String u,String k){
@@ -113,8 +116,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         switch(p){case "Barcode":barcode();break;case "Samples":samples();break;case "New Sample":newSample();break;}
         return body;
     }
+    private void warmVendorOptions(){lookupIo.execute(()->{try{options("vendor","","","");}catch(Exception ignored){}});}
     public void loadOptions(String field,String vendor,String brand,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
-        io.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
+        lookupIo.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
     }
     public void beginComposeSample(){
         formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();photo=null;originalPhoto=null;photoView=null;
@@ -205,7 +209,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         status=label((refreshing?"Refreshing…  ":"")+"Masters refresh every 24 hours while online. Cached data remains available offline.",13,MUTED);add(body,status,16);
     }
     private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,req);}
-    private static String norm(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private static String norm(String s){StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=Character.toLowerCase(s.charAt(i));if((c>='a'&&c<='z')||(c>='0'&&c<='9'))b.append(c);}return b.toString();}
     private String val(JSONObject o,String... names){for(String name:names){Iterator<String> it=o.keys();while(it.hasNext()){String k=it.next();if(norm(k).equals(norm(name))){String v=o.optString(k,"").trim();if(!v.isEmpty()&&!v.equalsIgnoreCase("null"))return v;}}}return "";}
     private String vendorName(JSONObject o){return val(o,"vendor_name","vendor","supplier_name","supplier","name","vendorname","vendor_name_full");}
     private String vendorCode(JSONObject o){return val(o,"vendor_code","vendor_id","supplier_code","supplier_id","code");}
@@ -218,7 +222,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         synchronized(optionCache){List<String> cached=optionCache.get(cacheKey);if(cached!=null)return cached;}
         TreeSet<String> result=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         try(Cursor c=db.rawQuery("SELECT data FROM items",null)){
-            while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));String vn=val(o,"vendor"),x;
+            while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));String vn=val(o,"vendor","vendor_name","vendorname","supplier","supplier_name"),x;
                 if(field.equals("vendor"))x=vn;
                 else {
                     if(!vn.equalsIgnoreCase(v))continue;
@@ -229,7 +233,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(!x.isEmpty())result.add(x);
             }
         }
-        List<String> list=new ArrayList<>(result);synchronized(optionCache){optionCache.put(cacheKey,list);}return list;
+        List<String> list=new ArrayList<>(result);if(field.equals("vendor")&&list.isEmpty()){long total=count("items");throw new IOException(total==0?"Item Master is empty. Import or refresh Item Master first.":"No populated vendor column found in "+total+" Item Master records. Check the imported CSV vendor header and values.");}synchronized(optionCache){optionCache.put(cacheKey,list);}return list;
     }
     private interface Selection {void accept(String value);}
     private PopupWindow activePicker;
@@ -492,7 +496,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();synchronized(optionCache){optionCache.clear();}}
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
-        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
+        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&req==ITEM)warmVendorOptions();if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
     }
     private String refreshLabel(int req){
         long t=sources.getLong("last_ms"+req,0);
@@ -563,5 +567,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();lookupIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }
