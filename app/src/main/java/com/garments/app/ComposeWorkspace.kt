@@ -10,6 +10,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -68,17 +70,19 @@ private val Navy=Color(0xFF071C35)
 private val LocalLight=compositionLocalOf{false}
 
 @Composable private fun BackgroundPlate(light:Boolean,home:Boolean){
-    Canvas(Modifier.fillMaxSize()){
+    Box(Modifier.fillMaxSize().drawWithCache {
         val w=size.width;val h=size.height
-        drawRect(Brush.linearGradient(if(light)listOf(Color(0xFFF9F4E9),Color(0xFFE0DFE5),Color(0xFFF2DFD7))else listOf(Color(0xFF070319),Color(0xFF100632),Color(0xFF040312)),end=Offset(w,h)))
-        for(i in 0..36){
+        val baseBrush=Brush.linearGradient(if(light)listOf(Color(0xFFF9F4E9),Color(0xFFE0DFE5),Color(0xFFF2DFD7))else listOf(Color(0xFF070319),Color(0xFF100632),Color(0xFF040312)),end=Offset(w,h))
+        val paths=(0..36).map{i->
             val t=i/36f
             val path=Path().apply{moveTo(-w*.4f,h*(t*.95f-.28f));cubicTo(w*.20f,h*(t*.72f-.12f),w*.04f,h*(t*.68f+.31f),w*.58f,h*(t*.62f+.35f));cubicTo(w*.85f,h*(t*.65f+.36f),w*.91f,h*(t*.86f+.08f),w*1.25f,h*(t*.75f+.44f))}
-            val colors=if(light)listOf(Color(0xFFB8A28A),Color(0xFFFDF4E1),Color(0xFF7591AB),Color(0xFFF5E5D8),Color(0xFFC9B0B8))else listOf(Color(0xFF180941),Color(0xFF3621A6),Color(0xFF6416B3),Color(0xFF9A23C8),Color(0xFF211078))
-            drawPath(path,Brush.horizontalGradient(colors),alpha=if(light).32f else .65f,style=Stroke(width=if(light)w*.075f else 2.4.dp.toPx()))
+            path
         }
-        if(light)drawRect(Color.White.copy(alpha=.18f))else drawRect(Color(0xFF08051B).copy(alpha=.18f))
-    }
+        val colors=if(light)listOf(Color(0xFFB8A28A),Color(0xFFFDF4E1),Color(0xFF7591AB),Color(0xFFF5E5D8),Color(0xFFC9B0B8))else listOf(Color(0xFF180941),Color(0xFF3621A6),Color(0xFF6416B3),Color(0xFF9A23C8),Color(0xFF211078))
+        val waveBrush=Brush.horizontalGradient(colors)
+        val waveStroke=Stroke(width=if(light)w*.075f else 2.4.dp.toPx())
+        onDrawBehind { drawRect(baseBrush); paths.forEach{drawPath(it,waveBrush,alpha=if(light).32f else .65f,style=waveStroke)}; drawRect(if(light)Color.White.copy(alpha=.18f)else Color(0xFF08051B).copy(alpha=.18f)) }
+    })
 }
 
 @Composable private fun ShirtStack(){
@@ -128,14 +132,15 @@ private val LocalLight=compositionLocalOf{false}
             ){padding->
                 key(page){
                     val motion=remember{Animatable(0f)}
-                    LaunchedEffect(page){motion.animateTo(1f,tween(350))}
+                    LaunchedEffect(page){motion.animateTo(1f,tween(180,easing=FastOutSlowInEasing))}
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
-                        val d=1f-motion.value;alpha=motion.value
+                        val d=1f-motion.value;alpha=.75f+.25f*motion.value
                         when(a.transitionName()){
                             "Silk Glide"->translationX=d*24.dp.toPx()
                             "Float Up"->translationY=d*20.dp.toPx()
                             "Zoom Flow"->{scaleX=1f-d*.06f;scaleY=scaleX}
                             "Ribbon Sweep"->{translationX=-d*18.dp.toPx();rotationZ=-d*2f}
+                            "Soft Drop"->translationY=-d*18.dp.toPx()
                         }
                     }
                     when(page){
@@ -183,6 +188,8 @@ private val LocalLight=compositionLocalOf{false}
 }
 @Composable private fun Dashboard(a:MainActivity){
     val light=LocalLight.current
+    var metrics by remember{mutableStateOf<Map<String,String>>(emptyMap())}
+    LaunchedEffect(Unit){a.loadMetrics{metrics=it}}
     val now=remember{java.util.Calendar.getInstance()}
     val hour=now.get(java.util.Calendar.HOUR_OF_DAY)
     val greeting=if(hour<12)"Good morning" else if(hour<17)"Good afternoon" else "Good evening"
@@ -198,12 +205,12 @@ private val LocalLight=compositionLocalOf{false}
     Surface(shape=RoundedCornerShape(24.dp),color=if(light)Color.White.copy(alpha=.72f)else Color(0xFF20174B).copy(alpha=.52f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                Tile("Total samples",a.metric("samples"),Icons.Default.List,Color(0xFF238BDB),Modifier.weight(1f)){a.navigate("Samples")}
-                Tile("Vendors",a.metric("vendors"),Icons.Default.Person,Color(0xFF18B698),Modifier.weight(1f)){a.navigate("Masters")}
+                Tile("Total samples",metrics["samples"]?:"—",Icons.Default.List,Color(0xFF238BDB),Modifier.weight(1f)){a.navigate("Samples")}
+                Tile("Vendors",metrics["vendors"]?:"—",Icons.Default.Person,Color(0xFF18B698),Modifier.weight(1f)){a.navigate("Masters")}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                Tile("Item master",a.metric("items"),Icons.Default.Search,Color(0xFF9479C9),Modifier.weight(1f)){a.navigate("Barcode")}
-                Tile("Pending sync",a.metric("pending"),Icons.Default.Refresh,Color(0xFFB69A42),Modifier.weight(1f)){a.navigate("Masters")}
+                Tile("Item master",metrics["items"]?:"—",Icons.Default.Search,Color(0xFF9479C9),Modifier.weight(1f)){a.navigate("Barcode")}
+                Tile("Pending sync",metrics["pending"]?:"—",Icons.Default.Refresh,Color(0xFFB69A42),Modifier.weight(1f)){a.navigate("Masters")}
             }
         }
     }
@@ -243,7 +250,13 @@ private val LocalLight=compositionLocalOf{false}
     Panel{Section("Appearance");Row(verticalAlignment=Alignment.CenterVertically){Text("Light theme",Modifier.weight(1f));Switch(checked=light,onCheckedChange={a.action("theme")})}
         Section("Navigation transition")
         var chosen by remember{mutableStateOf(a.transitionName())}
-        listOf("Silk Glide","Soft Fade","Float Up","Zoom Flow","Ribbon Sweep").forEach{effect->Row(Modifier.fillMaxWidth().clickable{chosen=effect;a.setTransition(effect)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=chosen==effect,onClick={chosen=effect;a.setTransition(effect)});Text(effect)}}
+        val effects=listOf("Silk Glide" to "→","Soft Fade" to "◐","Float Up" to "↑","Zoom Flow" to "⊕","Ribbon Sweep" to "↗","Soft Drop" to "↓")
+        effects.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){group.forEach{(effect,symbol)->
+            val active=chosen==effect
+            Surface(onClick={chosen=effect;a.setTransition(effect)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.65f),border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha=.35f))){
+                Column(Modifier.padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(symbol,fontSize=26.sp,color=MaterialTheme.colorScheme.primary);Text(effect,fontSize=10.sp,textAlign=TextAlign.Center,maxLines=1);if(active)Text("Selected",fontSize=9.sp,color=MaterialTheme.colorScheme.primary)}
+            }
+        }}}
     }
     Panel{Section("Device setup");Action("Scan setup QR","Configure another device",Icons.Default.Add){a.action("setup")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
     Panel{Section("App updates");Text(a.versionLabel());Button(onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")}}
@@ -304,7 +317,7 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
     var loading by remember(f.key){mutableStateOf(true)};var error by remember(f.key){mutableStateOf("")};var query by remember(f.key){mutableStateOf("")}
     val selected=remember(f.key){mutableStateListOf<String>().apply{addAll(initial)}}
     LaunchedEffect(f.key,vendor,brand,dept){a.loadOptions(f.key,vendor,brand,dept,{options=it;loading=false},{error=it;loading=false})}
-    val filtered=options.filter{it.contains(query,true)}
+    val filtered=remember(options,query){options.filter{it.contains(query,true)}}
     ModalBottomSheet(onDismissRequest=onClose,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)

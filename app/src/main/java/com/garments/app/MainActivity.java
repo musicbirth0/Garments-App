@@ -57,8 +57,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
     private static final int TEAL=0xff087ea0;
-    private int surface(){return light?0xffffffff:0xff214a64;}
-    private int outline(){return light?0xffdce6e0:0xff416881;}
+    private int surface(){return light?0xd9ffffff:0x99302b61;}
+    private int outline(){return light?0xffe3e2e9:0xff59518a;}
     private GradientDrawable panel(int fill,int edge,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
@@ -82,6 +82,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     public void navigate(String p){show(p);}
     public String metric(String table){return number(table.equals("pending")?pending():count(table));}
+    public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){io.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
     public String masterStatus(int req){return refreshLabel(req);}
     public boolean configured(){return !sources.getString("api_url","").isEmpty();}
     public String versionLabel(){return Updates.currentName(this);}
@@ -176,7 +177,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));add(body,e,10);return e;}
     private void barcode(){
         card("Barcode Master","Scan or type a barcode to view all item details.");
-        add(body,button("▥  Scan Barcode",()->{new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setPrompt("Align the barcode inside the frame").setBeepEnabled(false).setOrientationLocked(true).initiateScan();}),8);
+        add(body,secondary("▥  Scan Barcode",()->{new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setPrompt("Align the barcode inside the frame").setBeepEnabled(false).setOrientationLocked(true).initiateScan();}),8);
         EditText code=field("Enter barcode / item code");code.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         LinearLayout results=vertical();
         Runnable lookup=()->{results.removeAllViews();String key=code.getText().toString().trim();if(key.isEmpty())return;
@@ -186,7 +187,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 while(k.hasNext()){String n=k.next();LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);row.setPadding(0,dp(9),0,dp(9));TextView name=label(n.replace("_"," "),12,MUTED);TextView value=label(item.optString(n),14,WHITE);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));row.addView(value,new LinearLayout.LayoutParams(0,-2,1.2f));View line=new View(this);line.setBackgroundColor(outline());detail.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));detail.addView(row);}
             }catch(Exception e){add(results,label("Lookup failed: "+e.getMessage(),14,MUTED),8);}
         };
-        scanCode=code;scanLookup=lookup;add(body,button("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
+        scanCode=code;scanLookup=lookup;add(body,secondary("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
     }
     private void masters(){
         boolean configured=!sources.getString("api_url","").isEmpty();
@@ -209,19 +210,26 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private String vendorName(JSONObject o){return val(o,"vendor_name","vendor","supplier_name","supplier","name","vendorname","vendor_name_full");}
     private String vendorCode(JSONObject o){return val(o,"vendor_code","vendor_id","supplier_code","supplier_id","code");}
     private Set<String> vendorKeys(String vendor){Set<String> keys=new HashSet<>();keys.add(vendor.toLowerCase(Locale.ROOT));try(Cursor c=db.rawQuery("SELECT data FROM vendors",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(vendorName(o).equalsIgnoreCase(vendor)){String code=vendorCode(o);if(!code.isEmpty())keys.add(code.toLowerCase(Locale.ROOT));}}}catch(Exception e){throw new IllegalStateException(e);}return keys;}
+    private final Map<String,List<String>> optionCache=new LinkedHashMap<String,List<String>>(64,.75f,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>64;}
+    };
     private List<String> options(String field,String v,String b,String d)throws Exception{
+        String cacheKey=sources.getLong("last_ms"+ITEM,0)+"\u0001"+field+"\u0001"+v+"\u0001"+b+"\u0001"+d;
+        synchronized(optionCache){List<String> cached=optionCache.get(cacheKey);if(cached!=null)return cached;}
         TreeSet<String> result=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        Set<String> keys=field.equals("vendor")?Collections.emptySet():vendorKeys(v);
-        try(Cursor c=db.rawQuery("SELECT data FROM "+(field.equals("vendor")?"vendors":"items"),null)){
-            while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));String x;
-                if(field.equals("vendor"))x=vendorName(o);
-                else {String vn=vendorName(o),vc=vendorCode(o);if(!keys.contains(vn.toLowerCase(Locale.ROOT))&&!keys.contains(vc.toLowerCase(Locale.ROOT)))continue;
+        try(Cursor c=db.rawQuery("SELECT data FROM items",null)){
+            while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));String vn=val(o,"vendor"),x;
+                if(field.equals("vendor"))x=vn;
+                else {
+                    if(!vn.equalsIgnoreCase(v))continue;
                     if(!b.isEmpty()&&!val(o,"category2").equalsIgnoreCase(b))continue;
                     if(!d.isEmpty()&&!val(o,"dept","department").equalsIgnoreCase(d))continue;
                     x=field.equals("dept")?val(o,"dept","department"):val(o,field);
-                }if(!x.isEmpty())result.add(x);
+                }
+                if(!x.isEmpty())result.add(x);
             }
-        }return new ArrayList<>(result);
+        }
+        List<String> list=new ArrayList<>(result);synchronized(optionCache){optionCache.put(cacheKey,list);}return list;
     }
     private interface Selection {void accept(String value);}
     private PopupWindow activePicker;
@@ -481,7 +489,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             int key=-1,fallback=-1;
             for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=masterColumn(h.get(i));if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
             if(req==ITEM&&key<0&&fallback<0)throw new IOException("CSV needs a Barcode or Item Code column");
-            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
+            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();synchronized(optionCache){optionCache.clear();}}
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
         final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
