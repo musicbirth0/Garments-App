@@ -31,6 +31,10 @@ public class MainActivity extends Activity {
     private Runnable scanLookup;
     private android.content.SharedPreferences sources;
     private boolean refreshing=false;
+    private final ExecutorService updateIo=Executors.newSingleThreadExecutor();
+    private boolean checkingUpdate,downloadingUpdate,setupScan;
+    private long lastUpdateCheck;
+    private File pendingUpdate;
     private static final long MASTER_INTERVAL=24L*60*60*1000;
     private final android.os.Handler refreshTimer=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable refreshTick=new Runnable(){public void run(){refreshMasters(false);syncSamples();refreshTimer.postDelayed(this,15*60*1000L);}};
@@ -39,6 +43,7 @@ public class MainActivity extends Activity {
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        setupScan=b!=null&&b.getBoolean("setupScan");
         getWindow().setStatusBarColor(0xff211036);
         getWindow().setNavigationBarColor(0xff211036);
         db=openOrCreateDatabase("cloth_fit_v1.db",MODE_PRIVATE,null);
@@ -74,7 +79,7 @@ public class MainActivity extends Activity {
         String[] icons={"⌂","◇","▥","▱","•••"};
         for(int j=0;j<names.length;j++){String n=names[j];LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(7),0,dp(7));if(n.equals(p))tab.setBackground(glass(true));IconView ic=new IconView(j,n.equals(p)?Color.WHITE:WHITE);tab.addView(ic,new LinearLayout.LayoutParams(dp(25),dp(25)));TextView t=label(n,11,n.equals(p)?Color.WHITE:MUTED);t.setGravity(Gravity.CENTER);tab.addView(t);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
         root.addView(nav);setContentView(root);root.requestApplyInsets();
-        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":card("Cloth ‘O’ Fit","Offline sample workspace");add(body,button(light?"Switch to dark theme":"Switch to light theme",()->{light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");}),12);add(body,button("Masters & Sync",()->show("Masters")),12);break;}
+        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":card("Cloth ‘O’ Fit","Offline sample workspace");add(body,button(light?"Switch to dark theme":"Switch to light theme",()->{light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");}),12);add(body,button("Masters & Sync",()->show("Masters")),12);card("App updates","Installed version "+Updates.currentName(this));add(body,button("Check for updates",()->checkUpdates(true)),8);break;}
         body.setAlpha(0f);body.setTranslationY(dp(8));body.animate().alpha(1f).translationY(0f).setDuration(160).start();
     }
     private long count(String table){return android.database.DatabaseUtils.queryNumEntries(db,table);}
@@ -113,6 +118,8 @@ public class MainActivity extends Activity {
     }
     private void masters(){
         card("Masters & Sync","Connect the V3 backend or import local CSV files.");
+        add(body,button("Scan setup QR",()->scanSetup()),8);
+        add(body,button("Show setup QR for another device",()->showSetupQr()),8);
         add(body,button("Configure backend URL and access key",()->configureApi()),8);
         add(body,button("Sync pending samples",()->syncSamples()),8);
         add(body,button("Refresh linked master files",()->refreshMasters(true)),8);
@@ -198,6 +205,73 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast("Save failed: "+e.getMessage());}
     }
     private long pending(){long n=0;try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(!o.optBoolean("synced"))n++;}}catch(Exception ignored){}return n;}
+
+    @Override protected void onSaveInstanceState(Bundle b){b.putBoolean("setupScan",setupScan);super.onSaveInstanceState(b);}
+    private void scanSetup(){
+        setupScan=true;
+        new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE).setPrompt("Scan your authorized setup QR").setBeepEnabled(false).setOrientationLocked(true).initiateScan();
+    }
+    private void showSetupQr(){
+        String u=sources.getString("api_url",""),k=sources.getString("api_key","");
+        if(u.isEmpty()||k.length()<32){toast("Configure the backend first");return;}
+        new AlertDialog.Builder(this).setTitle("Share private connection?").setMessage("Anyone who scans this QR receives your backend access key. Show it only to authorized staff in person.").setNegativeButton("Cancel",null).setPositiveButton("Show QR",(d,w)->{
+            try{
+                String payload=new JSONObject().put("type","cloth-o-fit-setup").put("version",1).put("url",u).put("key",k).toString();
+                com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(payload,com.google.zxing.BarcodeFormat.QR_CODE,640,640);
+                Bitmap bmp=Bitmap.createBitmap(640,640,Bitmap.Config.ARGB_8888);
+                for(int y=0;y<640;y++)for(int x=0;x<640;x++)bmp.setPixel(x,y,matrix.get(x,y)?Color.BLACK:Color.WHITE);
+                ImageView image=new ImageView(this);image.setImageBitmap(bmp);image.setAdjustViewBounds(true);image.setPadding(dp(16),dp(12),dp(16),dp(12));
+                AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scan on the new phone").setView(image).setPositiveButton("Close",null).create();
+                dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+            }catch(Exception e){toast("Unable to create setup QR");}
+        }).show();
+    }
+    private void applySetup(String raw){
+        try{
+            if(raw.length()>4096)throw new IOException("Invalid setup");
+            JSONObject q=new JSONObject(raw);String u=q.getString("url"),k=q.getString("key");
+            if(!q.optString("type").equals("cloth-o-fit-setup")||q.optInt("version")!=1||!u.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec")||k.length()<32||k.length()>512)throw new IOException("Invalid setup");
+            new AlertDialog.Builder(this).setTitle("Activate this phone?").setMessage("Use the scanned connection settings for Cloth O Fit?").setNegativeButton("Cancel",null).setPositiveButton("Activate",(d,w)->{
+                sources.edit().putString("api_url",u).putString("api_key",k).remove("remote_id"+ITEM).remove("remote_id"+VENDOR).apply();
+                refreshMasters(true);syncSamples();toast("Connection saved");show("Masters");
+            }).show();
+        }catch(Exception e){toast("Invalid Cloth O Fit setup QR");}
+    }
+    private void checkUpdates(boolean manual){
+        if(checkingUpdate||downloadingUpdate||pendingUpdate!=null)return;
+        if(!online()){if(manual)toast("Connect to the internet to check updates");return;}
+        long now=System.currentTimeMillis();if(!manual&&lastUpdateCheck!=0&&now-lastUpdateCheck<6*60*60*1000L)return;
+        checkingUpdate=true;lastUpdateCheck=now;if(manual)toast("Checking for updates...");
+        updateIo.execute(()->{
+            try{
+                Updates.Release release=Updates.check(this);
+                runOnUiThread(()->{checkingUpdate=false;if(isFinishing()||isDestroyed())return;
+                    if(release==null){if(manual)toast("No newer published update");return;}
+                    new AlertDialog.Builder(this).setTitle("Update available • "+release.name).setMessage(release.notes.isEmpty()?"A new version is available. Your existing data and settings will be retained.":release.notes).setNegativeButton("Later",null).setPositiveButton("Download & install",(d,w)->downloadUpdate(release)).show();
+                });
+            }catch(Exception e){runOnUiThread(()->{checkingUpdate=false;if(manual&&!isDestroyed())toast("Update check failed: "+e.getMessage());});}
+        });
+    }
+    private void downloadUpdate(Updates.Release release){
+        if(downloadingUpdate)return;downloadingUpdate=true;
+        ProgressDialog progress=new ProgressDialog(this);progress.setTitle("Downloading update");progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);progress.setMax(100);progress.setCancelable(false);progress.show();
+        updateIo.execute(()->{try{
+            File file=Updates.download(this,release,percent->runOnUiThread(()->{if(!isDestroyed())progress.setProgress(percent);}));
+            runOnUiThread(()->{downloadingUpdate=false;if(isDestroyed())return;progress.dismiss();installUpdate(file);});
+        }catch(Exception e){runOnUiThread(()->{downloadingUpdate=false;if(isDestroyed())return;progress.dismiss();toast("Update failed: "+e.getMessage());});}});
+    }
+    private void installUpdate(File file){
+        if(!getPackageManager().canRequestPackageInstalls()){
+            new AlertDialog.Builder(this).setTitle("Allow app updates").setMessage("Android requires permission to install updates from Cloth O Fit. Enable it in Settings, then return.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->{
+                pendingUpdate=file;try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}catch(Exception e){pendingUpdate=null;toast("Open Android install permission settings manually");}
+            }).show();return;
+        }
+        try{
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".updates",file);
+            Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
+        }catch(Exception e){toast("Could not open Android installer: "+e.getMessage());}
+    }
+
     private void configureApi(){
         LinearLayout l=vertical();l.setPadding(dp(16),0,dp(16),0);EditText url=new EditText(this);url.setSingleLine();url.setHint("Apps Script deployment URL");url.setText(sources.getString("api_url",""));l.addView(url);
         EditText key=new EditText(this);key.setHint("Access key (32+ characters)");key.setInputType(129);l.addView(key);
@@ -226,7 +300,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
         com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
-        if(scan!=null){if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
+        if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
         if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}catch(Exception e){toast("Photo could not be opened");}return;}
         if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
@@ -325,7 +399,7 @@ public class MainActivity extends Activity {
             }
         }catch(Exception e){error="Master refresh failed; cache retained. "+e.getMessage();}final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});});
     }
-    @Override protected void onResume(){super.onResume();if(sources!=null){refreshMasters(false);syncSamples();}}
+    @Override protected void onResume(){super.onResume();if(sources!=null){refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
@@ -358,5 +432,5 @@ public class MainActivity extends Activity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){refreshTimer.removeCallbacks(refreshTick);io.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){refreshTimer.removeCallbacks(refreshTick);io.shutdown();updateIo.shutdownNow();super.onDestroy();}
 }
