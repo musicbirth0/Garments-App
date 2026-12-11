@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));add(body,e,10);return e;}
     private void barcode(){
         card("Barcode Master","Scan or type a barcode to view all item details.");
-        add(body,button("▥  Scan Barcode",()->{new com.google.zxing.integration.android.IntentIntegrator(this).setPrompt("Align barcode inside the frame").setBeepEnabled(false).setOrientationLocked(false).initiateScan();}),8);
+        add(body,button("▥  Scan Barcode",()->{new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setPrompt("Align the barcode inside the frame").setBeepEnabled(false).setOrientationLocked(true).initiateScan();}),8);
         EditText code=field("Enter barcode / item code");code.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         LinearLayout results=vertical();
         Runnable lookup=()->{results.removeAllViews();String key=code.getText().toString().trim();if(key.isEmpty())return;
