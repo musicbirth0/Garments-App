@@ -31,6 +31,9 @@ public class MainActivity extends Activity {
     private Runnable scanLookup;
     private android.content.SharedPreferences sources;
     private boolean refreshing=false;
+    private static final long MASTER_INTERVAL=24L*60*60*1000;
+    private final android.os.Handler refreshTimer=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable refreshTick=new Runnable(){public void run(){refreshMasters(false);refreshTimer.postDelayed(this,15*60*1000L);}};
     private boolean light=false;
     private String page="Home";
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -46,6 +49,7 @@ public class MainActivity extends Activity {
         light=sources.getBoolean("light_theme",false);
         show("Home");
         refreshMasters(false);
+        refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
     private GradientDrawable glass(boolean accent){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffaa4be0,0xff7625b9,0xff591b95}:light?new int[]{0xfffefcff,0xfff0e6fa}:new int[]{0xff61497d,0xff3e2a55,0xff30203f});
@@ -110,11 +114,11 @@ public class MainActivity extends Activity {
     private void masters(){
         card("Masters & Sync","Link the private Drive CSV files once using the Android file picker.");
         add(body,button("Refresh linked master files",()->refreshMasters(true)),8);
-        card("Item Master",count("items")+" barcode records");
+        card("Item Master",count("items")+" barcode records • "+refreshLabel(ITEM));
         add(body,button("Import Item Master CSV",()->pick(ITEM)),8);
-        card("Vendor Master",count("vendors")+" vendor records");
+        card("Vendor Master",count("vendors")+" vendor records • "+refreshLabel(VENDOR));
         add(body,button("Import Vendor Master CSV",()->pick(VENDOR)),8);
-        status=label("Select each CSV from Google Drive once. Linked files can be refreshed on app launch or with the refresh button. Last refresh: "+sources.getString("last","Not yet refreshed"),14,MUTED);add(body,status,16);
+        status=label("Link each master once. Automatic refresh every 24 hours when online and app is active; cached data remains available offline. "+(refreshing?"Refreshing…":"Use manual refresh to override the interval."),14,MUTED);add(body,status,16);
     }
     private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,req);}
     private void newSample(){
@@ -157,16 +161,34 @@ public class MainActivity extends Activity {
             List<String> h=csvRow(r);if(h==null)throw new IOException("Empty file");h.set(0,h.get(0).replace("\ufeff",""));int key=-1;
             if(req==ITEM){for(int i=0;i<h.size();i++){String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")){key=i;break;}}if(key<0)for(int i=0;i<h.size();i++)if(h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","").equals("itemcode")){key=i;break;}if(key<0)throw new IOException("CSV needs a Barcode or Item Code column");}
             db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=row.get(key).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
-            success=true;sources.edit().putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
+            success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
-        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&page.equals("Masters"))show("Masters");if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});
+        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});
+    }
+    private String refreshLabel(int req){
+        long t=sources.getLong("last_ms"+req,0);
+        if(t==0)return "Last refresh not recorded";
+        return "Last refreshed "+new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale.getDefault()).format(new java.util.Date(t));
+    }
+    private boolean due(int req){long t=sources.getLong("last_ms"+req,0);long now=System.currentTimeMillis();return t==0||now<t||now-t>=MASTER_INTERVAL;}
+    private boolean online(){
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        if(cm==null)return false;
+        android.net.Network n=cm.getActiveNetwork();
+        android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+        return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
     private void refreshMasters(boolean manual){
-        if(refreshing)return;String a=sources.getString("uri"+ITEM,null),b=sources.getString("uri"+VENDOR,null);
+        if(refreshing)return;
+        String a=sources.getString("uri"+ITEM,null),b=sources.getString("uri"+VENDOR,null);
         if(a==null&&b==null){if(manual)toast("Link the Item Master and Vendor Master first.");return;}
+        final boolean itemDue=a!=null&&(manual||due(ITEM)),vendorDue=b!=null&&(manual||due(VENDOR));
+        if(!itemDue&&!vendorDue)return;
+        if(!online()){if(manual)toast("Offline — using last saved master data.");return;}
         refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
-        io.execute(()->{try{if(a!=null)importCsv(Uri.parse(a),ITEM);if(b!=null)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
+        io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
     }
+    @Override protected void onResume(){super.onResume();if(sources!=null)refreshMasters(false);}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
@@ -199,5 +221,5 @@ public class MainActivity extends Activity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){refreshTimer.removeCallbacks(refreshTick);io.shutdown();super.onDestroy();}
 }
