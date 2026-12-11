@@ -8,7 +8,7 @@ function setup(){
   console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({ok:true,app:'Cloth O Fit',version:2,status:'API Connected'});}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:3,status:'API Connected'});}
 function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
 function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
 function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
@@ -27,13 +27,13 @@ function productSheet(ss,vendor,brand,dept,date){
   if(sh&&(sh.getRange('C1').getDisplayValue()!==vendor||sh.getRange('J1').getDisplayValue()!==brand||sh.getRange('C2').getDisplayValue()!==dept)){
     name=base.slice(0,65)+' - '+brand.replace(/[\[\]:*?\/\\]/g,' ').slice(0,20)+' '+hash(dept+'|'+brand).slice(0,8);sh=ss.getSheetByName(name);
   }
-  if(sh){if(sh.getRange('C1').getDisplayValue()!==vendor||sh.getRange('J1').getDisplayValue()!==brand||sh.getRange('C2').getDisplayValue()!==dept)throw new Error('Sheet identity conflict');return sh;}
+  if(sh){if(sh.getRange('C1').getDisplayValue()!==vendor||sh.getRange('J1').getDisplayValue()!==brand||sh.getRange('C2').getDisplayValue()!==dept)throw new Error('Sheet identity conflict');sh.getRange('C3:J3').setValues([['dept','category1','category4','string_desc5','category5','string_desc1','string_desc4','string_desc3']]);return sh;}
   const all=ss.getSheets();sh=all.length===1&&all[0].getLastRow()===0?all[0].setName(name):ss.insertSheet(name);
   sh.getRange('B1').setValue('Vendor Name');sh.getRange('C1:H1').merge().setNumberFormat('@').setValue(safe(vendor));
   sh.getRange('I1').setValue('Brand');sh.getRange('J1:L1').merge().setNumberFormat('@').setValue(safe(brand));
   sh.getRange('M1').setValue('Date');sh.getRange('N1:P1').merge().setNumberFormat('@').setValue(date);
   sh.getRange('C2').setNumberFormat('@').setValue(safe(dept));
-  sh.getRange('D3:J3').setValues([['Cat1','Cat4','des5','cat5','Des2','Des4','des3']]);
+  sh.getRange('C3:J3').setValues([['dept','category1','category4','string_desc5','category5','string_desc1','string_desc4','string_desc3']]);
   sh.getRange('B4:K4').setValues([['Photo','Product (Dept)','Dgn no','Size','Colour','Style 1','Style 2','Neck','Fab','Rate']]);
   sh.getRange('B1:P1').setBackground('#30164b').setFontColor('#ffffff').setFontWeight('bold');
   sh.getRange('B3:K3').setBackground('#e8d9f6').setFontColor('#4c3267');
@@ -69,7 +69,7 @@ function saveSample(p,q){
       const row=hit?hit.getRow():Math.max(5,sh.getLastRow()+1);
       if(row>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),Math.max(50,row-sh.getMaxRows()));
       if(!hit){
-        sh.getRange(row,1,1,11).setValues([[key,'',safe(dept),safe(s.Cat1),safe(size),safe(colour),safe(s.cat5),safe(s.Des2),safe(s.Des4),safe(s.des3),rate]]);
+        sh.getRange(row,1,1,11).setValues([[key,'',safe(dept),safe(s.category1??s.Cat1),safe(size),safe(colour),safe(s.category5??s.cat5),safe(s.string_desc1??s.Des2),safe(s.string_desc4??s.Des4),safe(s.string_desc3??s.des3),rate]]);
         sh.getRange(row,3,1,8).setNumberFormat('@');
       }
       const existing=sh.getImages().some(im=>im.getAnchorCell().getRow()===row&&im.getAnchorCell().getColumn()===2);
