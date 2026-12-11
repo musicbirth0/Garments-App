@@ -239,26 +239,50 @@ public class MainActivity extends Activity {
             else if(!quote&&(ch=='\n'||ch=='\r')){if(ch=='\r'){int next=r.read();if(next!=-1&&next!='\n')r.unread(next);}a.add(s.toString());return a;}else s.append(ch);}
         if(quote)throw new IOException("Unclosed quoted CSV field");if(!any)return null;a.add(s.toString());return a;
     }
+    private static java.io.Reader masterReader(InputStream source)throws IOException{
+        if(source==null)throw new IOException("Cannot open selected file");
+        java.io.PushbackInputStream in=new java.io.PushbackInputStream(new java.io.BufferedInputStream(source),4);
+        byte[] probe=new byte[4];int n=0;while(n<4){int v=in.read();if(v<0)break;probe[n++]=(byte)v;}
+        int skip=0;java.nio.charset.Charset charset=StandardCharsets.UTF_8;
+        if(n>=2&&(probe[0]&255)==255&&(probe[1]&255)==254){charset=StandardCharsets.UTF_16LE;skip=2;}
+        else if(n>=2&&(probe[0]&255)==254&&(probe[1]&255)==255){charset=StandardCharsets.UTF_16BE;skip=2;}
+        else if(n>=3&&(probe[0]&255)==239&&(probe[1]&255)==187&&(probe[2]&255)==191)skip=3;
+        else if(n>=4&&probe[1]==0&&probe[3]==0)charset=StandardCharsets.UTF_16LE;
+        else if(n>=4&&probe[0]==0&&probe[2]==0)charset=StandardCharsets.UTF_16BE;
+        else if(n>=2&&probe[0]=='P'&&probe[1]=='K')throw new IOException("Excel/ZIP file detected. Select a CSV export, not XLSX.");
+        if(n>skip)in.unread(probe,skip,n-skip);
+        return new InputStreamReader(in,charset);
+    }
+    private static String masterColumn(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private static boolean masterKey(String s){String c=masterColumn(s);return c.equals("barcode")||c.equals("itembarcode")||c.equals("itemcode");}
     private boolean importCsv(Uri uri,int req){
         String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
-        try(InputStream in=uri.getScheme().equals("file")?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);BufferedReader br=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8));PushbackReader r=new PushbackReader(br,1)){
-            br.mark(1048576);
-            int first=br.read();if(first!='\ufeff')br.reset();else br.mark(1048576);
-            char delimiter=',';
-            int best=-1;
-            for(char candidate:new char[]{',',';','\t'}){
-                br.reset();br.mark(1048576);
-                List<String> trial;
-                try{trial=csvRow(new PushbackReader(br,1),candidate);}catch(IOException ex){continue;}
-                if(trial==null)continue;
-                int score=trial.size();
-                if(req==ITEM){boolean found=false;for(String field:trial){String col=field.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")||col.equals("itemcode"))found=true;}if(found)score+=100000;}
-                if(score>best){best=score;delimiter=candidate;}
+        try(InputStream in="file".equals(uri.getScheme())?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);BufferedReader br=new BufferedReader(masterReader(in));PushbackReader r=new PushbackReader(br,1)){
+            char delimiter=',';int best=-1,headerRow=0;String observed="";
+            br.mark(4194304);
+            for(char candidate:new char[]{',',';','\t','|'}){
+                br.reset();br.mark(4194304);
+                PushbackReader trialReader=new PushbackReader(br,1);
+                for(int rowIndex=0;rowIndex<20;rowIndex++){
+                    List<String> trial;
+                    try{trial=csvRow(trialReader,candidate);}catch(IOException ex){break;}
+                    if(trial==null)break;
+                    boolean empty=true,found=false;for(String field:trial){if(!field.trim().isEmpty())empty=false;if(masterKey(field))found=true;}
+                    if(empty)continue;
+                    if(observed.isEmpty())observed=trial.toString();
+                    if(req==ITEM&&!found)continue;
+                    if(req==VENDOR&&trial.size()<2)continue;
+                    int score=trial.size();
+                    if(score>best){best=score;delimiter=candidate;headerRow=rowIndex;}
+                    break;
+                }
             }
             br.reset();
+            if(best<0&&req==ITEM)throw new IOException("CSV headers not recognized. Detected: "+observed.substring(0,Math.min(180,observed.length()))+"; expected barcode or item_code.");
+            for(int i=0;i<headerRow;i++)csvRow(r,delimiter);
             List<String> h=csvRow(r,delimiter);if(h==null)throw new IOException("Empty file");
             int key=-1,fallback=-1;
-            for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
+            for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=masterColumn(h.get(i));if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
             if(req==ITEM&&key<0&&fallback<0)throw new IOException("CSV needs a Barcode or Item Code column");
             db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
