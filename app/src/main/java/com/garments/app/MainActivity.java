@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
-    private static final int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb, PURPLE=0xff792ac5;
+    private int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb; private static final int PURPLE=0xff792ac5;
     private static final int ITEM=101,VENDOR=102,PHOTO=103;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private SQLiteDatabase db;
@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private Runnable scanLookup;
     private android.content.SharedPreferences sources;
     private boolean refreshing=false;
+    private boolean light=false;
     private String page="Home";
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle b){
@@ -42,43 +43,45 @@ public class MainActivity extends Activity {
         db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
+        light=sources.getBoolean("light_theme",false);
         show("Home");
         refreshMasters(false);
     }
     private GradientDrawable glass(boolean accent){
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffd567f7,0xff8322c9,0xff52118a}:new int[]{0xff84649f,0xff4b3268,0xff38234d});
-        d.setCornerRadius(dp(17));d.setStroke(dp(1),0xff9475b6);return d;
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffaa4be0,0xff7625b9,0xff591b95}:light?new int[]{0xfffefcff,0xfff0e6fa}:new int[]{0xff61497d,0xff3e2a55,0xff30203f});
+        d.setCornerRadius(dp(20));d.setStroke(dp(1),light&&!accent?0xffd9c9e8:0xff9475b6);return d;
     }
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
     private void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
-    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackground(glass(true));b.setMinHeight(dp(48));b.setOnClickListener(v->a.run());return b;}
+    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTypeface(null,Typeface.BOLD);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),glass(true),null));b.setMinHeight(dp(54));b.setElevation(dp(3));b.setOnClickListener(v->a.run());return b;}
     private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(glass(false));TextView t=label(title,19,WHITE);t.setTypeface(null,Typeface.BOLD);c.addView(t);add(c,label(subtitle,14,MUTED),5);add(body,c,12);return c;}
     private void show(String p){
-        page=p;root=vertical();root.setPadding(dp(16),dp(12),dp(16),dp(12));
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff150d29,0xff382052,0xff20112f}));
+        page=p;WHITE=light?0xff28183d:0xfffaf4ff;MUTED=light?0xff665478:0xffd5c5eb;root=vertical();root.setPadding(dp(16),dp(12),dp(16),dp(12));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,light?new int[]{0xfff8f2ff,0xffe9d9f7,0xfff6f0fc}:new int[]{0xff150d29,0xff382052,0xff20112f}));
         root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(16)+i.left,dp(12)+i.top,dp(16)+i.right,dp(12)+i.bottom);}return in;});
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         TextView menu=label(p.equals("Home")?"☰":"‹",27,WHITE);menu.setPadding(dp(4),0,dp(16),0);menu.setOnClickListener(v->{if(p.equals("Home"))show("More");else show("Home");});top.addView(menu);
         TextView brand=label(p.equals("Home")?"Cloth ‘O’ Fit":p,23,WHITE);brand.setTypeface(null,Typeface.BOLD);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView bell=label("♧",24,WHITE);bell.setContentDescription("Master refresh status");bell.setOnClickListener(v->show("Masters"));top.addView(bell);root.addView(top);
         ScrollView sc=new ScrollView(this);body=vertical();body.setPadding(0,dp(6),0,dp(14));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=new LinearLayout(this);nav.setBackground(glass(false));
+        LinearLayout nav=new LinearLayout(this);nav.setBackground(glass(false));nav.setPadding(dp(5),dp(5),dp(5),dp(5));nav.setElevation(dp(8));
         String[] names={"Home","Samples","Barcode","Masters","More"};
         String[] icons={"⌂","◇","▥","▱","•••"};
-        for(int j=0;j<names.length;j++){String n=names[j];LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(7),0,dp(7));if(n.equals(p))tab.setBackground(glass(true));TextView ic=label(icons[j],22,WHITE);ic.setGravity(Gravity.CENTER);tab.addView(ic);TextView t=label(n,11,n.equals(p)?WHITE:MUTED);t.setGravity(Gravity.CENTER);tab.addView(t);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
-        root.addView(nav);setContentView(root);
-        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":card("Cloth ‘O’ Fit","Offline sample workspace");add(body,button("Masters & Sync",()->show("Masters")),12);break;}
+        for(int j=0;j<names.length;j++){String n=names[j];LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(7),0,dp(7));if(n.equals(p))tab.setBackground(glass(true));IconView ic=new IconView(j,n.equals(p)?Color.WHITE:WHITE);tab.addView(ic,new LinearLayout.LayoutParams(dp(25),dp(25)));TextView t=label(n,11,n.equals(p)?Color.WHITE:MUTED);t.setGravity(Gravity.CENTER);tab.addView(t);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
+        root.addView(nav);setContentView(root);root.requestApplyInsets();
+        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":card("Cloth ‘O’ Fit","Offline sample workspace");add(body,button(light?"Switch to dark theme":"Switch to light theme",()->{light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");}),12);add(body,button("Masters & Sync",()->show("Masters")),12);break;}
+        body.setAlpha(0f);body.setTranslationY(dp(8));body.animate().alpha(1f).translationY(0f).setDuration(160).start();
     }
     private long count(String table){return android.database.DatabaseUtils.queryNumEntries(db,table);}
     private void tile(LinearLayout row,String icon,String title,String value,boolean accent,Runnable action){
         LinearLayout c=vertical();c.setBackground(glass(accent));c.setPadding(dp(14),dp(12),dp(12),dp(12));c.setMinimumHeight(dp(116));
-        c.addView(label(icon,28,WHITE));add(c,label(title,14,WHITE),6);TextView num=label(value,26,WHITE);num.setTypeface(null,Typeface.BOLD);c.addView(num);
+        int ink=accent?Color.WHITE:WHITE;int kind=title.contains("Vendor")?5:title.contains("Samples")?1:title.contains("Sync")?6:2;c.addView(new IconView(kind,ink),new LinearLayout.LayoutParams(dp(29),dp(29)));add(c,label(title,14,ink),6);TextView num=label(value,26,ink);num.setTypeface(null,Typeface.BOLD);c.addView(num);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(c,lp);c.setOnClickListener(v->action.run());
     }
     private String number(long n){return java.text.NumberFormat.getIntegerInstance(new Locale("en","IN")).format(n);}
     private void shortcut(LinearLayout row,String icon,String name,Runnable action){
-        TextView t=label(icon+"\n"+name,14,WHITE);t.setGravity(Gravity.CENTER);t.setPadding(dp(4),dp(14),dp(4),dp(14));t.setBackground(glass(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(t,lp);t.setOnClickListener(v->action.run());
+        LinearLayout t=vertical();t.setGravity(Gravity.CENTER);t.setPadding(dp(4),dp(13),dp(4),dp(13));t.setBackground(glass(false));t.addView(new IconView(name.contains("Barcode")?2:name.contains("Vendor")?5:3,WHITE),new LinearLayout.LayoutParams(dp(26),dp(26)));TextView tx=label(name,12,WHITE);tx.setGravity(Gravity.CENTER);add(t,tx,5);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(t,lp);t.setOnClickListener(v->action.run());
     }
     private void home(){
         LinearLayout branding=new LinearLayout(this);branding.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.garments_launcher);branding.addView(logo,new LinearLayout.LayoutParams(dp(58),dp(58)));
@@ -180,6 +183,21 @@ public class MainActivity extends Activity {
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);out.setPixels(pix,0,w,0,0,w,h);return out;
     }
     private boolean matchesBg(int a,int[] colors){for(int b:colors){int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),bl=Color.blue(a)-Color.blue(b);if(r*r+g*g+bl*bl<3600)return true;}return false;}
+    private class IconView extends View {
+        final int kind,ink; final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        IconView(int k,int c){super(MainActivity.this);kind=k;ink=c;setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        private void line(Canvas c,float... a){Path p=new Path();p.moveTo(a[0],a[1]);for(int i=2;i<a.length;i+=2)p.lineTo(a[i],a[i+1]);c.drawPath(p,pen);}
+        @Override protected void onDraw(Canvas c){super.onDraw(c);c.save();c.scale(getWidth()/24f,getHeight()/24f);pen.setColor(ink);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(1.65f);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);
+            switch(kind){
+            case 0:line(c,3,10,12,3,21,10);line(c,5,9,5,21,10,21,10,14,14,14,14,21,19,21,19,9);break;
+            case 1:line(c,12,2,22,7,22,17,12,22,2,17,2,7,12,2,22,7);line(c,2,7,12,12,22,7);line(c,12,12,12,22);break;
+            case 2:for(int i=4;i<=20;i+=3)c.drawLine(i,4,i,20,pen);break;
+            case 3:line(c,2,8,12,3,22,8,12,13,2,8);line(c,2,12,12,17,22,12);line(c,2,16,12,21,22,16);break;
+            case 4:pen.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(i,12,1.5f,pen);break;
+            case 5:c.drawCircle(9,7,3,pen);c.drawCircle(17,8,2.5f,pen);c.drawArc(2,12,16,25,180,180,false,pen);c.drawArc(14,13,23,24,180,180,false,pen);break;
+            case 6:line(c,7,19,5,19,3,17,3,13,6,10,8,10);c.drawArc(7,3,19,17,180,180,false,pen);line(c,19,10,22,12,22,16,19,19,17,19);line(c,12,21,12,12,8,16);line(c,12,12,16,16);break;
+            }c.restore();}
+    }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
 }
