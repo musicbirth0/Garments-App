@@ -9,6 +9,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -58,15 +62,17 @@ import androidx.compose.ui.text.input.KeyboardType
 
 private val MotionEase=CubicBezierEasing(.2f,0f,0f,1f)
 private data class SyncState(val percent:Int,val message:String,val active:Boolean,val failed:Boolean)
-private data class ScreenState(val page:String,val light:Boolean,val revision:Int)
+private data class ScreenState(val page:String,val light:Boolean,val revision:Int,val ribbon:Boolean=false)
 object ComposeWorkspace {
     private class Session(initial:ScreenState){var screen by mutableStateOf(initial);var sync by mutableStateOf(SyncState(0,"",false,false))}
     @JvmStatic fun syncProgress(activity:MainActivity,percent:Int,message:String,active:Boolean,failed:Boolean){sessions[activity]?.sync=SyncState(percent,message,active,failed)}
     private val sessions=java.util.WeakHashMap<MainActivity,Session>()
     @JvmStatic fun unmount(activity:MainActivity){sessions.remove(activity)}
-    @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) {
+    @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) { mountScreen(activity,page,light,false) }
+    @JvmStatic fun mountRibbon(activity: MainActivity,page:String,light:Boolean){mountScreen(activity,page,light,true)}
+    private fun mountScreen(activity:MainActivity,page:String,light:Boolean,ribbon:Boolean){
         val current=sessions[activity]
-        if(current!=null){current.screen=ScreenState(page,light,current.screen.revision+1);return}
+        if(current!=null){current.screen=ScreenState(page,light,current.screen.revision+1,ribbon);return}
         val session=Session(ScreenState(page,light,0));sessions[activity]=session
         activity.setContent {
             val screen=session.screen
@@ -75,7 +81,7 @@ object ComposeWorkspace {
             ) else darkColorScheme(
                 primary=Color(0xFFB9AFF8), onPrimary=Color(0xFF160F32), background=Color(0xFF100925), surface=Color(0xFF211B3E), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF302B52),secondaryContainer=Color(0xFF443B69)
             )) {
-                Workspace(activity,screen.page,screen.light,screen.revision,session.sync)
+                Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon)
             }
         }
     }
@@ -129,7 +135,7 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState){
+@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState,ribbon:Boolean){
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
             BackgroundPlate(light,false)
@@ -152,12 +158,12 @@ private val LocalLight=compositionLocalOf{false}
             ){padding->
                 // Keep the scaffold mounted; only the inner destination changes.
                 val motion=remember{Animatable(1f)}
-                LaunchedEffect(page){motion.snapTo(0f);motion.animateTo(1f,tween(110,easing=MotionEase))}
+                LaunchedEffect(page,ribbon){if(ribbon){motion.snapTo(1f)}else{motion.snapTo(0f);motion.animateTo(1f,tween(110,easing=MotionEase))}}
                 val effect=a.transitionName()
                 key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
-                        val d=1f-motion.value
-                        alpha=if(effect=="Cross Fade") .80f+.20f*motion.value else .94f+.06f*motion.value
+                        val d=if(ribbon)0f else 1f-motion.value
+                        alpha=if(ribbon)1f else if(effect=="Cross Fade") .80f+.20f*motion.value else .94f+.06f*motion.value
                         when(effect){
                             "Silk Glide"->translationX=d*8f
                             "Float Up"->translationY=d*8f
@@ -186,12 +192,26 @@ private val LocalLight=compositionLocalOf{false}
     Surface(modifier=Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth().shadow(6.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color(0xFFFDFBFF).copy(alpha=.94f)else Color(0xFF1B1638).copy(alpha=.94f),border=BorderStroke(1.dp,if(light)Color.White else Color(0xFF786BA6).copy(alpha=.65f))){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(Unit){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
-            detectHorizontalDragGestures(onDragStart={hover=at(it.x)},onDragCancel={hover=-1},onDragEnd={val dest=hover;hover=-1;if(dest in navs.indices&&currentPage!=navs[dest].page)a.navigate(navs[dest].page)},onHorizontalDrag={change,_->hover=at(change.position.x);change.consume()})
+            detectHorizontalDragGestures(onDragStart={hover=at(it.x)},onDragCancel={hover=-1},onDragEnd={val dest=hover;hover=-1;if(dest in navs.indices&&currentPage!=navs[dest].page)a.navigateFromRibbon(navs[dest].page)},onHorizontalDrag={change,_->hover=at(change.position.x);change.consume()})
         }){
             val cell=maxWidth/5
             val target=if(hover>=0)hover else selectedIndex
             val indicator=animateFloatAsState(target.toFloat(),tween(if(hover>=0)85 else 110,easing=MotionEase),label="glide indicator")
             Box(Modifier.width(cell).height(58.dp).graphicsLayer{translationX=indicator.value*cell.toPx()}.padding(horizontal=2.dp).background(if(light)Color(0xFF8A9ACB).copy(alpha=.13f)else Color(0xFFA99BEB).copy(alpha=.11f),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){}
+            if(hover in navs.indices){
+                val density=LocalDensity.current
+                val popupWidth=76.dp
+                val x=with(density){(cell*(indicator.value+.5f)-popupWidth/2).roundToPx()}
+                val y=with(density){(-72).dp.roundToPx()}
+                Popup(alignment=Alignment.TopStart,offset=IntOffset(x,y),properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false,clippingEnabled=false)){
+                    // Popup is anchored above the ribbon, independent of screen transition settings.
+                    Box{
+                        Surface(modifier=Modifier.width(popupWidth).height(58.dp).shadow(5.dp,RoundedCornerShape(17.dp)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color(0xFF30254E),border=BorderStroke(1.dp,accents[hover].copy(alpha=.55f))){
+                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){NavArtwork(hover,accents[hover]);Spacer(Modifier.height(4.dp));Text(navs[hover].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=accents[hover])}
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth()){
                 navs.forEachIndexed{index,n->
                     val active=index==selectedIndex
