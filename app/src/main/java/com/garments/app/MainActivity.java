@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
-    private int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb; private static final int PURPLE=0xff792ac5;
+    private int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb; private static final int PURPLE=0xff6153ad;
     private static final int ITEM=101,VENDOR=102,PHOTO=103;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private SQLiteDatabase db;
@@ -44,8 +44,8 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         setupScan=b!=null&&b.getBoolean("setupScan");
-        getWindow().setStatusBarColor(0xff211036);
-        getWindow().setNavigationBarColor(0xff211036);
+        getWindow().setStatusBarColor(0xff191a29);
+        getWindow().setNavigationBarColor(0xff191a29);
         db=openOrCreateDatabase("cloth_fit_v1.db",MODE_PRIVATE,null);
         db.execSQL("CREATE TABLE IF NOT EXISTS items (code TEXT PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
@@ -56,9 +56,9 @@ public class MainActivity extends Activity {
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
-    private static final int TEAL=0xff00877f;
-    private int surface(){return light?0xffffffff:0xff172c3c;}
-    private int outline(){return light?0xffdce5ea:0xff304859;}
+    private static final int TEAL=0xff6153ad;
+    private int surface(){return light?0xffffffff:0xff242536;}
+    private int outline(){return light?0xffdedce8:0xff393b50;}
     private GradientDrawable panel(int fill,int edge,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
@@ -76,19 +76,19 @@ public class MainActivity extends Activity {
     private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(TEAL,0,12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setElevation(0);b.setOnClickListener(v->a.run());return b;}
     private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.addView(heading(title,18));TextView detail=label(subtitle,13,MUTED);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
     private void show(String p){
-        page=p;WHITE=light?0xff142a38:0xffeef5f8;MUTED=light?0xff536b79:0xffaec2cd;
-        getWindow().setStatusBarColor(0xff0b2030);getWindow().setNavigationBarColor(0xff0b2030);
-        root=vertical();root.setBackgroundColor(light?0xfff1f5f8:0xff0d202e);
+        dismissPicker();page=p;WHITE=light?0xff252438:0xfff4f2fc;MUTED=light?0xff68667c:0xffb7b5ca;
+        getWindow().setStatusBarColor(0xff191a29);getWindow().setNavigationBarColor(0xff191a29);
+        root=vertical();root.setBackgroundColor(light?0xfff6f5fa:0xff181926);
         root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(i.left,i.top,i.right,i.bottom);}return in;});
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff0b2030);top.setPadding(dp(18),dp(12),dp(18),dp(12));
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff191a29);top.setPadding(dp(18),dp(12),dp(18),dp(12));
         if(p.equals("Home")){ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.garments_launcher);top.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));}
         else{TextView back=label("‹",32,Color.WHITE);back.setGravity(Gravity.CENTER);back.setContentDescription("Back to home");back.setOnClickListener(v->show("Home"));top.addView(back,new LinearLayout.LayoutParams(dp(36),dp(40)));}
         TextView brand=label(p.equals("Home")?"Cloth ‘O’ Fit":p.equals("Barcode")?"Barcode Master":p.equals("Masters")?"Masters & Sync":p,20,Color.WHITE);brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));brand.setPadding(dp(10),0,0,0);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        IconView sync=new IconView(6,0xff68d9cd);sync.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);sync.setContentDescription("Masters and sync");sync.setOnClickListener(v->show("Masters"));top.addView(sync,new LinearLayout.LayoutParams(dp(27),dp(27)));root.addView(top);
+        IconView sync=new IconView(6,0xffc0b7ff);sync.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);sync.setContentDescription("Masters and sync");sync.setOnClickListener(v->show("Masters"));top.addView(sync,new LinearLayout.LayoutParams(dp(27),dp(27)));root.addView(top);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);body=vertical();body.setPadding(dp(18),dp(10),dp(18),dp(24));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=new LinearLayout(this);nav.setBackgroundColor(0xff0b2030);nav.setPadding(dp(5),dp(6),dp(5),dp(6));
+        LinearLayout nav=new LinearLayout(this);nav.setBackgroundColor(0xff191a29);nav.setPadding(dp(5),dp(6),dp(5),dp(6));
         String[] names={"Home","Barcode","Samples","Masters","More"};String[] titles={"Home","Scan","Samples","Masters","More"};int[] kinds={0,2,1,3,4};
-        for(int j=0;j<names.length;j++){String n=names[j];boolean active=n.equals(p)||(p.equals("New Sample")&&n.equals("Samples"));int ink=active?0xff62e3d3:0xff9eb3c1;LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(6),0,dp(5));if(active)tab.setBackground(panel(0xff193b48,0,12));IconView ic=new IconView(kinds[j],ink);tab.addView(ic,new LinearLayout.LayoutParams(dp(23),dp(23)));TextView t=label(titles[j],11,ink);t.setGravity(Gravity.CENTER);add(tab,t,3);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
+        for(int j=0;j<names.length;j++){String n=names[j];boolean active=n.equals(p)||(p.equals("New Sample")&&n.equals("Samples"));int ink=active?0xffc0b7ff:0xffaaa9bf;LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(6),0,dp(5));if(active)tab.setBackground(panel(0xff36304d,0,12));IconView ic=new IconView(kinds[j],ink);tab.addView(ic,new LinearLayout.LayoutParams(dp(23),dp(23)));TextView t=label(titles[j],11,ink);t.setGravity(Gravity.CENTER);add(tab,t,3);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
         root.addView(nav);setContentView(root);root.requestApplyInsets();
         switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":more();break;}
         body.setAlpha(0f);body.setTranslationY(dp(5));body.animate().alpha(1f).translationY(0f).setDuration(160).start();
@@ -125,11 +125,11 @@ public class MainActivity extends Activity {
         add(body,label("Your garment workspace",14,MUTED),4);
         section("Quick actions");
         LinearLayout a=new LinearLayout(this);
-        actionTile(a,"Barcode Master","Find an item",2,0xffc6f2e5,0xff075e58,()->show("Barcode"));
-        actionTile(a,"New Sample","Capture a garment",1,0xffe2e4f8,0xff424a83,()->show("New Sample"));add(body,a,10);
+        actionTile(a,"Barcode Master","Find an item",2,0xffe8e3fc,0xff4e3c92,()->show("Barcode"));
+        actionTile(a,"New Sample","Capture a garment",1,0xffe0e8fb,0xff364e89,()->show("New Sample"));add(body,a,10);
         LinearLayout b=new LinearLayout(this);
-        actionTile(b,"Masters & Sync","Manage master files",3,0xfffbe3cf,0xff8a4d24,()->show("Masters"));
-        actionTile(b,"Samples","Browse saved samples",1,0xffd2e8fa,0xff214f7c,()->show("Samples"));add(body,b,10);
+        actionTile(b,"Masters & Sync","Manage master files",3,0xfff6e2d4,0xff8a4d24,()->show("Masters"));
+        actionTile(b,"Samples","Browse saved samples",1,0xffdcefe8,0xff326957,()->show("Samples"));add(body,b,10);
         section("Workspace overview");
         LinearLayout first=new LinearLayout(this);tile(first,"","Total Vendors",number(count("vendors")),false,()->show("Masters"));tile(first,"","Total Samples",number(count("samples")),false,()->show("Samples"));add(body,first,10);
         LinearLayout second=new LinearLayout(this);tile(second,"","Pending Sync",number(pending()),false,()->show("Masters"));tile(second,"","Item Master",number(count("items")),false,()->show("Barcode"));add(body,second,10);
@@ -187,47 +187,96 @@ public class MainActivity extends Activity {
         }return new ArrayList<>(result);
     }
     private interface Selection {void accept(String value);}
-    private void choose(String title,String field,boolean custom,Selection callback){
+    private PopupWindow activePicker;
+    private int pickerGeneration;
+    private void dismissPicker(){pickerGeneration++;if(activePicker!=null){activePicker.dismiss();activePicker=null;}}
+    private void choose(View anchor,String title,String field,boolean custom,Set<String> multi,Selection callback){
+        dismissPicker();
+        final int request=pickerGeneration, generation=formGeneration;
         final String v=selectedVendor,b=field.equals("category2")?"":selectedBrand,d=field.equals("dept")||field.equals("category2")?"":selectedDept;
-        final int generation=formGeneration;
-        ProgressDialog progress=ProgressDialog.show(this,"Master suggestions","Loading "+title+"…",true,false);
-        io.execute(()->{try{List<String> list=options(field,v,b,d);runOnUiThread(()->{progress.dismiss();if(!page.equals("New Sample")||generation!=formGeneration)return;searchDialog(title,list,custom,callback);});}catch(Exception e){runOnUiThread(()->{progress.dismiss();toast("Master lookup failed: "+e.getMessage());});}});
-    }
-    private void searchDialog(String title,List<String> choices,boolean custom,Selection callback){
-        LinearLayout panel=vertical();panel.setPadding(dp(16),dp(8),dp(16),dp(8));
-        EditText search=new EditText(this);search.setSingleLine();search.setHint("Search "+title);panel.addView(search);
-        ListView list=new ListView(this);panel.addView(list,new LinearLayout.LayoutParams(-1,dp(250)));
-        Button plus=new Button(this);plus.setText("+ Add new entry");panel.addView(plus);plus.setVisibility(View.GONE);
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(adapter);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(panel).setNegativeButton("Cancel",null).create();
-        Runnable filter=()->{String t=search.getText().toString().trim();adapter.clear();boolean exact=false;for(String s:choices){if(s.equalsIgnoreCase(t))exact=true;if(s.toLowerCase(Locale.ROOT).contains(t.toLowerCase(Locale.ROOT)))adapter.add(s);}plus.setVisibility(custom&&!t.isEmpty()&&!exact?View.VISIBLE:View.GONE);};
-        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter.run();}public void afterTextChanged(android.text.Editable e){}});
-        list.setOnItemClickListener((p,v,i,id)->{String x=adapter.getItem(i);dialog.dismiss();callback.accept(x);});
-        plus.setOnClickListener(w->{String x=search.getText().toString().trim();new AlertDialog.Builder(this).setTitle("Use new entry?").setMessage(x).setPositiveButton("✓ Confirm",(a,b)->{dialog.dismiss();callback.accept(x);}).setNegativeButton("✕ Cancel",null).show();});filter.run();dialog.show();
+        final Set<String> draft=multi==null?null:new LinkedHashSet<>(multi);
+        LinearLayout panel=vertical();panel.setPadding(dp(12),dp(10),dp(12),dp(12));panel.setBackground(panel(surface(),outline(),16));
+        TextView caption=heading("Select "+title,16);add(panel,caption,0);
+        EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setTextColor(WHITE);search.setHintTextColor(MUTED);search.setHint("Search "+title.toLowerCase(Locale.ROOT));search.setPadding(dp(12),dp(10),dp(12),dp(10));search.setBackground(panel(light?0xfff4f2f7:0xff202131,outline(),10));add(panel,search,8);
+        TextView info=label("Loading master options…",12,MUTED);add(panel,info,8);
+        ListView list=new ListView(this);list.setDivider(null);list.setSelector(new android.graphics.drawable.ColorDrawable(0x227f75cb));list.setVerticalScrollBarEnabled(true);list.setBackgroundColor(Color.TRANSPARENT);panel.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        Button plus=secondary("+ Add custom value",()->{});plus.setVisibility(View.GONE);add(panel,plus,4);
+        Button done=button("Apply selection",()->{});if(draft!=null)add(panel,done,6);
+        int screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
+        PopupWindow popup=new PopupWindow(panel,Math.min(screenWidth-dp(28),Math.max(anchor.getWidth(),dp(270))),Math.min(dp(draft==null?350:400),(int)(screenHeight*0.48f)),true);
+        activePicker=popup;popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));popup.setOutsideTouchable(true);popup.setElevation(dp(12));popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        panel.setFocusableInTouchMode(true);panel.requestFocus();popup.setOnDismissListener(()->{if(activePicker==popup)activePicker=null;});
+        popup.showAsDropDown(anchor,0,dp(4));
+        if(draft!=null)done.setOnClickListener(w->{multi.clear();multi.addAll(draft);popup.dismiss();renderSampleFields();});
+        io.execute(()->{try{
+            List<String> choices=options(field,v,b,d);
+            runOnUiThread(()->{if(isDestroyed()||request!=pickerGeneration||generation!=formGeneration||!popup.isShowing())return;
+                List<String> visible=new ArrayList<>();
+                android.widget.BaseAdapter adapter=new android.widget.BaseAdapter(){
+                    public int getCount(){return visible.size();}
+                    public Object getItem(int i){return visible.get(i);}
+                    public long getItemId(int i){return i;}
+                    public View getView(int i,View recycled,android.view.ViewGroup parent){
+                        String value=visible.get(i);boolean checked=draft!=null&&draft.contains(value);
+                        LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(44));row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackground(panel(checked?(light?0xffe8e4fb:0xff393352):Color.TRANSPARENT,0,8));
+                        TextView name=label(value,14,WHITE);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+                        if(draft!=null){TextView mark=label(checked?"✓":"○",17,checked?(light?TEAL:0xffc0b7ff):MUTED);row.addView(mark);}
+                        return row;
+                    }
+                };
+                list.setAdapter(adapter);
+                Runnable filter=()->{String query=search.getText().toString().trim();visible.clear();boolean exact=false;for(String x:choices){if(x.equalsIgnoreCase(query))exact=true;if(x.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))visible.add(x);}
+                    info.setText(choices.isEmpty()?(field.equals("vendor")?"No vendors. Import or refresh Vendor Master.":"No matching master data for your selections."):visible.isEmpty()?"No results":visible.size()+" options");plus.setVisibility(custom&&!query.isEmpty()&&!exact?View.VISIBLE:View.GONE);adapter.notifyDataSetChanged();if(draft!=null)done.setText("Apply selection ("+draft.size()+")");};
+                search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){filter.run();}public void afterTextChanged(android.text.Editable x){}});
+                list.setOnItemClickListener((par,view,i,id)->{String value=visible.get(i);if(draft!=null){if(!draft.add(value))draft.remove(value);filter.run();}else{popup.dismiss();callback.accept(value);}});
+                plus.setOnClickListener(w->{String value=search.getText().toString().trim();if(value.isEmpty())return;if(draft!=null){draft.add(value);if(!choices.contains(value))choices.add(value);search.setText("");filter.run();}else{popup.dismiss();callback.accept(value);}});
+                filter.run();
+            });
+        }catch(Exception e){runOnUiThread(()->{if(popup.isShowing())info.setText("Master lookup failed. Refresh master data and retry.");});}});
     }
     private void newSample(){
-        formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();
-        section("01  Garment image");photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
-        add(body,button("Capture garment photo",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}}),8);
-        add(body,secondary("Select photo from gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}),8);
-        add(body,secondary("Edit photo background",()->editBackground()),8);
-        section("02  Sample details");sampleFields=vertical();add(body,sampleFields,10);renderSampleFields();
-        section("03  Pricing & save");rate=field("Rate (INR)");rate.setInputType(8194);
-        add(body,button("Save Sample",()->saveSample()),16);
+        dismissPicker();formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();
+        add(body,heading("Create sample",24),8);add(body,label("Choose master values, add a garment photo and save.",13,MUTED),4);
+        section("01  Product details");sampleFields=vertical();add(body,sampleFields,8);renderSampleFields();
+        section("02  Garment image");photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(110));add(body,photoView,8);
+        LinearLayout imageActions=new LinearLayout(this);
+        Button camera=secondary("Camera",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}});
+        Button gallery=secondary("Gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);});
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);left.rightMargin=dp(6);imageActions.addView(camera,left);imageActions.addView(gallery,new LinearLayout.LayoutParams(0,-2,1));add(body,imageActions,8);
+        add(body,secondary("Edit photo background",()->editBackground()),6);
+        section("03  Pricing");rate=field("Rate (INR)");rate.setInputType(8194);
+        add(body,button("Save sample",()->saveSample()),14);
     }
     private void clearDetails(){attributes.clear();sizes.clear();colours.clear();}
-    private void renderSampleFields(){
-        sampleFields.removeAllViews();
-        add(sampleFields,selector("Vendor: "+(selectedVendor.isEmpty()?"Select":selectedVendor),()->choose("Vendor","vendor",false,x->{selectedVendor=x;selectedBrand="";selectedDept="";clearDetails();renderSampleFields();})),6);
-        add(sampleFields,selector("Brand: "+(selectedBrand.isEmpty()?"Select":selectedBrand),()->{if(selectedVendor.isEmpty()){toast("Select vendor first");return;}choose("Brand","category2",false,x->{selectedBrand=x;selectedDept="";clearDetails();renderSampleFields();});}),6);
-        add(sampleFields,selector("Product: "+(selectedDept.isEmpty()?"Select":selectedDept),()->{if(selectedBrand.isEmpty()){toast("Select brand first");return;}choose("Product","dept",false,x->{selectedDept=x;clearDetails();renderSampleFields();});}),6);
-        String[][] fields={{"DGN No.","category1"},{"Size","category4"},{"Colour","string_desc5"},{"Style 1","category5"},{"Style 2","string_desc1"},{"Neck","string_desc4"},{"Fab","string_desc3"}};
-        for(String[] f:fields){String title=f[0],key=f[1];Set<String> multi=key.equals("category4")?sizes:key.equals("string_desc5")?colours:null;
-            String value=multi==null?attributes.getOrDefault(key,""):android.text.TextUtils.join(", ",multi);
-            add(sampleFields,selector(title+": "+(value.isEmpty()?"Select":value),()->{if(selectedDept.isEmpty()){toast("Select product first");return;}choose(title,key,true,x->{if(multi==null)attributes.put(key,x);else multi.add(x);renderSampleFields();});}),6);
-            if(multi!=null&&!multi.isEmpty()){LinearLayout chips=new LinearLayout(this);chips.setOrientation(LinearLayout.VERTICAL);for(String x:new ArrayList<>(multi)){Button chip=new Button(this);chip.setText(x+"  ✕");chip.setOnClickListener(w->{multi.remove(x);renderSampleFields();});chips.addView(chip);}add(sampleFields,chips,2);}
+    private View sampleDropdown(String title,String value,String field,boolean enabled,boolean custom,Set<String> multi,Selection callback){
+        LinearLayout group=vertical();TextView caption=label(title,12,MUTED);add(group,caption,0);
+        LinearLayout box=new LinearLayout(this);box.setGravity(Gravity.CENTER_VERTICAL);box.setPadding(dp(12),dp(8),dp(10),dp(8));box.setMinimumHeight(dp(46));box.setBackground(ripple(surface(),outline(),10));
+        TextView text=label(value.isEmpty()?"Select "+title.toLowerCase(Locale.ROOT):value,14,value.isEmpty()?MUTED:WHITE);text.setMaxLines(2);text.setEllipsize(android.text.TextUtils.TruncateAt.END);box.addView(text,new LinearLayout.LayoutParams(0,-2,1));TextView chevron=label("⌄",20,MUTED);box.addView(chevron);add(group,box,5);
+        box.setContentDescription(title+", "+(value.isEmpty()?"not selected":value));box.setFocusable(true);box.setAlpha(enabled?1f:0.58f);
+        box.setOnClickListener(w->{if(!enabled){toast(field.equals("category2")?"Select vendor first":field.equals("dept")?"Select brand first":"Select product first");return;}choose(box,title,field,custom,multi,callback);});
+        if(multi!=null&&!multi.isEmpty()){
+            HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);LinearLayout chips=new LinearLayout(this);
+            for(String x:new ArrayList<>(multi)){TextView chip=label(x+"  ×",12,light?TEAL:0xffddd5ff);chip.setPadding(dp(10),dp(6),dp(10),dp(6));chip.setBackground(panel(light?0xffe8e4fb:0xff37324e,0,16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(5);chips.addView(chip,lp);chip.setContentDescription("Remove "+x);chip.setOnClickListener(w->{multi.remove(x);renderSampleFields();});}
+            scroll.addView(chips);add(group,scroll,6);
         }
-        add(sampleFields,label(sizes.size()+" sizes × "+colours.size()+" colours = "+(sizes.size()*colours.size())+" workbook rows",14,MUTED),10);
+        return group;
+    }
+    private void pair(LinearLayout parent,View a,View b){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=dp(10);row.addView(a,lp);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));add(parent,row,12);}
+    private View attributeDropdown(String title,String key){
+        Set<String> multi=key.equals("category4")?sizes:key.equals("string_desc5")?colours:null;
+        String value=multi==null?attributes.getOrDefault(key,""):multi.isEmpty()?"":multi.size()+" selected";
+        return sampleDropdown(title,value,key,!selectedDept.isEmpty(),true,multi,x->{attributes.put(key,x);renderSampleFields();});
+    }
+    private void renderSampleFields(){
+        dismissPicker();sampleFields.removeAllViews();
+        LinearLayout group=vertical();group.setBackground(glass(false));group.setPadding(dp(14),dp(14),dp(14),dp(14));add(sampleFields,group,0);
+        add(group,sampleDropdown("Vendor",selectedVendor,"vendor",true,false,null,x->{if(!x.equals(selectedVendor)){selectedVendor=x;selectedBrand="";selectedDept="";clearDetails();}renderSampleFields();}),0);
+        pair(group,sampleDropdown("Brand",selectedBrand,"category2",!selectedVendor.isEmpty(),false,null,x->{if(!x.equals(selectedBrand)){selectedBrand=x;selectedDept="";clearDetails();}renderSampleFields();}),sampleDropdown("Product",selectedDept,"dept",!selectedBrand.isEmpty(),false,null,x->{if(!x.equals(selectedDept)){selectedDept=x;clearDetails();}renderSampleFields();}));
+        add(group,attributeDropdown("DGN No.","category1"),12);
+        pair(group,attributeDropdown("Size","category4"),attributeDropdown("Colour","string_desc5"));
+        pair(group,attributeDropdown("Style 1","category5"),attributeDropdown("Style 2","string_desc1"));
+        pair(group,attributeDropdown("Neck","string_desc4"),attributeDropdown("Fabric","string_desc3"));
+        add(group,label(sizes.size()+" sizes × "+colours.size()+" colours  •  "+(sizes.size()*colours.size())+" workbook rows",12,MUTED),12);
     }
     private void saveSample(){
         if(selectedVendor.isEmpty()||selectedBrand.isEmpty()||selectedDept.isEmpty()||attributes.getOrDefault("category1","").isEmpty()||sizes.isEmpty()||colours.isEmpty()||photo==null){toast("Select vendor, brand, product, design, sizes, colours and photo");return;}
@@ -469,5 +518,5 @@ public class MainActivity extends Activity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){refreshTimer.removeCallbacks(refreshTick);io.shutdown();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();updateIo.shutdownNow();super.onDestroy();}
 }
