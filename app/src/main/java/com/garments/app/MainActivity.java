@@ -85,10 +85,24 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public String masterStatus(int req){return refreshLabel(req);}
     public boolean configured(){return !sources.getString("api_url","").isEmpty();}
     public String versionLabel(){return Updates.currentName(this);}
+    public String transitionName(){return sources.getString("nav_transition","Silk Glide");}
+    public void setTransition(String name){sources.edit().putString("nav_transition",name).apply();}
+    public String connectionUrl(){return sources.getString("api_url","");}
+    public boolean saveConnection(String u,String k){
+        if(!u.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec")||(k.isEmpty()?sources.getString("api_key","").length()<32:k.length()<32)||k.length()>512)return false;
+        android.content.SharedPreferences.Editor e=sources.edit().putString("api_url",u);if(!k.isEmpty())e.putString("api_key",k);e.apply();refreshMasters(true);syncSamples();return true;
+    }
+    private Updates.Release availableUpdate;
+    public boolean hasUpdate(){return availableUpdate!=null;}
+    public String updateMessage(){return availableUpdate==null?"No newer published update detected.":"Update available: "+availableUpdate.name+" — "+availableUpdate.notes;}
+    public void installAvailableUpdate(){if(availableUpdate!=null)downloadUpdate(availableUpdate);}
+    private static final String DOWNLOAD_PAGE="https://github.com/musicbirth0/Garments-App/actions/workflows/build-apk.yml";
+    private void shareDownload(){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,"Download Cloth O Fit test APK from the latest successful build (Garments-App-test ZIP): "+DOWNLOAD_PAGE);startActivity(Intent.createChooser(i,"Share app download"));}
+
     public void action(String name){
         switch(name){
             case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");break;
-            case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":configureApi();break;
+            case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
         }
@@ -325,12 +339,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(u.isEmpty()||k.length()<32){toast("Configure the backend first");return;}
         new AlertDialog.Builder(this).setTitle("Share private connection?").setMessage("Anyone who scans this QR receives your backend access key. Show it only to authorized staff in person.").setNegativeButton("Cancel",null).setPositiveButton("Show QR",(d,w)->{
             try{
-                String payload=new JSONObject().put("type","cloth-o-fit-setup").put("version",1).put("url",u).put("key",k).toString();
+                String payload=new JSONObject().put("type","cloth-o-fit-setup").put("version",1).put("url",u).put("key",k).put("downloadPage",DOWNLOAD_PAGE).toString();
                 com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(payload,com.google.zxing.BarcodeFormat.QR_CODE,640,640);
                 Bitmap bmp=Bitmap.createBitmap(640,640,Bitmap.Config.ARGB_8888);
                 for(int y=0;y<640;y++)for(int x=0;x<640;x++)bmp.setPixel(x,y,matrix.get(x,y)?Color.BLACK:Color.WHITE);
                 ImageView image=new ImageView(this);image.setImageBitmap(bmp);image.setAdjustViewBounds(true);image.setPadding(dp(16),dp(12),dp(16),dp(12));
-                AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scan on the new phone").setView(image).setPositiveButton("Close",null).create();
+                AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scan on the new phone").setView(image).setNeutralButton("Share APK link",(x,y)->shareDownload()).setPositiveButton("Close",null).create();
                 dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
             }catch(Exception e){toast("Unable to create setup QR");}
         }).show();
@@ -355,7 +369,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             try{
                 Updates.Release release=Updates.check(this);
                 runOnUiThread(()->{checkingUpdate=false;if(isFinishing()||isDestroyed())return;
-                    if(release==null){if(manual)toast("No newer published update");return;}
+                    availableUpdate=release;if(release==null){if(manual)toast("No newer published update");if(page.equals("Notifications"))show("Notifications");return;}
                     new AlertDialog.Builder(this).setTitle("Update available • "+release.name).setMessage(release.notes.isEmpty()?"A new version is available. Your existing data and settings will be retained.":release.notes).setNegativeButton("Later",null).setPositiveButton("Download & install",(d,w)->downloadUpdate(release)).show();
                 });
             }catch(Exception e){runOnUiThread(()->{checkingUpdate=false;if(manual&&!isDestroyed())toast("Update check failed: "+e.getMessage());});}
