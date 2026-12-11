@@ -232,19 +232,35 @@ public class MainActivity extends Activity {
         if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
         if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
-    private static List<String> csvRow(PushbackReader r)throws IOException{
+    private static List<String> csvRow(PushbackReader r,char delimiter)throws IOException{
         ArrayList<String> a=new ArrayList<>();StringBuilder s=new StringBuilder();boolean quote=false,any=false;int x;
         while((x=r.read())!=-1){any=true;char ch=(char)x;if(ch=='"'){if(quote){int next=r.read();if(next=='"')s.append('"');else{quote=false;if(next!=-1)r.unread(next);}}else if(s.length()==0)quote=true;else s.append(ch);}
-            else if(!quote&&ch==','){a.add(s.toString());s.setLength(0);}
+            else if(!quote&&ch==delimiter){a.add(s.toString());s.setLength(0);}
             else if(!quote&&(ch=='\n'||ch=='\r')){if(ch=='\r'){int next=r.read();if(next!=-1&&next!='\n')r.unread(next);}a.add(s.toString());return a;}else s.append(ch);}
         if(quote)throw new IOException("Unclosed quoted CSV field");if(!any)return null;a.add(s.toString());return a;
     }
     private boolean importCsv(Uri uri,int req){
         String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
-        try(InputStream in=uri.getScheme().equals("file")?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);PushbackReader r=new PushbackReader(new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8)),1)){
-            List<String> h=csvRow(r);if(h==null)throw new IOException("Empty file");h.set(0,h.get(0).replace("\ufeff",""));int key=-1;
-            if(req==ITEM){for(int i=0;i<h.size();i++){String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")){key=i;break;}}if(key<0)for(int i=0;i<h.size();i++)if(h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","").equals("itemcode")){key=i;break;}if(key<0)throw new IOException("CSV needs a Barcode or Item Code column");}
-            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=row.get(key).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
+        try(InputStream in=uri.getScheme().equals("file")?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);BufferedReader br=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8));PushbackReader r=new PushbackReader(br,1)){
+            br.mark(1048576);
+            int first=br.read();if(first!='\ufeff')br.reset();else br.mark(1048576);
+            char delimiter=',';
+            int best=-1;
+            for(char candidate:new char[]{',',';','\t'}){
+                br.reset();br.mark(1048576);
+                List<String> trial;
+                try{trial=csvRow(new PushbackReader(br,1),candidate);}catch(IOException ex){continue;}
+                if(trial==null)continue;
+                int score=trial.size();
+                if(req==ITEM){boolean found=false;for(String field:trial){String col=field.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")||col.equals("itemcode"))found=true;}if(found)score+=100000;}
+                if(score>best){best=score;delimiter=candidate;}
+            }
+            br.reset();
+            List<String> h=csvRow(r,delimiter);if(h==null)throw new IOException("Empty file");
+            int key=-1,fallback=-1;
+            for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
+            if(req==ITEM&&key<0&&fallback<0)throw new IOException("CSV needs a Barcode or Item Code column");
+            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
         final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
