@@ -56,9 +56,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
-    private static final int TEAL=0xff087f70;
-    private int surface(){return light?0xffffffff:0xff20332e;}
-    private int outline(){return light?0xffdce6e0:0xff385148;}
+    private static final int TEAL=0xff087ea0;
+    private int surface(){return light?0xffffffff:0xff214a64;}
+    private int outline(){return light?0xffdce6e0:0xff416881;}
     private GradientDrawable panel(int fill,int edge,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
@@ -76,7 +76,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(TEAL,0,12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setElevation(0);b.setOnClickListener(v->a.run());return b;}
     private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.addView(heading(title,18));TextView detail=label(subtitle,13,MUTED);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
     private void show(String p){
-        dismissPicker();page=p;WHITE=light?0xff172c29:0xffeff7f3;MUTED=light?0xff526b65:0xffa9c2b9;
+        dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;
         scanCode=null;scanLookup=null;status=null;
         ComposeWorkspace.mount(this,p,light);
     }

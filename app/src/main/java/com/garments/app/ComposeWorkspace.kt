@@ -1,6 +1,18 @@
 package com.garments.app
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -33,12 +45,9 @@ object ComposeWorkspace {
     @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) {
         activity.setContent {
             MaterialTheme(colorScheme = if(light) lightColorScheme(
-                primary=Color(0xFF087F70), background=Color(0xFFF2F6F3), surface=Color.White,
-                onSurface=Color(0xFF162C26), surfaceVariant=Color(0xFFE3EEE8)
+                primary=Color(0xFF087EA0), onPrimary=Color.White, background=Color(0xFFF1F6FA), surface=Color(0xFFF8FCFF), onSurface=Color(0xFF12283D), surfaceVariant=Color(0xFFE0EDF5)
             ) else darkColorScheme(
-                primary=Color(0xFF62D9B5), onPrimary=Color(0xFF103A2D),
-                background=Color(0xFF101C19), surface=Color(0xFF1C2D27),
-                onSurface=Color(0xFFEAF5EF), surfaceVariant=Color(0xFF30453C)
+                primary=Color(0xFF66E3D5), onPrimary=Color(0xFF062C40), background=Color(0xFF06283E), surface=Color(0xFF163D56), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF24526A)
             )) {
                 Workspace(activity,page,light)
             }
@@ -49,52 +58,146 @@ object ComposeWorkspace {
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
 private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("Barcode","Scan",Icons.Default.Search),Nav("Samples","Samples",Icons.Default.List),Nav("Masters","Masters",Icons.Default.Refresh),Nav("More","More",Icons.Default.Settings))
 
+private val WhiteIce=Color(0xFFF2FAFF)
+private val Mint=Color(0xFF66E3D5)
+private val Navy=Color(0xFF071C35)
+private val LocalLight=compositionLocalOf{false}
+
+@Composable private fun BackgroundPlate(light:Boolean,home:Boolean){
+    Canvas(Modifier.fillMaxSize()){
+        val h=if(light&&home)size.height*.46f else size.height
+        drawRect(brush=Brush.linearGradient(listOf(Color(0xFF061C35),Color(0xFF094361),Color(0xFF117F87)),start=Offset.Zero,end=Offset(size.width,h)),size=androidx.compose.ui.geometry.Size(size.width,h))
+        drawCircle(Color(0xFF07324F).copy(alpha=.65f),radius=size.width*.83f,center=Offset(size.width*.93f,-h*.05f))
+        drawCircle(Color(0xFF24BDD1).copy(alpha=.10f),radius=size.width*.88f,center=Offset(size.width*1.1f,h*.18f))
+        drawCircle(Color(0xFF20BEB3).copy(alpha=.15f),radius=size.width*.65f,center=Offset(-size.width*.17f,h*.92f))
+        for(i in 0..9){
+            val x=size.width*(.06f+((i*37)%89)/100f)
+            val y=h*(.07f+((i*23)%77)/100f)
+            drawCircle(WhiteIce.copy(alpha=.24f),radius=if(i%3==0)2.5.dp.toPx() else 1.4.dp.toPx(),center=Offset(x,y))
+        }
+        for(i in -2..8){drawLine(Color.White.copy(alpha=.025f),Offset(i*size.width/6f,0f),Offset(i*size.width/6f-size.width*.6f,h),strokeWidth=1.dp.toPx())}
+        if(light&&home)drawRect(Color(0xFFF1F6FA),topLeft=Offset(0f,h),size=androidx.compose.ui.geometry.Size(size.width,size.height-h))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Workspace(a:MainActivity,page:String,light:Boolean){
-    Scaffold(
-        topBar={TopAppBar(title={Column{Text(if(page=="Home") "Cloth ’O’ Fit" else if(page=="Masters") "Masters & sync" else if(page=="Barcode") "Barcode master" else page, fontWeight=FontWeight.SemiBold);if(page=="Home")Text("GARMENT WORKSPACE",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}},navigationIcon={if(page!="Home")IconButton(onClick={a.navigate("Home")}){Icon(Icons.Default.ArrowBack,"Back")}},actions={IconButton(onClick={a.navigate("Masters")}){Icon(Icons.Default.Refresh,"Sync")}})},
-        bottomBar={NavigationBar{navs.forEach{n->NavigationBarItem(selected=page==n.page||(page=="New Sample"&&n.page=="Samples"),onClick={a.navigate(n.page)},icon={Icon(n.icon,n.title)},label={Text(n.title,style=MaterialTheme.typography.labelSmall)})}}},
-        containerColor=MaterialTheme.colorScheme.background
-    ){padding->
-        key(page){
-            when(page){
-                "New Sample"->SampleForm(a,Modifier.padding(padding))
-                "Barcode","Samples"->Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}
-                else->Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                    when(page){"Home"->Dashboard(a);"Masters"->Masters(a);else->Settings(a,light)}
+    CompositionLocalProvider(LocalLight provides light){
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
+            BackgroundPlate(light,page=="Home")
+            Scaffold(
+                topBar={TopAppBar(
+                    colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,titleContentColor=WhiteIce,navigationIconContentColor=WhiteIce,actionIconContentColor=WhiteIce),
+                    title={Row(verticalAlignment=Alignment.CenterVertically){
+                        if(page=="Home"){Surface(shape=RoundedCornerShape(15.dp),color=Color.White){Image(painterResource(R.drawable.garments_launcher),null,Modifier.size(44.dp).padding(5.dp))};Spacer(Modifier.width(10.dp))}
+                        Column{Text(if(page=="Home")"Cloth ’O’ Fit" else if(page=="Masters")"Masters & sync" else if(page=="Barcode")"Barcode master" else page,fontWeight=FontWeight.Bold);if(page=="Home")Text("GARMENT WORKSPACE",style=MaterialTheme.typography.labelSmall,color=WhiteIce.copy(alpha=.7f))}
+                    }},
+                    navigationIcon={if(page!="Home")IconButton(onClick={a.navigate("Home")}){Icon(Icons.Default.ArrowBack,"Back")}},
+                    actions={IconButton(onClick={a.navigate("Masters")}){Icon(Icons.Default.Refresh,"Sync",tint=Mint)}})},
+                bottomBar={Surface(modifier=Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth().shadow(8.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=Navy.copy(alpha=.97f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.20f))){
+                    Row(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+                        navs.forEach{n->
+                            val active=page==n.page||(page=="New Sample"&&n.page=="Samples")
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable{if(!active)a.navigate(n.page)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                Box(Modifier.width(48.dp).height(32.dp).clip(RoundedCornerShape(13.dp)).background(if(active)Brush.linearGradient(listOf(Color(0xFF1DAFCE),Color(0xFF1272A6)))else Brush.linearGradient(listOf(Color.Transparent,Color.Transparent))),contentAlignment=Alignment.Center){Icon(n.icon,n.title,tint=if(active)Color.White else Color(0xFF9EB6CC),modifier=Modifier.size(22.dp))}
+                                Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(active)WhiteIce else Color(0xFF9EB6CC),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                }},
+                containerColor=Color.Transparent
+            ){padding->
+                key(page){
+                    val motion=remember{Animatable(0f)}
+                    LaunchedEffect(page){motion.animateTo(1f,tween(350))}
+                    val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{rotationY=(1f-motion.value)*-82f;cameraDistance=14f*density;alpha=.65f+.35f*motion.value;transformOrigin=androidx.compose.ui.graphics.TransformOrigin(0f,.5f)}
+                    when(page){
+                        "New Sample"->SampleForm(a,frame)
+                        "Barcode","Samples"->Column(frame.verticalScroll(rememberScrollState())){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}
+                        else->Column(frame.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                            when(page){"Home"->Dashboard(a);"Masters"->Masters(a);else->Settings(a,light)}
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-@Composable private fun Section(text:String){Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
+@Composable private fun Section(text:String){Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){
-    Card(shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),modifier=Modifier.fillMaxWidth()){
+    val light=LocalLight.current
+    Card(shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.95f) else WhiteIce.copy(alpha=.105f),contentColor=if(light)Color(0xFF12283D) else WhiteIce),border=BorderStroke(1.dp,if(light)Color(0xFFDCE6EF) else WhiteIce.copy(alpha=.22f)),modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
 }
 @Composable private fun Action(text:String,sub:String,icon:ImageVector,onClick:()->Unit){
-    Surface(onClick=onClick,shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
+    val light=LocalLight.current
+    Surface(onClick=onClick,shape=RoundedCornerShape(13.dp),color=if(light)Color(0xFFE4EEF6) else WhiteIce.copy(alpha=.085f),contentColor=if(light)Color(0xFF12283D) else WhiteIce,modifier=Modifier.fillMaxWidth()){
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(icon,null,tint=MaterialTheme.colorScheme.primary);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(text,fontWeight=FontWeight.Medium);Text(sub,style=MaterialTheme.typography.bodySmall)};Icon(Icons.Default.KeyboardArrowRight,null)}
     }
 }
-@Composable private fun Tile(title:String,value:String,modifier:Modifier){
-    Card(modifier=modifier,shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-        Column(Modifier.padding(14.dp)){Text(title,style=MaterialTheme.typography.bodySmall);Spacer(Modifier.height(8.dp));Text(value,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}
+@Composable private fun Tile(title:String,value:String,icon:ImageVector,tint:Color,modifier:Modifier,onClick:()->Unit){
+    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(17.dp),color=WhiteIce.copy(alpha=.13f),contentColor=WhiteIce,border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
+        Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint.copy(alpha=.9f),tint.copy(alpha=.45f)))),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White,modifier=Modifier.size(23.dp))}
+            Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis);Text(value,fontSize=23.sp,fontWeight=FontWeight.Bold,color=if(title=="Pending sync")Color(0xFFFFCF67)else WhiteIce,maxLines=1)}
+        }
+    }
+}
+@Composable private fun QuickTile(text:String,icon:ImageVector,tint:Color,modifier:Modifier,onClick:()->Unit){
+    val light=LocalLight.current
+    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(18.dp),color=if(light)Color.White.copy(alpha=.94f)else WhiteIce.copy(alpha=.12f),contentColor=if(light)Navy else WhiteIce,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else WhiteIce.copy(alpha=.22f))){
+        Column(Modifier.padding(10.dp).height(84.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint,tint.copy(alpha=.6f)))),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White,modifier=Modifier.size(22.dp))}
+            Spacer(Modifier.height(7.dp));Text(text,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,maxLines=2)
+        }
     }
 }
 @Composable private fun Dashboard(a:MainActivity){
-    Text("Your workspace",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-    Text("Capture, organise and manage garment samples.",style=MaterialTheme.typography.bodyMedium)
-    Button(onClick={a.navigate("New Sample")},modifier=Modifier.fillMaxWidth().height(54.dp),shape=RoundedCornerShape(16.dp)){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text("Create new sample")}
-    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Tile("Vendors",a.metric("vendors"),Modifier.weight(1f));Tile("Samples",a.metric("samples"),Modifier.weight(1f))}
-    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Tile("Item master",a.metric("items"),Modifier.weight(1f));Tile("Pending sync",a.metric("pending"),Modifier.weight(1f))}
-    Section("Quick access")
+    val light=LocalLight.current
+    val now=remember{java.util.Calendar.getInstance()}
+    val hour=now.get(java.util.Calendar.HOUR_OF_DAY)
+    val greeting=if(hour<12)"Good morning" else if(hour<17)"Good afternoon" else "Good evening"
+    Text(greeting,color=WhiteIce.copy(alpha=.75f),style=MaterialTheme.typography.bodyLarge)
+    Text("Your workspace",color=WhiteIce,fontSize=30.sp,fontWeight=FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.SpaceBetween){
+        Text(java.text.SimpleDateFormat("h:mm a",java.util.Locale.getDefault()).format(now.time),color=WhiteIce,fontSize=32.sp,fontWeight=FontWeight.Bold)
+        Text(java.text.SimpleDateFormat("EEEE, d MMM",java.util.Locale.getDefault()).format(now.time),color=WhiteIce.copy(alpha=.78f),style=MaterialTheme.typography.bodySmall)
+    }
+    Surface(shape=RoundedCornerShape(18.dp),color=WhiteIce.copy(alpha=.09f),contentColor=WhiteIce,border=BorderStroke(1.dp,WhiteIce.copy(alpha=.17f))){
+        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Refresh,null,tint=Mint,modifier=Modifier.size(19.dp));Spacer(Modifier.width(8.dp));Text("Master sync",Modifier.weight(1f),fontWeight=FontWeight.Medium);Text(if(a.configured())"Configured" else "Setup required",color=Mint,style=MaterialTheme.typography.labelMedium)}
+    }
+    Surface(shape=RoundedCornerShape(24.dp),color=Color(0xFF104463).copy(alpha=.93f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
+        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                Tile("Total samples",a.metric("samples"),Icons.Default.List,Color(0xFF238BDB),Modifier.weight(1f)){a.navigate("Samples")}
+                Tile("Vendors",a.metric("vendors"),Icons.Default.Person,Color(0xFF18B698),Modifier.weight(1f)){a.navigate("Masters")}
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                Tile("Item master",a.metric("items"),Icons.Default.Search,Color(0xFF9479C9),Modifier.weight(1f)){a.navigate("Barcode")}
+                Tile("Pending sync",a.metric("pending"),Icons.Default.Refresh,Color(0xFFB69A42),Modifier.weight(1f)){a.navigate("Masters")}
+            }
+        }
+    }
+    Surface(onClick={a.navigate("New Sample")},shape=RoundedCornerShape(24.dp),color=if(light)Color.White.copy(alpha=.95f)else WhiteIce.copy(alpha=.15f),contentColor=if(light)Navy else WhiteIce,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else WhiteIce.copy(alpha=.25f))){
+        Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF1DB7BF),Color(0xFF276DA6)))),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White,modifier=Modifier.size(32.dp))}
+            Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Create new sample",fontSize=19.sp,fontWeight=FontWeight.Bold);Text("Add product, size, colour and more",style=MaterialTheme.typography.bodySmall)}
+            Icon(Icons.Default.ArrowForward,null,tint=if(light)Color(0xFF087EA0)else Mint)
+        }
+    }
+    Text("Quick access",fontSize=20.sp,fontWeight=FontWeight.Bold,color=if(light)Navy else WhiteIce)
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        QuickTile("Scan barcode",Icons.Default.Search,Color(0xFF18A99C),Modifier.weight(1f)){a.navigate("Barcode")}
+        QuickTile("Sample library",Icons.Default.List,Color(0xFF258BCF),Modifier.weight(1f)){a.navigate("Samples")}
+        QuickTile("Masters & sync",Icons.Default.Refresh,Color(0xFFB69A42),Modifier.weight(1f)){a.navigate("Masters")}
+    }
     Panel{
-        Action("Barcode master","Scan or look up an item",Icons.Default.Search){a.navigate("Barcode")}
-        Action("Sample library","Browse saved garments",Icons.Default.List){a.navigate("Samples")}
-        Action("Masters & sync","Manage source data",Icons.Default.Refresh){a.navigate("Masters")}
+        Text("APP VERSION · "+a.versionLabel(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+        Text("What's new",fontWeight=FontWeight.Bold,fontSize=19.sp)
+        Text("Layered glass interface · Compact sample fields · Refined navigation",style=MaterialTheme.typography.bodySmall)
+        TextButton(onClick={a.action("update")}){Text("Check for updates")}
     }
 }
 @Composable private fun Masters(a:MainActivity){
