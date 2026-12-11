@@ -26,7 +26,11 @@ public class MainActivity extends Activity {
     private TextView status;
     private EditText vendor, category, rate, design, fabric, notes;
     private ImageView photoView;
-    private Bitmap photo;
+    private Bitmap photo, originalPhoto;
+    private EditText scanCode;
+    private Runnable scanLookup;
+    private android.content.SharedPreferences sources;
+    private boolean refreshing=false;
     private String page="Home";
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle b){
@@ -37,10 +41,12 @@ public class MainActivity extends Activity {
         db.execSQL("CREATE TABLE IF NOT EXISTS items (code TEXT PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
+        sources=getSharedPreferences("master_sources",MODE_PRIVATE);
         show("Home");
+        refreshMasters(false);
     }
     private GradientDrawable glass(boolean accent){
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffa34ee5,0xff5820a0}:new int[]{0xff543c72,0xff302145});
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,accent?new int[]{0xffd567f7,0xff8322c9,0xff52118a}:new int[]{0xff84649f,0xff4b3268,0xff38234d});
         d.setCornerRadius(dp(17));d.setStroke(dp(1),0xff9475b6);return d;
     }
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
@@ -50,28 +56,43 @@ public class MainActivity extends Activity {
     private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(glass(false));TextView t=label(title,19,WHITE);t.setTypeface(null,Typeface.BOLD);c.addView(t);add(c,label(subtitle,14,MUTED),5);add(body,c,12);return c;}
     private void show(String p){
         page=p;root=vertical();root.setPadding(dp(16),dp(12),dp(16),dp(12));
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff27123f,0xff48216a,0xff19142f}));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff150d29,0xff382052,0xff20112f}));
         root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(16)+i.left,dp(12)+i.top,dp(16)+i.right,dp(12)+i.bottom);}return in;});
-        TextView brand=label("Cloth ‘O’ Fit",29,WHITE);brand.setTypeface(null,Typeface.BOLD);root.addView(brand);
-        add(root,label(p+"  •  Garment sample management",14,MUTED),3);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView menu=label(p.equals("Home")?"☰":"‹",27,WHITE);menu.setPadding(dp(4),0,dp(16),0);menu.setOnClickListener(v->{if(p.equals("Home"))show("More");else show("Home");});top.addView(menu);
+        TextView brand=label(p.equals("Home")?"Cloth ‘O’ Fit":p,23,WHITE);brand.setTypeface(null,Typeface.BOLD);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        TextView bell=label("♧",24,WHITE);bell.setContentDescription("Master refresh status");bell.setOnClickListener(v->show("Masters"));top.addView(bell);root.addView(top);
         ScrollView sc=new ScrollView(this);body=vertical();body.setPadding(0,dp(6),0,dp(14));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=new LinearLayout(this);nav.setBackground(glass(false));
-        for(String n:new String[]{"Home","Samples","Barcode","Masters"}){TextView t=label(n,13,n.equals(p)?WHITE:MUTED);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(17),0,dp(17));t.setOnClickListener(v->show(n));nav.addView(t,new LinearLayout.LayoutParams(0,-2,1));}
+        String[] names={"Home","Samples","Barcode","Masters","More"};
+        String[] icons={"⌂","◇","▥","▱","•••"};
+        for(int j=0;j<names.length;j++){String n=names[j];LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(7),0,dp(7));if(n.equals(p))tab.setBackground(glass(true));TextView ic=label(icons[j],22,WHITE);ic.setGravity(Gravity.CENTER);tab.addView(ic);TextView t=label(n,11,n.equals(p)?WHITE:MUTED);t.setGravity(Gravity.CENTER);tab.addView(t);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
         root.addView(nav);setContentView(root);
-        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;}
+        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":card("Cloth ‘O’ Fit","Offline sample workspace");add(body,button("Masters & Sync",()->show("Masters")),12);break;}
     }
     private long count(String table){return android.database.DatabaseUtils.queryNumEntries(db,table);}
+    private void tile(LinearLayout row,String icon,String title,String value,boolean accent,Runnable action){
+        LinearLayout c=vertical();c.setBackground(glass(accent));c.setPadding(dp(14),dp(12),dp(12),dp(12));c.setMinimumHeight(dp(116));
+        c.addView(label(icon,28,WHITE));add(c,label(title,14,WHITE),6);TextView num=label(value,26,WHITE);num.setTypeface(null,Typeface.BOLD);c.addView(num);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(c,lp);c.setOnClickListener(v->action.run());
+    }
+    private String number(long n){return java.text.NumberFormat.getIntegerInstance(new Locale("en","IN")).format(n);}
+    private void shortcut(LinearLayout row,String icon,String name,Runnable action){
+        TextView t=label(icon+"\n"+name,14,WHITE);t.setGravity(Gravity.CENTER);t.setPadding(dp(4),dp(14),dp(4),dp(14));t.setBackground(glass(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);row.addView(t,lp);t.setOnClickListener(v->action.run());
+    }
     private void home(){
-        card("Welcome","Your garment workspace • Offline ready");
-        card("Item Master",count("items")+" indexed items").setOnClickListener(v->show("Barcode"));
-        card("Vendor Master",count("vendors")+" records").setOnClickListener(v->show("Masters"));
-        card("Total Samples",count("samples")+" locally saved samples").setOnClickListener(v->show("Samples"));
-        add(body,button("+ Add New Sample",()->show("New Sample")),16);
-        card("Master data","Import CSV files from Google Drive using the Android file picker.").setOnClickListener(v->show("Masters"));
+        LinearLayout branding=new LinearLayout(this);branding.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.garments_launcher);branding.addView(logo,new LinearLayout.LayoutParams(dp(58),dp(58)));
+        LinearLayout words=vertical();words.setPadding(dp(12),0,0,0);TextView title=label("Cloth ‘O’ Fit",26,WHITE);title.setTypeface(null,Typeface.BOLD_ITALIC);words.addView(title);words.addView(label("Garment Sample Management",12,MUTED));branding.addView(words);add(body,branding,12);
+        TextView greeting=label("Welcome",24,WHITE);greeting.setTypeface(null,Typeface.BOLD);add(body,greeting,15);add(body,label("Capture, organize and manage your garment samples & masters.",14,MUTED),3);
+        LinearLayout first=new LinearLayout(this);tile(first,"♙","Total Vendors",number(count("vendors")),true,()->show("Masters"));tile(first,"◇","Total Samples",number(count("samples")),false,()->show("Samples"));add(body,first,16);
+        LinearLayout second=new LinearLayout(this);tile(second,"☁","Pending Sync",number(count("samples")),true,()->show("Masters"));tile(second,"▥","Item Master",number(count("items")),false,()->show("Barcode"));add(body,second,9);
+        add(body,button("+  Add New Sample",()->show("New Sample")),15);
+        add(body,label("Quick Access",17,WHITE),16);LinearLayout quick=new LinearLayout(this);shortcut(quick,"▥","Barcode Master",()->show("Barcode"));shortcut(quick,"▱","Item Master",()->show("Masters"));shortcut(quick,"♙","Vendor Master",()->show("Masters"));add(body,quick,8);
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));add(body,e,10);return e;}
     private void barcode(){
-        card("Barcode lookup","Type or paste an item barcode. USB and Bluetooth keyboard-style scanners can enter it here.");
+        card("Barcode Master","Scan or type a barcode to view all item details.");
+        add(body,button("▥  Scan Barcode",()->{new com.google.zxing.integration.android.IntentIntegrator(this).setPrompt("Align barcode inside the frame").setBeepEnabled(false).setOrientationLocked(false).initiateScan();}),8);
         EditText code=field("Enter barcode / item code");code.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         LinearLayout results=vertical();
         Runnable lookup=()->{results.removeAllViews();String key=code.getText().toString().trim();if(key.isEmpty())return;
@@ -81,19 +102,22 @@ public class MainActivity extends Activity {
                 while(k.hasNext()){String n=k.next();TextView t=label(n+"   •   "+item.optString(n),16,WHITE);t.setPadding(dp(13),dp(12),dp(13),dp(12));t.setBackground(glass(false));add(results,t,6);}
             }catch(Exception e){add(results,label("Lookup failed: "+e.getMessage(),14,MUTED),8);}
         };
-        add(body,button("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
+        scanCode=code;scanLookup=lookup;add(body,button("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
     }
     private void masters(){
+        card("Masters & Sync","Link the private Drive CSV files once using the Android file picker.");
+        add(body,button("Refresh linked master files",()->refreshMasters(true)),8);
         card("Item Master",count("items")+" barcode records");
         add(body,button("Import Item Master CSV",()->pick(ITEM)),8);
         card("Vendor Master",count("vendors")+" vendor records");
         add(body,button("Import Vendor Master CSV",()->pick(VENDOR)),8);
-        status=label("Choose a CSV from Google Drive or local storage. Imports replace the selected master only after successful parsing.",14,MUTED);add(body,status,16);
+        status=label("Select each CSV from Google Drive once. Linked files can be refreshed on app launch or with the refresh button. Last refresh: "+sources.getString("last","Not yet refreshed"),14,MUTED);add(body,status,16);
     }
-    private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,req);}
+    private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,req);}
     private void newSample(){
-        photo=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
+        photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
         add(body,button("Capture garment photo",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}}),8);
+        add(body,button("Edit photo background",()->editBackground()),8);
         vendor=field("Vendor name");category=field("Product category");rate=field("Rate (INR)");rate.setInputType(8194);design=field("Design number");fabric=field("Fabric");notes=field("Notes");
         add(body,button("Save Sample",()->saveSample()),16);
     }
@@ -110,9 +134,12 @@ public class MainActivity extends Activity {
         try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC LIMIT 200",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));LinearLayout v=card(o.optString("Design"),o.optString("Vendor")+" • "+o.optString("Category")+" • ₹"+o.optString("Rate"));if(o.has("Photo")){ImageView im=new ImageView(this);im.setAdjustViewBounds(true);im.setMaxHeight(dp(150));im.setImageURI(Uri.fromFile(new File(o.optString("Photo"))));add(v,im,8);}}}catch(Exception e){toast(e.getMessage());}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
-        super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null)return;
-        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null)photoView.setImageBitmap(photo);}return;}
-        if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
+        super.onActivityResult(req,result,data);
+        com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
+        if(scan!=null){if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
+        if(result!=RESULT_OK||data==null)return;
+        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
+        if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
     private static List<String> csvRow(PushbackReader r)throws IOException{
         ArrayList<String> a=new ArrayList<>();StringBuilder s=new StringBuilder();boolean quote=false,any=false;int x;
@@ -127,10 +154,32 @@ public class MainActivity extends Activity {
             List<String> h=csvRow(r);if(h==null)throw new IOException("Empty file");h.set(0,h.get(0).replace("\ufeff",""));int key=-1;
             if(req==ITEM){for(int i=0;i<h.size();i++){String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")){key=i;break;}}if(key<0)for(int i=0;i<h.size();i++)if(h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","").equals("itemcode")){key=i;break;}if(key<0)throw new IOException("CSV needs a Barcode or Item Code column");}
             db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=row.get(key).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
-            success=true;message="Imported "+n+" records";
+            success=true;sources.edit().putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
         final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&page.equals("Masters"))show("Masters");if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});
     }
+    private void refreshMasters(boolean manual){
+        if(refreshing)return;String a=sources.getString("uri"+ITEM,null),b=sources.getString("uri"+VENDOR,null);
+        if(a==null&&b==null){if(manual)toast("Link the Item Master and Vendor Master first.");return;}
+        refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
+        io.execute(()->{try{if(a!=null)importCsv(Uri.parse(a),ITEM);if(b!=null)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
+    }
+    private void editBackground(){
+        if(originalPhoto==null){toast("Capture a photo first");return;}
+        new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
+            if(w==0)photo=originalPhoto;
+            else if(w==3){Matrix m=new Matrix();m.postRotate(90);photo=Bitmap.createBitmap(photo,0,0,photo.getWidth(),photo.getHeight(),m,true);}
+            else photo=replaceEdgeBackground(originalPhoto,w==1?Color.WHITE:0xff231b2b);
+            photoView.setImageBitmap(photo);
+        }).show();
+    }
+    private Bitmap replaceEdgeBackground(Bitmap src,int bg){
+        int w=src.getWidth(),h=src.getHeight(),n=w*h;int[] pix=new int[n];src.getPixels(pix,0,w,0,0,w,h);boolean[] seen=new boolean[n];int[] q=new int[n];int head=0,tail=0;int[] corners={pix[0],pix[w-1],pix[n-w],pix[n-1]};
+        for(int i=0;i<n;i++){if(i<w||i>=n-w||i%w==0||i%w==w-1){if(matchesBg(pix[i],corners)){seen[i]=true;q[tail++]=i;}}}
+        while(head<tail){int i=q[head++];pix[i]=bg;int[] neighbors={i%w>0?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w};for(int j:neighbors)if(j>=0&&j<n&&!seen[j]&&matchesBg(pix[j],corners)){seen[j]=true;q[tail++]=j;}}
+        Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);out.setPixels(pix,0,w,0,0,w,h);return out;
+    }
+    private boolean matchesBg(int a,int[] colors){for(int b:colors){int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),bl=Color.blue(a)-Color.blue(b);if(r*r+g*g+bl*bl<3600)return true;}return false;}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
 }
