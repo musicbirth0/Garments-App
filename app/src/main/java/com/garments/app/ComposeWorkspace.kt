@@ -6,6 +6,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
@@ -138,26 +143,7 @@ private val LocalLight=compositionLocalOf{false}
                         Surface(onClick={a.action("refresh")},shape=RoundedCornerShape(14.dp),color=if(light)Color.White.copy(alpha=.75f)else WhiteIce.copy(alpha=.13f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.22f))){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.Refresh,"Refresh masters",tint=if(light)Navy else Mint)}}
                         Spacer(Modifier.width(10.dp))
                     });if(sync.message.isNotEmpty())SyncProgressPanel(sync,light)}},
-                bottomBar={Surface(modifier=Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth().shadow(8.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color.White.copy(alpha=.88f)else Navy.copy(alpha=.92f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.20f))){
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=4.dp)){
-                        val cell=maxWidth/5
-                        val selected=navs.indexOfFirst{it.page==page||(page=="New Sample"&&it.page=="Samples")}.coerceAtLeast(0)
-                        val indicator=animateFloatAsState(selected.toFloat(),tween(110,easing=MotionEase),label="tab indicator")
-                        Box(Modifier.padding(top=4.dp).width(cell).height(32.dp).graphicsLayer{translationX=indicator.value*cell.toPx()},contentAlignment=Alignment.Center){
-                            Box(Modifier.width(48.dp).height(32.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFF1DAFCE),Color(0xFF1272A6)))))
-                        }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                            navs.forEachIndexed{index,n->
-                                val active=index==selected
-                                val interaction=remember{MutableInteractionSource()}
-                                Column(Modifier.weight(1f).tapMotion(interaction).clip(RoundedCornerShape(18.dp)).clickable(interactionSource=interaction,indication=null){if(!active||page!=n.page)a.navigate(n.page)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                    Box(Modifier.width(48.dp).height(32.dp),contentAlignment=Alignment.Center){Icon(n.icon,n.title,tint=if(active)Color.White else if(light)Navy else Color(0xFF9EB6CC),modifier=Modifier.size(22.dp))}
-                                    Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(light)Navy else if(active)WhiteIce else Color(0xFF9EB6CC),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
-                                }
-                            }
-                        }
-                    }
-                }},
+                bottomBar={ColourGlideBar(a,page,light)},
                 containerColor=Color.Transparent
             ){padding->
                 // Keep the scaffold mounted; only the inner destination changes.
@@ -188,6 +174,51 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 
+@Composable private fun ColourGlideBar(a:MainActivity,page:String,light:Boolean){
+    val accents=if(light)listOf(Color(0xFF087EAB),Color(0xFF16835C),Color(0xFF7653C9),Color(0xFF986809),Color(0xFFBC487C))else listOf(Color(0xFF57D8F2),Color(0xFF73E1BA),Color(0xFFB4A0FF),Color(0xFFF6CB72),Color(0xFFF6A6C5))
+    val selectedIndex=navs.indexOfFirst{it.page==page||(page=="New Sample"&&it.page=="Samples")}.coerceAtLeast(0)
+    var hover by remember(page){mutableStateOf(-1)}
+    val currentPage by rememberUpdatedState(page)
+    Surface(modifier=Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth().shadow(6.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color(0xFFFDFBFF).copy(alpha=.94f)else Color(0xFF1B1638).copy(alpha=.94f),border=BorderStroke(1.dp,if(light)Color.White else Color(0xFF786BA6).copy(alpha=.65f))){
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(Unit){
+            fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
+            detectHorizontalDragGestures(onDragStart={hover=at(it.x)},onDragCancel={hover=-1},onDragEnd={val dest=hover;hover=-1;if(dest in navs.indices&&currentPage!=navs[dest].page)a.navigate(navs[dest].page)},onHorizontalDrag={change,_->hover=at(change.position.x);change.consume()})
+        }){
+            val cell=maxWidth/5
+            val target=if(hover>=0)hover else selectedIndex
+            val indicator=animateFloatAsState(target.toFloat(),tween(110,easing=MotionEase),label="glide indicator")
+            Box(Modifier.width(cell).height(58.dp).graphicsLayer{translationX=indicator.value*cell.toPx()}.padding(horizontal=2.dp).background(if(light)Color(0xFF8A9ACB).copy(alpha=.13f)else Color(0xFFA99BEB).copy(alpha=.11f),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){}
+            Row(Modifier.fillMaxWidth()){
+                navs.forEachIndexed{index,n->
+                    val active=index==selectedIndex
+                    val lifted=index==hover
+                    val lift=animateFloatAsState(if(lifted)-8f else 0f,tween(110,easing=MotionEase),label="lift")
+                    val zoom=animateFloatAsState(if(lifted)1.07f else 1f,tween(110,easing=MotionEase),label="icon lift")
+                    val interaction=remember{MutableInteractionSource()}
+                    Column(Modifier.weight(1f).tapMotion(interaction).semantics{selected=active}.clickable(interactionSource=interaction,indication=null,role=Role.Tab){if(currentPage!=n.page)a.navigate(n.page)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.size(width=44.dp,height=34.dp).clip(RoundedCornerShape(13.dp)).background(accents[index].copy(alpha=if(active||lifted).24f else .12f)),contentAlignment=Alignment.Center){
+                            NavArtwork(index,accents[index])
+                        }
+                        Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(active)accents[index]else if(light)Color(0xFF374358)else Color(0xFFD0C9E8),fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable private fun NavArtwork(index:Int,tint:Color){
+    Canvas(Modifier.size(22.dp)){
+        val s=size.width/24f
+        fun line(vararg coords:Float){val p=Path();p.moveTo(coords[0]*s,coords[1]*s);for(i in 2 until coords.size step 2)p.lineTo(coords[i]*s,coords[i+1]*s);drawPath(p,tint,style=Stroke(1.8f*s,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))}
+        when(index){
+            0->line(3f,11f,12f,3f,21f,11f,21f,21f,15f,21f,15f,14f,9f,14f,9f,21f,3f,21f,3f,11f)
+            1->{line(3f,7f,3f,3f,7f,3f);line(17f,3f,21f,3f,21f,7f);line(21f,17f,21f,21f,17f,21f);line(7f,21f,3f,21f,3f,17f);for(x in listOf(7f,10f,14f,17f))line(x,7f,x,17f)}
+            2->line(8f,3f,2f,7f,5f,12f,8f,10f,8f,21f,16f,21f,16f,10f,19f,12f,22f,7f,16f,3f,12f,6f,8f,3f)
+            3->{line(12f,3f,22f,8f,12f,13f,2f,8f,12f,3f);line(2f,12f,12f,17f,22f,12f);line(2f,16f,12f,21f,22f,16f)}
+            else->for(x in listOf(5f,19f))for(y in listOf(5f,19f))drawCircle(tint,2f*s,Offset(x*s,y*s),style=Stroke(1.6f*s))
+        }
+    }
+}
 @Composable private fun SyncProgressPanel(sync:SyncState,light:Boolean){
     val tint=if(sync.failed)MaterialTheme.colorScheme.error else if(light)Color(0xFF087EA0)else Color(0xFFB9AFF8)
     Surface(modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),shape=RoundedCornerShape(16.dp),color=if(light)Color.White.copy(alpha=.88f)else Color(0xFF292143).copy(alpha=.94f),border=BorderStroke(1.dp,tint.copy(alpha=.35f))){
