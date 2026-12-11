@@ -73,7 +73,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
     private void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
-    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(TEAL,0,12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setElevation(0);b.setOnClickListener(v->a.run());return b;}
+    private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(TEAL,0,12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setElevation(0);b.setOnTouchListener((v,event)->{int action=event.getActionMasked();if(action==android.view.MotionEvent.ACTION_DOWN||action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){float s=action==android.view.MotionEvent.ACTION_DOWN?.97f:1f;v.animate().cancel();v.animate().scaleX(s).scaleY(s).setDuration(70).setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();}return false;});b.setOnClickListener(v->a.run());return b;}
     private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.addView(heading(title,18));TextView detail=label(subtitle,13,MUTED);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
     private void show(String p){
         dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;
@@ -425,7 +425,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private boolean entriesQuiet(String msg){return msg.equals("Samples synchronized");}
     private void samples(){
-        add(body,button("+ Add New Sample",()->show("New Sample")),10);
+        add(body,secondary("+ Add New Sample",()->show("New Sample")),10);
         try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC LIMIT 200",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));LinearLayout v=card(o.optString("Design"),o.optString("Vendor")+" • "+o.optString("Category")+" • ₹"+o.optString("Rate")+" • "+(o.optBoolean("synced")?"Synced":o.has("id")?"Pending":"Legacy local sample"));if(o.has("Photo")){ImageView im=new ImageView(this);im.setAdjustViewBounds(true);im.setMaxHeight(dp(150));im.setImageURI(Uri.fromFile(new File(o.optString("Photo"))));add(v,im,8);}}}catch(Exception e){toast(e.getMessage());}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
@@ -563,5 +563,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();updateIo.shutdownNow();super.onDestroy();}
 }

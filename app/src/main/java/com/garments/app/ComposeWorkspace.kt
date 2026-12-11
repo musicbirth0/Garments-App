@@ -11,7 +11,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -47,20 +50,36 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 
+private val MotionEase=CubicBezierEasing(.2f,0f,0f,1f)
+private data class ScreenState(val page:String,val light:Boolean,val revision:Int)
 object ComposeWorkspace {
+    private class Session(initial:ScreenState){var screen by mutableStateOf(initial)}
+    private val sessions=java.util.WeakHashMap<MainActivity,Session>()
+    @JvmStatic fun unmount(activity:MainActivity){sessions.remove(activity)}
     @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) {
+        val current=sessions[activity]
+        if(current!=null){current.screen=ScreenState(page,light,current.screen.revision+1);return}
+        val session=Session(ScreenState(page,light,0));sessions[activity]=session
         activity.setContent {
-            MaterialTheme(colorScheme = if(light) lightColorScheme(
-                primary=Color(0xFF087EA0), onPrimary=Color.White, background=Color(0xFFF1F6FA), surface=Color(0xFFF8FCFF), onSurface=Color(0xFF12283D), surfaceVariant=Color(0xFFE0EDF5)
+            val screen=session.screen
+            MaterialTheme(colorScheme = if(screen.light) lightColorScheme(
+                primary=Color(0xFF087EA0), onPrimary=Color.White, background=Color(0xFFF1F6FA), surface=Color(0xFFF8FCFF), onSurface=Color(0xFF12283D), surfaceVariant=Color(0xFFF0EAF0),secondaryContainer=Color(0xFFE9E1EF)
             ) else darkColorScheme(
-                primary=Color(0xFF66E3D5), onPrimary=Color(0xFF062C40), background=Color(0xFF06283E), surface=Color(0xFF163D56), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF24526A)
+                primary=Color(0xFFB9AFF8), onPrimary=Color(0xFF160F32), background=Color(0xFF100925), surface=Color(0xFF211B3E), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF302B52),secondaryContainer=Color(0xFF443B69)
             )) {
-                Workspace(activity,page,light)
+                Workspace(activity,screen.page,screen.light,screen.revision)
             }
         }
     }
 }
-
+@Composable private fun Modifier.tapMotion(source:MutableInteractionSource):Modifier{
+    val pressed by source.collectIsPressedAsState()
+    val scale=animateFloatAsState(if(pressed).97f else 1f,tween(70,easing=MotionEase),label="tap")
+    return this.graphicsLayer{scaleX=scale.value;scaleY=scale.value}
+}
+@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFF4EEF1).copy(alpha=.82f)else Color(0xFF39315E).copy(alpha=.68f)
+@Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFDED5E3)else Color(0xFF615484))
+@Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=sampleSurface(),contentColor=MaterialTheme.colorScheme.onSurface)
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
 private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("Barcode","Scan",Icons.Default.Search),Nav("Samples","Samples",Icons.Default.List),Nav("Masters","Masters",Icons.Default.Refresh),Nav("More","More",Icons.Default.Settings))
 
@@ -99,10 +118,10 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean){
+@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int){
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
-            BackgroundPlate(light,page=="Home")
+            BackgroundPlate(light,false)
             Scaffold(
                 topBar={TopAppBar(
                     colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,titleContentColor=if(light)Navy else WhiteIce,navigationIconContentColor=if(light)Navy else WhiteIce,actionIconContentColor=if(light)Navy else WhiteIce),
@@ -118,29 +137,41 @@ private val LocalLight=compositionLocalOf{false}
                         Spacer(Modifier.width(10.dp))
                     })},
                 bottomBar={Surface(modifier=Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth().shadow(8.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color.White.copy(alpha=.88f)else Navy.copy(alpha=.92f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.20f))){
-                    Row(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-                        navs.forEach{n->
-                            val active=page==n.page||(page=="New Sample"&&n.page=="Samples")
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable{if(!active)a.navigate(n.page)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                Box(Modifier.width(48.dp).height(32.dp).clip(RoundedCornerShape(13.dp)).background(if(active)Brush.linearGradient(listOf(Color(0xFF1DAFCE),Color(0xFF1272A6)))else Brush.linearGradient(listOf(Color.Transparent,Color.Transparent))),contentAlignment=Alignment.Center){Icon(n.icon,n.title,tint=if(active)Color.White else if(light)Navy else Color(0xFF9EB6CC),modifier=Modifier.size(22.dp))}
-                                Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(light)Navy else if(active)WhiteIce else Color(0xFF9EB6CC),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=4.dp)){
+                        val cell=maxWidth/5
+                        val selected=navs.indexOfFirst{it.page==page||(page=="New Sample"&&it.page=="Samples")}.coerceAtLeast(0)
+                        val indicator=animateFloatAsState(selected.toFloat(),tween(110,easing=MotionEase),label="tab indicator")
+                        Box(Modifier.padding(top=4.dp).width(cell).height(32.dp).graphicsLayer{translationX=indicator.value*cell.toPx()},contentAlignment=Alignment.Center){
+                            Box(Modifier.width(48.dp).height(32.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFF1DAFCE),Color(0xFF1272A6)))))
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                            navs.forEachIndexed{index,n->
+                                val active=index==selected
+                                val interaction=remember{MutableInteractionSource()}
+                                Column(Modifier.weight(1f).tapMotion(interaction).clip(RoundedCornerShape(18.dp)).clickable(interactionSource=interaction,indication=null){if(!active||page!=n.page)a.navigate(n.page)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                    Box(Modifier.width(48.dp).height(32.dp),contentAlignment=Alignment.Center){Icon(n.icon,n.title,tint=if(active)Color.White else if(light)Navy else Color(0xFF9EB6CC),modifier=Modifier.size(22.dp))}
+                                    Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(light)Navy else if(active)WhiteIce else Color(0xFF9EB6CC),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
+                                }
                             }
                         }
                     }
                 }},
                 containerColor=Color.Transparent
             ){padding->
-                key(page){
-                    val motion=remember{Animatable(0f)}
-                    LaunchedEffect(page){motion.animateTo(1f,tween(180,easing=FastOutSlowInEasing))}
+                // Keep the scaffold mounted; only the inner destination changes.
+                val motion=remember{Animatable(1f)}
+                LaunchedEffect(page){motion.snapTo(0f);motion.animateTo(1f,tween(110,easing=MotionEase))}
+                val effect=a.transitionName()
+                key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
-                        val d=1f-motion.value;alpha=.75f+.25f*motion.value
-                        when(a.transitionName()){
-                            "Silk Glide"->translationX=d*24.dp.toPx()
-                            "Float Up"->translationY=d*20.dp.toPx()
-                            "Zoom Flow"->{scaleX=1f-d*.06f;scaleY=scaleX}
-                            "Ribbon Sweep"->{translationX=-d*18.dp.toPx();rotationZ=-d*2f}
-                            "Soft Drop"->translationY=-d*18.dp.toPx()
+                        val d=1f-motion.value
+                        alpha=.94f+.06f*motion.value
+                        when(effect){
+                            "Silk Glide"->translationX=d*8f
+                            "Float Up"->translationY=d*8f
+                            "Zoom Flow"->{scaleX=1f-d*.015f;scaleY=scaleX}
+                            "Ribbon Sweep"->{translationX=-d*6f;translationY=d*4f}
+                            "Soft Drop"->translationY=-d*8f
                         }
                     }
                     when(page){
@@ -170,7 +201,8 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @Composable private fun Tile(title:String,value:String,icon:ImageVector,tint:Color,modifier:Modifier,onClick:()->Unit){
-    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(17.dp),color=if(LocalLight.current)Color.White.copy(alpha=.65f)else WhiteIce.copy(alpha=.13f),contentColor=if(LocalLight.current)Navy else WhiteIce,border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
+    val interaction=remember{MutableInteractionSource()}
+    Surface(onClick=onClick,interactionSource=interaction,modifier=modifier.tapMotion(interaction),shape=RoundedCornerShape(17.dp),color=if(LocalLight.current)Color.White.copy(alpha=.65f)else WhiteIce.copy(alpha=.13f),contentColor=if(LocalLight.current)Navy else WhiteIce,border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint.copy(alpha=.9f),tint.copy(alpha=.45f)))),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White,modifier=Modifier.size(23.dp))}
             Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis);Text(value,fontSize=23.sp,fontWeight=FontWeight.Bold,color=if(title=="Pending sync")Color(0xFFFFCF67)else if(LocalLight.current)Navy else WhiteIce,maxLines=1)}
@@ -179,7 +211,8 @@ private val LocalLight=compositionLocalOf{false}
 }
 @Composable private fun QuickTile(text:String,icon:ImageVector,tint:Color,modifier:Modifier,onClick:()->Unit){
     val light=LocalLight.current
-    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(18.dp),color=if(light)Color.White.copy(alpha=.80f)else WhiteIce.copy(alpha=.12f),contentColor=if(light)Navy else WhiteIce,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else WhiteIce.copy(alpha=.22f))){
+    val interaction=remember{MutableInteractionSource()}
+    Surface(onClick=onClick,interactionSource=interaction,modifier=modifier.tapMotion(interaction),shape=RoundedCornerShape(18.dp),color=if(light)Color.White.copy(alpha=.80f)else WhiteIce.copy(alpha=.12f),contentColor=if(light)Navy else WhiteIce,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else WhiteIce.copy(alpha=.22f))){
         Column(Modifier.padding(10.dp).height(84.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint,tint.copy(alpha=.6f)))),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White,modifier=Modifier.size(22.dp))}
             Spacer(Modifier.height(7.dp));Text(text,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,maxLines=2)
@@ -214,7 +247,8 @@ private val LocalLight=compositionLocalOf{false}
             }
         }
     }
-    Surface(onClick={a.navigate("New Sample")},shape=RoundedCornerShape(24.dp),color=if(light)Color.White.copy(alpha=.95f)else WhiteIce.copy(alpha=.15f),contentColor=if(light)Navy else WhiteIce,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else WhiteIce.copy(alpha=.25f))){
+    val sampleInteraction=remember{MutableInteractionSource()}
+    Surface(onClick={a.navigate("New Sample")},interactionSource=sampleInteraction,modifier=Modifier.tapMotion(sampleInteraction),shape=RoundedCornerShape(24.dp),color=if(light)Color.White.copy(alpha=.95f)else WhiteIce.copy(alpha=.15f),contentColor=if(light)Navy else WhiteIce,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else WhiteIce.copy(alpha=.25f))){
         Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
             ShirtStack()
             Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Create new sample",fontSize=19.sp,fontWeight=FontWeight.Bold);Text("Add product, size, colour and more",style=MaterialTheme.typography.bodySmall)}
@@ -283,7 +317,8 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
             @Composable fun SelectBox(f:Field,m:Modifier=Modifier){
                 val selected=if(f.key=="category4")sizes else colours
                 val shown=if(f.multi)selected.joinToString(", ") else values[f.key].orEmpty()
-                Surface(modifier=m,shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,onClick={if(enabled(f))picker=f},enabled=enabled(f)){
+                val interaction=remember{MutableInteractionSource()}
+                Surface(modifier=m.tapMotion(interaction),interactionSource=interaction,shape=RoundedCornerShape(12.dp),color=sampleSurface(),border=sampleBorder(),onClick={if(enabled(f))picker=f},enabled=enabled(f)){
                     Column(Modifier.padding(12.dp)){
                         Text(f.title,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                         Row(verticalAlignment=Alignment.CenterVertically){Text(shown.ifEmpty{"Select"},Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis);Icon(Icons.Default.ArrowDropDown,null)}
@@ -299,12 +334,12 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
         Panel{
             Section("02 · Garment photo")
             if(photo!=null)Image(photo!!.asImageBitmap(),null,Modifier.fillMaxWidth().height(180.dp),contentScale=ContentScale.Fit)
-            else Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().height(100.dp)){Box(contentAlignment=Alignment.Center){Text("Add a garment image")}}
+            else Surface(color=sampleSurface(),border=sampleBorder(),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().height(100.dp)){Box(contentAlignment=Alignment.Center){Text("Add a garment image")}}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={a.captureComposePhoto(false)},modifier=Modifier.weight(1f)){Text("Camera")};OutlinedButton(onClick={a.captureComposePhoto(true)},modifier=Modifier.weight(1f)){Text("Gallery")}}
             if(photo!=null)OutlinedButton(onClick={a.editComposePhoto()}){Text("Edit photo background")}
         }
         Panel{Section("03 · Pricing");OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.fillMaxWidth())}
-        Button(onClick={a.saveComposeSample(values["vendor"].orEmpty(),values["category2"].orEmpty(),values["dept"].orEmpty(),values.filterKeys{it !in listOf("vendor","category2","dept")},sizes.toSet(),colours.toSet(),price)},modifier=Modifier.fillMaxWidth().height(54.dp),shape=RoundedCornerShape(14.dp)){Text("Save sample")}
+        Button(colors=sampleButtonColors(),border=sampleBorder(),onClick={a.saveComposeSample(values["vendor"].orEmpty(),values["category2"].orEmpty(),values["dept"].orEmpty(),values.filterKeys{it !in listOf("vendor","category2","dept")},sizes.toSet(),colours.toSet(),price)},modifier=Modifier.fillMaxWidth().height(54.dp),shape=RoundedCornerShape(14.dp)){Text("Save sample")}
     }
     picker?.let{f->
         val selected=if(f.key=="category4")sizes else colours
@@ -318,7 +353,7 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
     val selected=remember(f.key){mutableStateListOf<String>().apply{addAll(initial)}}
     LaunchedEffect(f.key,vendor,brand,dept){a.loadOptions(f.key,vendor,brand,dept,{options=it;loading=false},{error=it;loading=false})}
     val filtered=remember(options,query){options.filter{it.contains(query,true)}}
-    ModalBottomSheet(onDismissRequest=onClose,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+    ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
             OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp))
@@ -329,7 +364,7 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
                 }}
             }
             if(f.custom&&query.isNotBlank()&&options.none{it.equals(query.trim(),true)})OutlinedButton(onClick={val x=query.trim();if(f.multi){if(x !in selected)selected.add(x);query=""}else onSingle(x)},modifier=Modifier.fillMaxWidth()){Text("+ Add custom value")}
-            if(f.multi){Text(selected.joinToString(", "),style=MaterialTheme.typography.bodySmall);Button(onClick={onMulti(selected.toSet())},modifier=Modifier.fillMaxWidth()){Text("Apply ("+selected.size+")")}}
+            if(f.multi){Text(selected.joinToString(", "),style=MaterialTheme.typography.bodySmall);Button(colors=sampleButtonColors(),border=sampleBorder(),onClick={onMulti(selected.toSet())},modifier=Modifier.fillMaxWidth()){Text("Apply ("+selected.size+")")}}
         }
     }
 }
