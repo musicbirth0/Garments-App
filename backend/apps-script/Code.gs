@@ -1,49 +1,90 @@
-// Cloth O Fit master metadata and sample upload backend.
-// Configure Script Properties before deployment. Never commit actual credentials.
-function setup() {
-  const p=PropertiesService.getScriptProperties();
-  for(const k of ['FOLDER_ID','ACCESS_KEY','SHEET_ID','PHOTO_FOLDER_ID']) if(!p.getProperty(k)) throw new Error('Set '+k+' in Script Properties');
-  DriveApp.getFolderById(p.getProperty('FOLDER_ID'));
-  DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID'));
-  const ss=SpreadsheetApp.openById(p.getProperty('SHEET_ID'));
-  if(!ss.getSheetByName('Samples')) ss.insertSheet('Samples').appendRow(['ID','Received UTC','Vendor','Category','Rate','Design','Fabric','Notes','Photo URL']);
+// Cloth O Fit v2. Configure private folder IDs and access key in Script Properties.
+function props(){return PropertiesService.getScriptProperties();}
+function setup(){
+  const p=props();
+  for(const k of ['FOLDER_ID','PHOTO_FOLDER_ID','VENDORS_FOLDER_ID','ACCESS_KEY']) if(!p.getProperty(k))throw new Error('Missing '+k);
+  if(p.getProperty('ACCESS_KEY').length<32)throw new Error('ACCESS_KEY must be at least 32 characters');
+  for(const k of ['FOLDER_ID','PHOTO_FOLDER_ID','VENDORS_FOLDER_ID'])DriveApp.getFolderById(p.getProperty(k)).getName();
+  console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:2,status:'API Connected'});}
+function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
+function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
+function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
+function hash(s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');}
+function folder(parent,name){const a=parent.getFoldersByName(name);if(!a.hasNext())return parent.createFolder(name);const f=a.next();if(a.hasNext())throw new Error('Duplicate date folders');return f;}
+function workbook(dir,name){
+  const a=dir.getFilesByName(name);let f=null;
+  while(a.hasNext()){const x=a.next();if(x.getMimeType()===MimeType.GOOGLE_SHEETS){if(f)throw new Error('Duplicate vendor workbooks');f=x;}}
+  if(f)return SpreadsheetApp.openById(f.getId());
+  const ss=SpreadsheetApp.create(name);DriveApp.getFileById(ss.getId()).moveTo(dir);return ss;
+}
+function productSheet(ss,vendor,brand,dept,date){
+  // Brand suffix only when required to keep the header accurate.
+  const base=dept.replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,85)||'Product';
+  let name=base, sh=ss.getSheetByName(name);
+  if(sh&&(sh.getRange('C1').getDisplayValue()!==vendor||sh.getRange('J1').getDisplayValue()!==brand||sh.getRange('C2').getDisplayValue()!==dept)){
+    name=base.slice(0,65)+' - '+brand.replace(/[\[\]:*?\/\\]/g,' ').slice(0,20)+' '+hash(dept+'|'+brand).slice(0,8);sh=ss.getSheetByName(name);
+  }
+  if(sh){if(sh.getRange('C1').getDisplayValue()!==vendor||sh.getRange('J1').getDisplayValue()!==brand||sh.getRange('C2').getDisplayValue()!==dept)throw new Error('Sheet identity conflict');return sh;}
+  const all=ss.getSheets();sh=all.length===1&&all[0].getLastRow()===0?all[0].setName(name):ss.insertSheet(name);
+  sh.getRange('B1').setValue('Vendor Name');sh.getRange('C1:H1').merge().setNumberFormat('@').setValue(safe(vendor));
+  sh.getRange('I1').setValue('Brand');sh.getRange('J1:L1').merge().setNumberFormat('@').setValue(safe(brand));
+  sh.getRange('M1').setValue('Date');sh.getRange('N1:P1').merge().setNumberFormat('@').setValue(date);
+  sh.getRange('C2').setNumberFormat('@').setValue(safe(dept));
+  sh.getRange('D3:J3').setValues([['Cat1','Cat4','des5','cat5','Des2','Des4','des3']]);
+  sh.getRange('B4:K4').setValues([['Photo','Product (Dept)','Dgn no','Size','Colour','Style 1','Style 2','Neck','Fab','Rate']]);
+  sh.getRange('B1:P1').setBackground('#30164b').setFontColor('#ffffff').setFontWeight('bold');
+  sh.getRange('B3:K3').setBackground('#e8d9f6').setFontColor('#4c3267');
+  sh.getRange('B4:K4').setBackground('#7542a2').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
+  sh.setColumnWidth(2,190);sh.setColumnWidths(3,9,115);sh.setFrozenRows(4);sh.hideColumns(1);return sh;
+}
+function masters(p){
+  const files=DriveApp.getFolderById(p.getProperty('FOLDER_ID')).getFiles(), result={};
+  while(files.hasNext()){const f=files.next(),n=f.getName(),t=/^im\b.*\.csv$/i.test(n)?'item':/^vendor master.*\.csv$/i.test(n)?'vendor':null;if(!t)continue;const modified=f.getLastUpdated().getTime();if(!result[t]||result[t].modified<modified)result[t]={name:n,id:f.getId(),modified:modified,size:f.getSize()};}
+  return result;
+}
+function saveSample(p,q){
+  const s=q.sample||{},id=String(s.id||'');
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new Error('Invalid sample ID');
+  const vendor=required(s.Vendor,'vendor'),brand=required(s.Brand,'brand'),dept=required(s.Dept,'department');
+  const sizes=choices(s.sizes,'sizes'),colors=choices(s.colors,'colours');
+  if(sizes.length*colors.length>200)throw new Error('Maximum 200 combinations per submission');
+  const rate=Number(s.Rate);if(s.Rate==null||String(s.Rate).trim()===''||!Number.isFinite(rate)||rate<0)throw new Error('Invalid rate');
+  const captured=new Date(s.capturedAt);if(!Number.isFinite(captured.getTime()))throw new Error('Invalid capture date');
+  const date=Utilities.formatDate(captured,'Asia/Kolkata','dd-MM-yyyy');
+  if(typeof q.photo!=='string'||!q.photo||q.photo.length>2600000)throw new Error('Compressed JPEG required (under 1.95 MB)');
+  const bytes=Utilities.base64Decode(q.photo);if(bytes.length<4||(bytes[0]&255)!==255||(bytes[1]&255)!==216)throw new Error('JPEG required');
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    const dir=folder(DriveApp.getFolderById(p.getProperty('VENDORS_FOLDER_ID')),date);
+    const ss=workbook(dir,vendor),sh=productSheet(ss,vendor,brand,dept,date);
+    const photos=DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID')),found=photos.getFilesByName(id+'.jpg');
+    const photo=found.hasNext()?found.next():photos.createFile(Utilities.newBlob(bytes,'image/jpeg',id+'.jpg'));
+    const blob=photo.getBlob();let total=0;
+    for(const colour of colors)for(const size of sizes){
+      const key=id+'|'+hash(JSON.stringify([size,colour])).slice(0,24);
+      const hit=sh.getRange('A:A').createTextFinder(key).matchEntireCell(true).findNext();
+      const row=hit?hit.getRow():Math.max(5,sh.getLastRow()+1);
+      if(row>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),Math.max(50,row-sh.getMaxRows()));
+      if(!hit){
+        sh.getRange(row,1,1,11).setValues([[key,'',safe(dept),safe(s.Cat1),safe(size),safe(colour),safe(s.cat5),safe(s.Des2),safe(s.Des4),safe(s.des3),rate]]);
+        sh.getRange(row,3,1,8).setNumberFormat('@');
+      }
+      const existing=sh.getImages().some(im=>im.getAnchorCell().getRow()===row&&im.getAnchorCell().getColumn()===2);
+      if(!existing){const im=sh.insertImage(blob,2,row);const w=im.getWidth(),h=im.getHeight(),scale=Math.min(175/Math.max(1,w),155/Math.max(1,h));im.setWidth(Math.max(1,Math.round(w*scale))).setHeight(Math.max(1,Math.round(h*scale))).setAnchorCellXOffset(5).setAnchorCellYOffset(5);}
+      sh.setRowHeight(row,170);sh.getRange(row,2,1,10).setVerticalAlignment('middle').setWrap(true).setBorder(true,true,true,true,true,true,'#ddd1e8',SpreadsheetApp.BorderStyle.SOLID);sh.getRange(row,11).setNumberFormat('0.00');total++;
+    }
+    SpreadsheetApp.flush();return {ok:true,id:id,rows:total,workbook:ss.getId(),sheet:sh.getName()};
+  }finally{lock.releaseLock();}
+}
 function doPost(e){
   try{
-    const p=PropertiesService.getScriptProperties(), q=JSON.parse(e.postData.contents), key=p.getProperty('ACCESS_KEY');
+    const p=props(),q=JSON.parse(e.postData.contents),key=p.getProperty('ACCESS_KEY');
     if(!key||key.length<32||q.key!==key)return json({ok:false,error:'Unauthorized'});
-    const folder=DriveApp.getFolderById(p.getProperty('FOLDER_ID'));
-    if(q.action==='masters'){
-      const files=folder.getFiles(), result={};
-      while(files.hasNext()){
-        const f=files.next(),n=f.getName(),t=/^im\b.*\.csv$/i.test(n)?'item':/^vendor master.*\.csv$/i.test(n)?'vendor':null;
-        if(!t)continue;
-        const modified=f.getLastUpdated().getTime();
-        if(!result[t]||result[t].modified<modified)result[t]={name:n,id:f.getId(),modified:modified,size:f.getSize()};
-      }
-      return json({ok:true,masters:result});
-    }
-    if(q.action==='sample'){
-      const s=q.sample||{},id=String(s.id||'');
-      if(!/^[a-f0-9-]{36}$/i.test(id))return json({ok:false,error:'Invalid sample ID'});
-      const lock=LockService.getScriptLock();lock.waitLock(20000);
-      try{
-        const sheet=SpreadsheetApp.openById(p.getProperty('SHEET_ID')).getSheetByName('Samples');
-        if(sheet.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext())return json({ok:true,id:id});
-        let url='';
-        if(q.photo){
-          if(typeof q.photo!=='string'||q.photo.length>2800000)return json({ok:false,error:'Photo too large'});
-          let dir=DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID'));
-          let existing=dir.getFilesByName(id+'.jpg');
-          let file=existing.hasNext()?existing.next():dir.createFile(Utilities.newBlob(Utilities.base64Decode(q.photo),'image/jpeg',id+'.jpg'));
-          url=file.getUrl();
-        }
-        const safe=x=>{let a=String(x==null?'':x).slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;};
-        sheet.appendRow([id,new Date().toISOString(),safe(s.Vendor),safe(s.Category),safe(s.Rate),safe(s.Design),safe(s.Fabric),safe(s.Notes),url]);
-        return json({ok:true,id:id});
-      }finally{lock.releaseLock();}
-    }
+    if(q.action==='masters')return json({ok:true,masters:masters(p)});
+    if(q.action==='sample')return json(saveSample(p,q));
     return json({ok:false,error:'Unknown action'});
-  }catch(err){return json({ok:false,error:'Request failed; check configuration and quotas'});}
+  }catch(err){console.error(String(err));return json({ok:false,error:'Request failed; check input, execution log and quotas'});}
 }
