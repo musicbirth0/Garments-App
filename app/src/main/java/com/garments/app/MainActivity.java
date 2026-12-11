@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 
-public class MainActivity extends Activity {
+public class MainActivity extends androidx.activity.ComponentActivity {
     private int WHITE=0xfffaf4ff, MUTED=0xffd5c5eb; private static final int PURPLE=0xff6153ad;
     private static final int ITEM=101,VENDOR=102,PHOTO=103;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -56,9 +56,9 @@ public class MainActivity extends Activity {
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
-    private static final int TEAL=0xff6153ad;
-    private int surface(){return light?0xffffffff:0xff242536;}
-    private int outline(){return light?0xffdedce8:0xff393b50;}
+    private static final int TEAL=0xff087f70;
+    private int surface(){return light?0xffffffff:0xff20332e;}
+    private int outline(){return light?0xffdce6e0:0xff385148;}
     private GradientDrawable panel(int fill,int edge,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
@@ -76,22 +76,45 @@ public class MainActivity extends Activity {
     private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(TEAL,0,12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setElevation(0);b.setOnClickListener(v->a.run());return b;}
     private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.addView(heading(title,18));TextView detail=label(subtitle,13,MUTED);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
     private void show(String p){
-        dismissPicker();page=p;WHITE=light?0xff252438:0xfff4f2fc;MUTED=light?0xff68667c:0xffb7b5ca;
-        getWindow().setStatusBarColor(0xff191a29);getWindow().setNavigationBarColor(0xff191a29);
-        root=vertical();root.setBackgroundColor(light?0xfff6f5fa:0xff181926);
-        root.setOnApplyWindowInsetsListener((v,in)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=in.getInsets(WindowInsets.Type.systemBars());v.setPadding(i.left,i.top,i.right,i.bottom);}return in;});
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff191a29);top.setPadding(dp(18),dp(12),dp(18),dp(12));
-        if(p.equals("Home")){ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.garments_launcher);top.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));}
-        else{TextView back=label("‹",32,Color.WHITE);back.setGravity(Gravity.CENTER);back.setContentDescription("Back to home");back.setOnClickListener(v->show("Home"));top.addView(back,new LinearLayout.LayoutParams(dp(36),dp(40)));}
-        TextView brand=label(p.equals("Home")?"Cloth ‘O’ Fit":p.equals("Barcode")?"Barcode Master":p.equals("Masters")?"Masters & Sync":p,20,Color.WHITE);brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));brand.setPadding(dp(10),0,0,0);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        IconView sync=new IconView(6,0xffc0b7ff);sync.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);sync.setContentDescription("Masters and sync");sync.setOnClickListener(v->show("Masters"));top.addView(sync,new LinearLayout.LayoutParams(dp(27),dp(27)));root.addView(top);
-        ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);sc.setVerticalScrollBarEnabled(false);body=vertical();body.setPadding(dp(18),dp(10),dp(18),dp(24));sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=new LinearLayout(this);nav.setBackgroundColor(0xff191a29);nav.setPadding(dp(5),dp(6),dp(5),dp(6));
-        String[] names={"Home","Barcode","Samples","Masters","More"};String[] titles={"Home","Scan","Samples","Masters","More"};int[] kinds={0,2,1,3,4};
-        for(int j=0;j<names.length;j++){String n=names[j];boolean active=n.equals(p)||(p.equals("New Sample")&&n.equals("Samples"));int ink=active?0xffc0b7ff:0xffaaa9bf;LinearLayout tab=vertical();tab.setGravity(Gravity.CENTER);tab.setPadding(0,dp(6),0,dp(5));if(active)tab.setBackground(panel(0xff36304d,0,12));IconView ic=new IconView(kinds[j],ink);tab.addView(ic,new LinearLayout.LayoutParams(dp(23),dp(23)));TextView t=label(titles[j],11,ink);t.setGravity(Gravity.CENTER);add(tab,t,3);tab.setOnClickListener(v->show(n));nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
-        root.addView(nav);setContentView(root);root.requestApplyInsets();
-        switch(p){case "Home":home();break;case "Samples":samples();break;case "Barcode":barcode();break;case "Masters":masters();break;case "New Sample":newSample();break;case "More":more();break;}
-        body.setAlpha(0f);body.setTranslationY(dp(5));body.animate().alpha(1f).translationY(0f).setDuration(160).start();
+        dismissPicker();page=p;WHITE=light?0xff172c29:0xffeff7f3;MUTED=light?0xff526b65:0xffa9c2b9;
+        scanCode=null;scanLookup=null;status=null;
+        ComposeWorkspace.mount(this,p,light);
+    }
+    public void navigate(String p){show(p);}
+    public String metric(String table){return number(table.equals("pending")?pending():count(table));}
+    public String masterStatus(int req){return refreshLabel(req);}
+    public boolean configured(){return !sources.getString("api_url","").isEmpty();}
+    public String versionLabel(){return Updates.currentName(this);}
+    public void action(String name){
+        switch(name){
+            case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");break;
+            case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":configureApi();break;
+            case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
+            case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
+        }
+    }
+    public View legacyContent(String p){
+        body=vertical();body.setPadding(dp(16),dp(8),dp(16),dp(24));
+        switch(p){case "Barcode":barcode();break;case "Samples":samples();break;case "New Sample":newSample();break;}
+        return body;
+    }
+    public void loadOptions(String field,String vendor,String brand,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
+        io.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
+    }
+    public void beginComposeSample(){
+        formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();photo=null;originalPhoto=null;photoView=null;
+    }
+    private Runnable composePhotoChanged;
+    public void watchPhoto(Runnable callback){composePhotoChanged=callback;}
+    public Bitmap currentPhoto(){return photo;}
+    public void captureComposePhoto(boolean gallery){
+        if(gallery){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}
+        else try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}
+    }
+    public void editComposePhoto(){editBackground();}
+    public void saveComposeSample(String vendor,String brand,String dept,Map<String,String> values,Set<String> selectedSizes,Set<String> selectedColours,String price){
+        selectedVendor=vendor;selectedBrand=brand;selectedDept=dept;attributes.clear();attributes.putAll(values);sizes.clear();sizes.addAll(selectedSizes);colours.clear();colours.addAll(selectedColours);
+        rate=new EditText(this);rate.setText(price);saveSample();
     }
     private void more(){
         card("Workspace settings","Manage your connection, appearance and app version.");
@@ -388,8 +411,8 @@ public class MainActivity extends Activity {
         com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
         if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
-        if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}catch(Exception e){toast("Photo could not be opened");}return;}
-        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
+        if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}catch(Exception e){toast("Photo could not be opened");}return;}
+        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
         if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
     private static List<String> csvRow(PushbackReader r,char delimiter)throws IOException{
