@@ -6,8 +6,8 @@ android {
         applicationId = "com.garments.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.1.0"
     }
     buildTypes {
         debug {
@@ -20,4 +20,4 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-dependencies { implementation("androidx.core:core:1.15.0") }
+dependencies { implementation("androidx.core:core:1.15.0"); implementation("com.journeyapps:zxing-android-embedded:4.3.0") }
