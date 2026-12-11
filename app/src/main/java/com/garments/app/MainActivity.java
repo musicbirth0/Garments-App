@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
     private SQLiteDatabase db;
     private LinearLayout root, body;
     private TextView status;
-    private EditText vendor, category, rate, design, fabric, notes;
+    private EditText rate; private String selectedVendor="", selectedBrand="", selectedDept=""; private final Map<String,String> attributes=new LinkedHashMap<>(); private final Set<String> sizes=new LinkedHashSet<>(), colours=new LinkedHashSet<>(); private LinearLayout sampleFields; private boolean syncing=false; private int formGeneration=0;
     private ImageView photoView;
     private Bitmap photo, originalPhoto;
     private EditText scanCode;
@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
     private boolean refreshing=false;
     private static final long MASTER_INTERVAL=24L*60*60*1000;
     private final android.os.Handler refreshTimer=new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable refreshTick=new Runnable(){public void run(){refreshMasters(false);refreshTimer.postDelayed(this,15*60*1000L);}};
+    private final Runnable refreshTick=new Runnable(){public void run(){refreshMasters(false);syncSamples();refreshTimer.postDelayed(this,15*60*1000L);}};
     private boolean light=false;
     private String page="Home";
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         LinearLayout words=vertical();words.setPadding(dp(12),0,0,0);TextView title=label("Cloth ‘O’ Fit",26,WHITE);title.setTypeface(null,Typeface.BOLD_ITALIC);words.addView(title);words.addView(label("Garment Sample Management",12,MUTED));branding.addView(words);add(body,branding,12);
         TextView greeting=label("Welcome",24,WHITE);greeting.setTypeface(null,Typeface.BOLD);add(body,greeting,15);add(body,label("Capture, organize and manage your garment samples & masters.",14,MUTED),3);
         LinearLayout first=new LinearLayout(this);tile(first,"♙","Total Vendors",number(count("vendors")),true,()->show("Masters"));tile(first,"◇","Total Samples",number(count("samples")),false,()->show("Samples"));add(body,first,16);
-        LinearLayout second=new LinearLayout(this);tile(second,"☁","Pending Sync",number(count("samples")),true,()->show("Masters"));tile(second,"▥","Item Master",number(count("items")),false,()->show("Barcode"));add(body,second,9);
+        LinearLayout second=new LinearLayout(this);tile(second,"☁","Pending Sync",number(pending()),true,()->show("Masters"));tile(second,"▥","Item Master",number(count("items")),false,()->show("Barcode"));add(body,second,9);
         add(body,button("+  Add New Sample",()->show("New Sample")),15);
         add(body,label("Quick Access",17,WHITE),16);LinearLayout quick=new LinearLayout(this);shortcut(quick,"▥","Barcode Master",()->show("Barcode"));shortcut(quick,"▱","Item Master",()->show("Masters"));shortcut(quick,"♙","Vendor Master",()->show("Masters"));add(body,quick,8);
     }
@@ -112,7 +112,9 @@ public class MainActivity extends Activity {
         scanCode=code;scanLookup=lookup;add(body,button("Search Item Master",lookup),12);code.setOnEditorActionListener((t,a,e)->{lookup.run();return true;});add(body,results,12);
     }
     private void masters(){
-        card("Masters & Sync","Link the private Drive CSV files once using the Android file picker.");
+        card("Masters & Sync","Connect the V3 backend or import local CSV files.");
+        add(body,button("Configure backend URL and access key",()->configureApi()),8);
+        add(body,button("Sync pending samples",()->syncSamples()),8);
         add(body,button("Refresh linked master files",()->refreshMasters(true)),8);
         card("Item Master",count("items")+" barcode records • "+refreshLabel(ITEM));
         add(body,button("Import Item Master CSV",()->pick(ITEM)),8);
@@ -121,30 +123,112 @@ public class MainActivity extends Activity {
         status=label("Link each master once. Automatic refresh every 24 hours when online and app is active; cached data remains available offline. "+(refreshing?"Refreshing…":"Use manual refresh to override the interval."),14,MUTED);add(body,status,16);
     }
     private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,req);}
+    private static String norm(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private String val(JSONObject o,String... names){for(String name:names){Iterator<String> it=o.keys();while(it.hasNext()){String k=it.next();if(norm(k).equals(norm(name))){String v=o.optString(k,"").trim();if(!v.isEmpty()&&!v.equalsIgnoreCase("null"))return v;}}}return "";}
+    private String vendorName(JSONObject o){return val(o,"vendor_name","vendor","supplier_name","supplier","name","vendorname","vendor_name_full");}
+    private String vendorCode(JSONObject o){return val(o,"vendor_code","vendor_id","supplier_code","supplier_id","code");}
+    private Set<String> vendorKeys(String vendor){Set<String> keys=new HashSet<>();keys.add(vendor.toLowerCase(Locale.ROOT));try(Cursor c=db.rawQuery("SELECT data FROM vendors",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(vendorName(o).equalsIgnoreCase(vendor)){String code=vendorCode(o);if(!code.isEmpty())keys.add(code.toLowerCase(Locale.ROOT));}}}catch(Exception e){throw new IllegalStateException(e);}return keys;}
+    private List<String> options(String field,String v,String b,String d)throws Exception{
+        TreeSet<String> result=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Set<String> keys=field.equals("vendor")?Collections.emptySet():vendorKeys(v);
+        try(Cursor c=db.rawQuery("SELECT data FROM "+(field.equals("vendor")?"vendors":"items"),null)){
+            while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));String x;
+                if(field.equals("vendor"))x=vendorName(o);
+                else {String vn=vendorName(o),vc=vendorCode(o);if(!keys.contains(vn.toLowerCase(Locale.ROOT))&&!keys.contains(vc.toLowerCase(Locale.ROOT)))continue;
+                    if(!b.isEmpty()&&!val(o,"category2").equalsIgnoreCase(b))continue;
+                    if(!d.isEmpty()&&!val(o,"dept","department").equalsIgnoreCase(d))continue;
+                    x=field.equals("dept")?val(o,"dept","department"):val(o,field);
+                }if(!x.isEmpty())result.add(x);
+            }
+        }return new ArrayList<>(result);
+    }
+    private interface Selection {void accept(String value);}
+    private void choose(String title,String field,boolean custom,Selection callback){
+        final String v=selectedVendor,b=field.equals("category2")?"":selectedBrand,d=field.equals("dept")||field.equals("category2")?"":selectedDept;
+        final int generation=formGeneration;
+        ProgressDialog progress=ProgressDialog.show(this,"Master suggestions","Loading "+title+"…",true,false);
+        io.execute(()->{try{List<String> list=options(field,v,b,d);runOnUiThread(()->{progress.dismiss();if(!page.equals("New Sample")||generation!=formGeneration)return;searchDialog(title,list,custom,callback);});}catch(Exception e){runOnUiThread(()->{progress.dismiss();toast("Master lookup failed: "+e.getMessage());});}});
+    }
+    private void searchDialog(String title,List<String> choices,boolean custom,Selection callback){
+        LinearLayout panel=vertical();panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+        EditText search=new EditText(this);search.setSingleLine();search.setHint("Search "+title);panel.addView(search);
+        ListView list=new ListView(this);panel.addView(list,new LinearLayout.LayoutParams(-1,dp(250)));
+        Button plus=new Button(this);plus.setText("+ Add new entry");panel.addView(plus);plus.setVisibility(View.GONE);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(adapter);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(panel).setNegativeButton("Cancel",null).create();
+        Runnable filter=()->{String t=search.getText().toString().trim();adapter.clear();boolean exact=false;for(String s:choices){if(s.equalsIgnoreCase(t))exact=true;if(s.toLowerCase(Locale.ROOT).contains(t.toLowerCase(Locale.ROOT)))adapter.add(s);}plus.setVisibility(custom&&!t.isEmpty()&&!exact?View.VISIBLE:View.GONE);};
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter.run();}public void afterTextChanged(android.text.Editable e){}});
+        list.setOnItemClickListener((p,v,i,id)->{String x=adapter.getItem(i);dialog.dismiss();callback.accept(x);});
+        plus.setOnClickListener(w->{String x=search.getText().toString().trim();new AlertDialog.Builder(this).setTitle("Use new entry?").setMessage(x).setPositiveButton("✓ Confirm",(a,b)->{dialog.dismiss();callback.accept(x);}).setNegativeButton("✕ Cancel",null).show();});filter.run();dialog.show();
+    }
     private void newSample(){
+        formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();
         photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(140));add(body,photoView,10);
         add(body,button("Capture garment photo",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}}),8);
+        add(body,button("Select photo from gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}),8);
         add(body,button("Edit photo background",()->editBackground()),8);
-        vendor=field("Vendor name");category=field("Product category");rate=field("Rate (INR)");rate.setInputType(8194);design=field("Design number");fabric=field("Fabric");notes=field("Notes");
+        sampleFields=vertical();add(body,sampleFields,10);renderSampleFields();
+        rate=field("Rate (INR)");rate.setInputType(8194);
         add(body,button("Save Sample",()->saveSample()),16);
     }
+    private void clearDetails(){attributes.clear();sizes.clear();colours.clear();}
+    private void renderSampleFields(){
+        sampleFields.removeAllViews();
+        add(sampleFields,button("Vendor: "+(selectedVendor.isEmpty()?"Select":selectedVendor),()->choose("Vendor","vendor",false,x->{selectedVendor=x;selectedBrand="";selectedDept="";clearDetails();renderSampleFields();})),6);
+        add(sampleFields,button("Brand: "+(selectedBrand.isEmpty()?"Select":selectedBrand),()->{if(selectedVendor.isEmpty()){toast("Select vendor first");return;}choose("Brand","category2",false,x->{selectedBrand=x;selectedDept="";clearDetails();renderSampleFields();});}),6);
+        add(sampleFields,button("Product: "+(selectedDept.isEmpty()?"Select":selectedDept),()->{if(selectedBrand.isEmpty()){toast("Select brand first");return;}choose("Product","dept",false,x->{selectedDept=x;clearDetails();renderSampleFields();});}),6);
+        String[][] fields={{"DGN No.","category1"},{"Size","category4"},{"Colour","string_desc5"},{"Style 1","category5"},{"Style 2","string_desc1"},{"Neck","string_desc4"},{"Fab","string_desc3"}};
+        for(String[] f:fields){String title=f[0],key=f[1];Set<String> multi=key.equals("category4")?sizes:key.equals("string_desc5")?colours:null;
+            String value=multi==null?attributes.getOrDefault(key,""):android.text.TextUtils.join(", ",multi);
+            add(sampleFields,button(title+": "+(value.isEmpty()?"Select":value),()->{if(selectedDept.isEmpty()){toast("Select product first");return;}choose(title,key,true,x->{if(multi==null)attributes.put(key,x);else multi.add(x);renderSampleFields();});}),6);
+            if(multi!=null&&!multi.isEmpty()){LinearLayout chips=new LinearLayout(this);chips.setOrientation(LinearLayout.VERTICAL);for(String x:new ArrayList<>(multi)){Button chip=new Button(this);chip.setText(x+"  ✕");chip.setOnClickListener(w->{multi.remove(x);renderSampleFields();});chips.addView(chip);}add(sampleFields,chips,2);}
+        }
+        add(sampleFields,label(sizes.size()+" sizes × "+colours.size()+" colours = "+(sizes.size()*colours.size())+" workbook rows",14,MUTED),10);
+    }
     private void saveSample(){
-        if(vendor.getText().toString().trim().isEmpty()||design.getText().toString().trim().isEmpty()){toast("Vendor and design number are required");return;}
+        if(selectedVendor.isEmpty()||selectedBrand.isEmpty()||selectedDept.isEmpty()||attributes.getOrDefault("category1","").isEmpty()||sizes.isEmpty()||colours.isEmpty()||photo==null){toast("Select vendor, brand, product, design, sizes, colours and photo");return;}
         try{
-            JSONObject o=new JSONObject();o.put("Vendor",vendor.getText());o.put("Category",category.getText());o.put("Rate",rate.getText());o.put("Design",design.getText());o.put("Fabric",fabric.getText());o.put("Notes",notes.getText());o.put("Created",System.currentTimeMillis());
-            if(photo!=null){File f=new File(getFilesDir(),UUID.randomUUID()+".jpg");try(FileOutputStream out=new FileOutputStream(f)){photo.compress(Bitmap.CompressFormat.JPEG,85,out);}o.put("Photo",f.getAbsolutePath());}
-            ContentValues cv=new ContentValues();cv.put("data",o.toString());db.insertOrThrow("samples",null,cv);show("Samples");
+            double amount=Double.parseDouble(rate.getText().toString());if(!Double.isFinite(amount)||amount<0||sizes.size()>50||colours.size()>50||sizes.size()*colours.size()>200){toast("Invalid rate or too many combinations");return;}
+            JSONObject o=new JSONObject();String id=UUID.randomUUID().toString();o.put("id",id);o.put("Vendor",selectedVendor);o.put("Brand",selectedBrand);o.put("Dept",selectedDept);o.put("Category",selectedDept);o.put("Rate",amount);o.put("Design",attributes.get("category1"));for(Map.Entry<String,String> e:attributes.entrySet())o.put(e.getKey(),e.getValue());
+            o.put("sizes",new JSONArray(sizes));o.put("colors",new JSONArray(colours));o.put("capturedAt",java.time.Instant.now().toString());o.put("synced",false);
+            File f=new File(getFilesDir(),id+".jpg");ByteArrayOutputStream bytes=new ByteArrayOutputStream();Bitmap image=photo;float scale=Math.min(1f,1400f/Math.max(image.getWidth(),image.getHeight()));if(scale<1)image=Bitmap.createScaledBitmap(image,Math.max(1,Math.round(image.getWidth()*scale)),Math.max(1,Math.round(image.getHeight()*scale)),true);
+            image.compress(Bitmap.CompressFormat.JPEG,82,bytes);if(bytes.size()>1800000){bytes.reset();image.compress(Bitmap.CompressFormat.JPEG,55,bytes);}if(bytes.size()>1800000)throw new IOException("Photo too large");
+            try(FileOutputStream out=new FileOutputStream(f)){bytes.writeTo(out);}o.put("Photo",f.getAbsolutePath());
+            ContentValues cv=new ContentValues();cv.put("data",o.toString());db.insertOrThrow("samples",null,cv);show("Samples");syncSamples();
         }catch(Exception e){toast("Save failed: "+e.getMessage());}
     }
+    private long pending(){long n=0;try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(!o.optBoolean("synced"))n++;}}catch(Exception ignored){}return n;}
+    private void configureApi(){
+        LinearLayout l=vertical();l.setPadding(dp(16),0,dp(16),0);EditText url=new EditText(this);url.setSingleLine();url.setHint("Apps Script deployment URL");url.setText(sources.getString("api_url",""));l.addView(url);
+        EditText key=new EditText(this);key.setHint("Access key (32+ characters)");key.setInputType(129);l.addView(key);
+        new AlertDialog.Builder(this).setTitle("Private backend settings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String u=url.getText().toString().trim(),k=key.getText().toString();if(!u.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec")||(k.isEmpty()?sources.getString("api_key","").length()<32:k.length()<32)){toast("Invalid URL or key");return;}android.content.SharedPreferences.Editor e=sources.edit().putString("api_url",u);if(!k.isEmpty())e.putString("api_key",k);e.apply();refreshMasters(true);syncSamples();}).show();
+    }
+    private JSONObject api(JSONObject q)throws Exception{
+        q.put("key",sources.getString("api_key",""));java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL(sources.getString("api_url","")).openConnection();
+        conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json");byte[] data=q.toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(data.length);conn.setInstanceFollowRedirects(false);
+        try{try(OutputStream out=conn.getOutputStream()){out.write(data);}int status=conn.getResponseCode();if(status==302||status==303){String loc=conn.getHeaderField("Location");java.net.URL target=new java.net.URL(loc);if(!target.getProtocol().equals("https")||!target.getHost().equals("script.googleusercontent.com"))throw new IOException("Unexpected redirect");conn.disconnect();conn=(java.net.HttpURLConnection)target.openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setInstanceFollowRedirects(false);}
+            try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1000000)throw new IOException("API response too large");}JSONObject r=new JSONObject(out.toString("UTF-8"));if(!r.optBoolean("ok"))throw new IOException(r.optString("error","API rejected request"));return r;}
+        }finally{conn.disconnect();}
+    }
+    private void syncSamples(){
+        if(syncing||!online()||sources.getString("api_url","").isEmpty())return;syncing=true;
+        io.execute(()->{String message="Samples synchronized";try{List<Long> ids=new ArrayList<>();List<JSONObject> entries=new ArrayList<>();try(Cursor c=db.rawQuery("SELECT id,data FROM samples ORDER BY id",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));if(!o.optBoolean("synced")&&o.has("id")){ids.add(c.getLong(0));entries.add(o);}}}
+            for(int i=0;i<ids.size();i++){JSONObject o=entries.get(i);File f=new File(o.getString("Photo"));byte[] bytes;try(InputStream in=new FileInputStream(f);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);bytes=out.toByteArray();}
+                JSONObject payload=new JSONObject(o.toString());payload.remove("Photo");payload.remove("synced");JSONObject q=new JSONObject().put("action","sample").put("sample",payload).put("photo",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP));JSONObject r=api(q);if(!o.getString("id").equals(r.optString("id"))||r.optInt("rows")!=o.getJSONArray("sizes").length()*o.getJSONArray("colors").length())throw new IOException("Incomplete upload");
+                o.put("synced",true);ContentValues cv=new ContentValues();cv.put("data",o.toString());db.update("samples",cv,"id=?",new String[]{String.valueOf(ids.get(i))});}
+        }catch(Exception e){message="Sync pending: "+e.getMessage();}final String msg=message;runOnUiThread(()->{syncing=false;if(isDestroyed())return;if(page.equals("Samples")||page.equals("Home")||page.equals("Masters"))show(page);if(!entriesQuiet(msg))toast(msg);});});
+    }
+    private boolean entriesQuiet(String msg){return msg.equals("Samples synchronized");}
     private void samples(){
         add(body,button("+ Add New Sample",()->show("New Sample")),10);
-        try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC LIMIT 200",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));LinearLayout v=card(o.optString("Design"),o.optString("Vendor")+" • "+o.optString("Category")+" • ₹"+o.optString("Rate"));if(o.has("Photo")){ImageView im=new ImageView(this);im.setAdjustViewBounds(true);im.setMaxHeight(dp(150));im.setImageURI(Uri.fromFile(new File(o.optString("Photo"))));add(v,im,8);}}}catch(Exception e){toast(e.getMessage());}
+        try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC LIMIT 200",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));LinearLayout v=card(o.optString("Design"),o.optString("Vendor")+" • "+o.optString("Category")+" • ₹"+o.optString("Rate")+" • "+(o.optBoolean("synced")?"Synced":o.has("id")?"Pending":"Legacy local sample"));if(o.has("Photo")){ImageView im=new ImageView(this);im.setAdjustViewBounds(true);im.setMaxHeight(dp(150));im.setImageURI(Uri.fromFile(new File(o.optString("Photo"))));add(v,im,8);}}}catch(Exception e){toast(e.getMessage());}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
         com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
         if(scan!=null){if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
+        if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}catch(Exception e){toast("Photo could not be opened");}return;}
         if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null&&photoView!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
         if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
@@ -155,15 +239,15 @@ public class MainActivity extends Activity {
             else if(!quote&&(ch=='\n'||ch=='\r')){if(ch=='\r'){int next=r.read();if(next!=-1&&next!='\n')r.unread(next);}a.add(s.toString());return a;}else s.append(ch);}
         if(quote)throw new IOException("Unclosed quoted CSV field");if(!any)return null;a.add(s.toString());return a;
     }
-    private void importCsv(Uri uri,int req){
+    private boolean importCsv(Uri uri,int req){
         String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
-        try(InputStream in=getContentResolver().openInputStream(uri);PushbackReader r=new PushbackReader(new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8)),1)){
+        try(InputStream in=uri.getScheme().equals("file")?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);PushbackReader r=new PushbackReader(new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8)),1)){
             List<String> h=csvRow(r);if(h==null)throw new IOException("Empty file");h.set(0,h.get(0).replace("\ufeff",""));int key=-1;
             if(req==ITEM){for(int i=0;i<h.size();i++){String col=h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");if(col.equals("barcode")||col.equals("itembarcode")){key=i;break;}}if(key<0)for(int i=0;i<h.size();i++)if(h.get(i).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","").equals("itemcode")){key=i;break;}if(key<0)throw new IOException("CSV needs a Barcode or Item Code column");}
             db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=row.get(key).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
-        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});
+        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
     }
     private String refreshLabel(int req){
         long t=sources.getLong("last_ms"+req,0);
@@ -180,6 +264,7 @@ public class MainActivity extends Activity {
     }
     private void refreshMasters(boolean manual){
         if(refreshing)return;
+        if(!sources.getString("api_url","").isEmpty()){refreshRemote(manual);return;}
         String a=sources.getString("uri"+ITEM,null),b=sources.getString("uri"+VENDOR,null);
         if(a==null&&b==null){if(manual)toast("Link the Item Master and Vendor Master first.");return;}
         final boolean itemDue=a!=null&&(manual||due(ITEM)),vendorDue=b!=null&&(manual||due(VENDOR));
@@ -188,7 +273,19 @@ public class MainActivity extends Activity {
         refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
         io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
     }
-    @Override protected void onResume(){super.onResume();if(sources!=null)refreshMasters(false);}
+    private void refreshRemote(boolean manual){
+        if(!online()||(!manual&&!due(ITEM)&&!due(VENDOR)))return;refreshing=true;
+        io.execute(()->{String error="";try{JSONObject m=api(new JSONObject().put("action","masters")).getJSONObject("masters");
+            for(int req:new int[]{ITEM,VENDOR}){if(!manual&&!due(req))continue;JSONObject meta=m.getJSONObject(req==ITEM?"item":"vendor");String id=meta.getString("id");long modified=meta.getLong("modified");if(!id.matches("[A-Za-z0-9_-]+"))throw new IOException("Invalid master ID");
+                if(id.equals(sources.getString("remote_id"+req,""))&&modified==sources.getLong("remote_modified"+req,-1)&&count(req==ITEM?"items":"vendors")>0){sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).apply();continue;}
+                File temp=File.createTempFile("master",".csv",getCacheDir());try{java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL("https://drive.usercontent.google.com/download?id="+id+"&export=download&confirm=t").openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);
+                    try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(temp)){String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");byte[] buf=new byte[65536];int n;long total=0;while((n=in.read(buf))!=-1){total+=n;if(total>meta.getLong("size"))throw new IOException("Unexpected master size");out.write(buf,0,n);}if(total!=meta.getLong("size"))throw new IOException("Incomplete master download");}finally{conn.disconnect();}
+                    if(importCsv(Uri.fromFile(temp),req))sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();
+                }finally{temp.delete();}
+            }
+        }catch(Exception e){error="Master refresh failed; cache retained. "+e.getMessage();}final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});});
+    }
+    @Override protected void onResume(){super.onResume();if(sources!=null){refreshMasters(false);syncSamples();}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
