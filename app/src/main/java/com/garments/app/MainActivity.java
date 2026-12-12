@@ -146,6 +146,29 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         selectedVendor=vendor;selectedBrand=brand;selectedDept=dept;attributes.clear();attributes.putAll(values);sizes.clear();sizes.addAll(selectedSizes);colours.clear();colours.addAll(selectedColours);
         rate=new EditText(this);rate.setText(price);saveSample();
     }
+    public void saveEntrySample(Map<String,String> values,Set<String> selectedSizes,Set<String> selectedColours,String price,java.util.function.Consumer<Boolean> done){
+        String div=values.getOrDefault("division",""),sec=values.getOrDefault("section",""),vendor=values.getOrDefault("vendor",""),dept=values.getOrDefault("dept",""),design=values.getOrDefault("category1","").trim();
+        Bitmap captured=photo;
+        if(div.isEmpty()||sec.isEmpty()||vendor.isEmpty()||dept.isEmpty()||design.isEmpty()||selectedSizes.isEmpty()||selectedColours.isEmpty()||captured==null){toast("Complete division, section, vendor, product, DGN, size, colour and photo");done.accept(false);return;}
+        final double amount;
+        try{amount=Double.parseDouble(price);if(!Double.isFinite(amount)||amount<0||selectedSizes.size()>50||selectedColours.size()>50||selectedSizes.size()*selectedColours.size()>200)throw new Exception();}
+        catch(Exception e){toast("Enter a valid rate and maximum 200 combinations");done.accept(false);return;}
+        metricsIo.execute(()->{
+            boolean ok=false;String msg="Sample saved";
+            File f=null;
+            try{
+                JSONObject o=new JSONObject();String id=UUID.randomUUID().toString();
+                o.put("id",id);o.put("Division",div);o.put("Section",sec);o.put("Vendor",vendor);o.put("Brand","Unspecified");o.put("Dept",dept);o.put("Category",dept);o.put("Design",design);o.put("Rate",amount);
+                for(Map.Entry<String,String> e:values.entrySet())if(!Arrays.asList("division","section","vendor","dept").contains(e.getKey()))o.put(e.getKey(),e.getValue());
+                o.put("sizes",new JSONArray(selectedSizes));o.put("colors",new JSONArray(selectedColours));o.put("capturedAt",java.time.Instant.now().toString());o.put("synced",false);
+                f=new File(getFilesDir(),id+".jpg");ByteArrayOutputStream bytes=new ByteArrayOutputStream();Bitmap image=captured;float scale=Math.min(1f,1400f/Math.max(image.getWidth(),image.getHeight()));if(scale<1)image=Bitmap.createScaledBitmap(image,Math.max(1,Math.round(image.getWidth()*scale)),Math.max(1,Math.round(image.getHeight()*scale)),true);
+                image.compress(Bitmap.CompressFormat.JPEG,82,bytes);if(bytes.size()>1800000){bytes.reset();image.compress(Bitmap.CompressFormat.JPEG,55,bytes);}if(bytes.size()>1800000)throw new IOException("Photo too large");
+                try(FileOutputStream out=new FileOutputStream(f)){bytes.writeTo(out);}o.put("Photo",f.getAbsolutePath());
+                ContentValues cv=new ContentValues();cv.put("data",o.toString());db.insertOrThrow("samples",null,cv);ok=true;
+            }catch(Exception e){if(f!=null)f.delete();msg="Save failed: "+e.getMessage();}
+            final boolean success=ok;final String message=msg;runOnUiThread(()->{if(isDestroyed())return;if(success){photo=null;originalPhoto=null;storeSampleDefaults(values);if(composePhotoChanged!=null)composePhotoChanged.run();}done.accept(success);toast(message);if(success)syncSamples();});
+        });
+    }
     private void more(){
         card("Workspace settings","Manage your connection, appearance and app version.");
         section("Device setup");
@@ -247,11 +270,43 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(value.isEmpty())return;
         stmt.clearBindings();stmt.bindString(1,group);stmt.bindString(2,value);stmt.executeInsert();
     }
-    private static void indexRow(android.database.sqlite.SQLiteStatement stmt,JSONObject o){
+    private static void entryIndex(android.database.sqlite.SQLiteStatement stmt,Set<String> recent,String div,String sec,String vendor,String dept,String[] detail){
+        fastIndex(stmt,recent,groupKey("entry_division","","",""),div);
+        if(div.isEmpty())return;
+        fastIndex(stmt,recent,groupKey("entry_section",div,"",""),sec);
+        if(sec.isEmpty())return;
+        fastIndex(stmt,recent,groupKey("entry_vendor",div,sec,""),vendor);
+        fastIndex(stmt,recent,groupKey("entry_dept",div,sec,""),dept);
+        for(int i=0;i<SAMPLE_FIELDS.length;i++)fastIndex(stmt,recent,groupKey("entry_"+SAMPLE_FIELDS[i],div,sec,dept),detail[i]);
+    }
+    private static String entryKey(String f,String div,String sec,String dept){
+        return groupKey("entry_"+f,f.equals("division")?"":div,f.equals("division")||f.equals("section")?"":sec,f.equals("division")||f.equals("section")||f.equals("vendor")||f.equals("dept")?"":dept);
+    }
+    public List<String> readyEntryOptions(String f,String div,String sec,String dept){synchronized(optionCache){return optionCache.get(entryKey(f,div,sec,dept));}}
+    private List<String> entryOptions(String f,String div,String sec,String dept)throws Exception{
+        ensureSampleIndex();String key=entryKey(f,div,sec,dept);long generation=itemGeneration.get();
+        synchronized(optionCache){List<String> c=optionCache.get(key);if(c!=null)return c;}
+        List<String> list=new ArrayList<>();try(Cursor c=db.rawQuery("SELECT value FROM sample_options WHERE grp=? ORDER BY value COLLATE NOCASE",new String[]{key})){while(c.moveToNext())list.add(c.getString(0));}
+        synchronized(optionCache){if(generation==itemGeneration.get())optionCache.put(key,list);}return list;
+    }
+    public void loadEntryOptions(String f,String div,String sec,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
+        lookupIo.execute(()->{try{List<String> list=entryOptions(f,div,sec,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->failure.accept(e.getMessage()));}});
+    }
+    public void preloadEntryOptions(String div,String sec,String dept){lookupIo.execute(()->{try{
+        entryOptions("division","","","");
+        if(!div.isEmpty())entryOptions("section",div,"","");
+        if(!sec.isEmpty()){entryOptions("vendor",div,sec,"");entryOptions("dept",div,sec,"");}
+        if(!dept.isEmpty())for(String f:new String[]{"category5","string_desc1","string_desc4","string_desc3"})entryOptions(f,div,sec,dept);
+    }catch(Exception ignored){}});}
+    public Map<String,String> sampleDefaults(){Map<String,String> m=new HashMap<>();for(String f:new String[]{"division","section","vendor","dept"}){String v=sources.getString("entry_"+f,"");if(!v.isEmpty())m.put(f,v);}return m;}
+    public void storeSampleDefaults(Map<String,String> m){android.content.SharedPreferences.Editor e=sources.edit();for(String f:new String[]{"division","section","vendor","dept"})e.putString("entry_"+f,m.getOrDefault(f,""));e.apply();}
+    private static void indexRow(android.database.sqlite.SQLiteStatement stmt,JSONObject o,Set<String> recent){
         Map<String,String> normalized=new HashMap<>();
         Iterator<String> keys=o.keys();
         while(keys.hasNext()){String key=keys.next();String value=o.optString(key,"").trim();if(!value.isEmpty()&&!value.equalsIgnoreCase("null"))normalized.put(norm(key),value);}
         String v=firstValue(normalized,"vendor","vendorname","supplier","suppliername");
+        String[] detail=new String[SAMPLE_FIELDS.length];for(int i=0;i<detail.length;i++)detail[i]=firstValue(normalized,norm(SAMPLE_FIELDS[i]));
+        entryIndex(stmt,recent,firstValue(normalized,"division","div","divisionname"),firstValue(normalized,"section","sec","sectionname"),v,firstValue(normalized,"dept","department","product"),detail);
         if(v.isEmpty())return;
         String b=firstValue(normalized,"category2"),d=firstValue(normalized,"dept","department");
         indexValue(stmt,groupKey("vendor","","",""),v);
@@ -267,21 +322,21 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(recent.add(key))indexValue(stmt,group,value);
     }
     private boolean persistentIndexReady(){
-        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==1;}
+        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==2;}
     }
     private void invalidateOptionCache(){synchronized(optionCache){itemGeneration.incrementAndGet();optionCache.clear();indexReady=true;}}
     // Called only inside a writer transaction; old data remains visible to readers until commit.
     private void rebuildPersistentIndex(int from,int to)throws Exception{
         db.delete("sample_options",null,null);
-        long total=count("items"),done=0;int last=-1;
+        long total=count("items"),done=0;int last=-1;Set<String> recent=new HashSet<>();
         try(android.database.sqlite.SQLiteStatement stmt=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)");Cursor c=db.rawQuery("SELECT data FROM items",null)){
             while(c.moveToNext()){
-                indexRow(stmt,new JSONObject(c.getString(0)));done++;
+                indexRow(stmt,new JSONObject(c.getString(0)),recent);done++;
                 int pct=total==0?100:(int)(done*100/total);
                 if(pct!=last){last=pct;progress(Math.min(99,from+(to-from)*pct/100),"Preparing dropdown index · "+pct+"% ("+done+"/"+total+")",true,false);}
             }
         }
-        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,1)");
+        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,2)");
     }
     private void ensureSampleIndex()throws Exception{
         if(indexReady)return;
@@ -518,7 +573,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
         if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}catch(Exception e){toast("Photo could not be opened");}return;}
-        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null){originalPhoto=photo;photoView.setImageBitmap(photo);}}return;}
+        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}return;}
         if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
     private static List<String> csvRow(PushbackReader r,char delimiter)throws IOException{
@@ -579,12 +634,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             try{
                 db.delete(table,null,null);
                 if(req==ITEM)db.delete("sample_options",null,null);
-                int[] fieldCols=new int[10];Arrays.fill(fieldCols,-1);
-                String[] aliases={"vendor","category2","dept","category1","category4","stringdesc5","category5","stringdesc1","stringdesc4","stringdesc3"};
+                int[] fieldCols=new int[12];Arrays.fill(fieldCols,-1);
+                String[] aliases={"vendor","category2","dept","category1","category4","stringdesc5","category5","stringdesc1","stringdesc4","stringdesc3","division","section"};
                 for(int i=0;i<h.size();i++){
                     String col=norm(h.get(i));
                     if(col.equals("vendorname")||col.equals("supplier")||col.equals("suppliername")){if(fieldCols[0]<0)fieldCols[0]=i;}
-                    if(col.equals("department")){if(fieldCols[2]<0)fieldCols[2]=i;}
+                    if(col.equals("div")||col.equals("divisionname")){if(fieldCols[10]<0)fieldCols[10]=i;}
+                    if(col.equals("sec")||col.equals("sectionname")){if(fieldCols[11]<0)fieldCols[11]=i;}
+                    if(col.equals("department")||col.equals("product")){if(fieldCols[2]<0)fieldCols[2]=i;}
                     for(int a=0;a<aliases.length;a++)if(col.equals(aliases[a]))fieldCols[a]=i;
                 }
                 // Deduplicate index writes in bounded batches, without retaining the master in RAM.
@@ -602,6 +659,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         insert.clearBindings();if(req==ITEM){insert.bindString(1,code);insert.bindString(2,o.toString());}else insert.bindString(1,o.toString());insert.executeInsert();
                         if(req==ITEM){
                             String v=csvValue(row,fieldCols[0]),b=csvValue(row,fieldCols[1]),d=csvValue(row,fieldCols[2]);
+                            String[] detail=new String[SAMPLE_FIELDS.length];for(int f=0;f<detail.length;f++)detail[f]=csvValue(row,fieldCols[f+3]);
+                            entryIndex(idx,recent,csvValue(row,fieldCols[10]),csvValue(row,fieldCols[11]),v,d,detail);
                             if(!v.isEmpty()){
                                 fastIndex(idx,recent,groupKey("vendor","","",""),v);
                                 fastIndex(idx,recent,groupKey("category2",v,"",""),b);
@@ -615,7 +674,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     }
                 }
                 if(n==0)throw new IOException("No data rows");
-                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,1)");
+                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,2)");
                 progress(Math.min(99,to),"Finalizing local master data · "+n+" records",true,false);
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}
@@ -708,7 +767,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             if(w==0)photo=originalPhoto;
             else if(w==3){Matrix m=new Matrix();m.postRotate(90);photo=Bitmap.createBitmap(photo,0,0,photo.getWidth(),photo.getHeight(),m,true);}
             else photo=replaceEdgeBackground(originalPhoto,w==1?Color.WHITE:0xff231b2b);
-            photoView.setImageBitmap(photo);
+            if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();
         }).show();
     }
     private Bitmap replaceEdgeBackground(Bitmap src,int bg){

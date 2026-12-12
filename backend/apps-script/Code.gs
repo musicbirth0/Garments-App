@@ -71,6 +71,7 @@ function saveSample(p,q){
       if(!hit){
         sh.getRange(row,1,1,11).setValues([[key,'',safe(dept),safe(s.category1??s.Cat1),safe(size),safe(colour),safe(s.category5??s.cat5),safe(s.string_desc1??s.Des2),safe(s.string_desc4??s.Des4),safe(s.string_desc3??s.des3),rate]]);
         sh.getRange(row,3,1,8).setNumberFormat('@');
+        if(s.Division||s.Section){sh.getRange('L4:M4').setValues([['Division','Section']]).setBackground('#7542a2').setFontColor('#ffffff').setFontWeight('bold');sh.getRange(row,12,1,2).setNumberFormat('@').setValues([[safe(s.Division),safe(s.Section)]]);}
       }
       const existing=sh.getImages().some(im=>im.getAnchorCell().getRow()===row&&im.getAnchorCell().getColumn()===2);
       if(!existing){const im=sh.insertImage(blob,2,row);const w=im.getWidth(),h=im.getHeight(),scale=Math.min(175/Math.max(1,w),155/Math.max(1,h));im.setWidth(Math.max(1,Math.round(w*scale))).setHeight(Math.max(1,Math.round(h*scale))).setAnchorCellXOffset(5).setAnchorCellYOffset(5);}
