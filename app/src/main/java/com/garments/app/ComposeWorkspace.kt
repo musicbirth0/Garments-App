@@ -814,7 +814,7 @@ private val LocalLight=compositionLocalOf{false}
             }
         }}}
     }
-    Panel{Section("Device setup");Action("Scan setup QR","Configure another device",Icons.Default.Add){a.action("setup")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
+    Panel{Section("Device setup");Action("Scan setup QR","Scan camera or import saved QR",Icons.Default.Add){a.action("setup")};Action("Import QR from gallery","Select a saved setup QR image",Icons.Default.List){a.action("setup_gallery")};Action("Tap to Share","Send or receive setup from a nearby phone",Icons.Default.Share){a.action("tap_share")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
     Panel{Section("App updates");Text(a.versionLabel());Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")}}
 }
 

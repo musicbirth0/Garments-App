@@ -159,7 +159,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void action(String name){
         switch(name){
             case "theme":setThemeMode(light?"Dark":"Light");break;
-            case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
+            case "setup":scanSetup();break;case "setup_gallery":pickSetupImage();break;case "tap_share":nearbySetup().open();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
         }
@@ -607,16 +607,64 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private long pending(){long n=0;try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(!o.optBoolean("synced"))n++;}}catch(Exception ignored){}return n;}
 
     @Override protected void onSaveInstanceState(Bundle b){b.putBoolean("setupScan",setupScan);super.onSaveInstanceState(b);}
+    private NearbySetup nearby;
+    private NearbySetup nearbySetup(){if(nearby==null)nearby=new NearbySetup(this);return nearby;}
     private void scanSetup(){
-        setupScan=true;
-        new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE).setPrompt("Scan your authorized setup QR").setBeepEnabled(false).setOrientationLocked(true).initiateScan();
+        new AlertDialog.Builder(this).setTitle("Scan setup QR").setItems(new String[]{"Scan with camera","Import from gallery"},(d,w)->{
+            if(w==1){pickSetupImage();return;}
+            setupScan=true;
+            new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE).setPrompt("Scan your authorized setup QR").setBeepEnabled(false).setOrientationLocked(true).initiateScan();
+        }).show();
+    }
+    private void pickSetupImage(){
+        try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,105);}
+        catch(Exception e){toast("Image picker unavailable");}
+    }
+    private void decodeSetupImage(Uri uri){
+        imageIo.execute(()->{
+            try{
+                BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+                try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opt);}
+                if(opt.outWidth<=0||opt.outHeight<=0)throw new IOException("Invalid image");
+                opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>2400)opt.inSampleSize*=2;
+                opt.inJustDecodeBounds=false;
+                Bitmap bmp;try(InputStream in=getContentResolver().openInputStream(uri)){bmp=BitmapFactory.decodeStream(in,null,opt);}
+                if(bmp==null)throw new IOException("Invalid image");
+                int w=bmp.getWidth(),h=bmp.getHeight();int[] pixels=new int[w*h];bmp.getPixels(pixels,0,w,0,0,w,h);bmp.recycle();
+                com.google.zxing.RGBLuminanceSource source=new com.google.zxing.RGBLuminanceSource(w,h,pixels);
+                com.google.zxing.BinaryBitmap binary=new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(source));
+                Map<com.google.zxing.DecodeHintType,Object> hints=new EnumMap<>(com.google.zxing.DecodeHintType.class);
+                hints.put(com.google.zxing.DecodeHintType.POSSIBLE_FORMATS,Collections.singletonList(com.google.zxing.BarcodeFormat.QR_CODE));
+                hints.put(com.google.zxing.DecodeHintType.TRY_HARDER,Boolean.TRUE);
+                String raw=new com.google.zxing.MultiFormatReader().decode(binary,hints).getText();
+                runOnUiThread(()->{if(!isDestroyed())applySetup(raw);});
+            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())toast("No valid setup QR found. Select a clear QR image.");});}
+        });
+    }
+    String privateSetupPayload()throws Exception{
+        String u=sources.getString("api_url",""),k=sources.getString("api_key","");
+        String raw=new JSONObject().put("type","cloth-o-fit-setup").put("version",1).put("url",u).put("key",k).put("downloadPage",DOWNLOAD_PAGE).toString();
+        if(!isValidSetup(raw))throw new IOException("Configure backend first");
+        return raw;
+    }
+    boolean isValidSetup(String raw){
+        try{
+            if(raw==null||raw.length()>4096)return false;
+            JSONObject q=new JSONObject(raw);String u=q.getString("url"),k=q.getString("key");
+            return q.optString("type").equals("cloth-o-fit-setup")&&q.optInt("version")==1&&u.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec")&&k.length()>=32&&k.length()<=512;
+        }catch(Exception e){return false;}
+    }
+    void confirmSetup(String raw){applySetup(raw);}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
+        super.onRequestPermissionsResult(request,permissions,grants);
+        if(request==NearbySetup.PERMISSION_REQUEST)nearbySetup().permissionResult();
     }
     private void showSetupQr(){
         String u=sources.getString("api_url",""),k=sources.getString("api_key","");
         if(u.isEmpty()||k.length()<32){toast("Configure the backend first");return;}
         new AlertDialog.Builder(this).setTitle("Share private connection?").setMessage("Anyone who scans this QR receives your backend access key. Show it only to authorized staff in person.").setNegativeButton("Cancel",null).setPositiveButton("Show QR",(d,w)->{
             try{
-                String payload=new JSONObject().put("type","cloth-o-fit-setup").put("version",1).put("url",u).put("key",k).put("downloadPage",DOWNLOAD_PAGE).toString();
+                String payload=privateSetupPayload();
                 com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(payload,com.google.zxing.BarcodeFormat.QR_CODE,640,640);
                 Bitmap bmp=Bitmap.createBitmap(640,640,Bitmap.Config.ARGB_8888);
                 for(int y=0;y<640;y++)for(int x=0;x<640;x++)bmp.setPixel(x,y,matrix.get(x,y)?Color.BLACK:Color.WHITE);
@@ -628,7 +676,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void applySetup(String raw){
         try{
-            if(raw.length()>4096)throw new IOException("Invalid setup");
+            if(!isValidSetup(raw))throw new IOException("Invalid setup");
             JSONObject q=new JSONObject(raw);String u=q.getString("url"),k=q.getString("key");
             if(!q.optString("type").equals("cloth-o-fit-setup")||q.optInt("version")!=1||!u.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec")||k.length()<32||k.length()>512)throw new IOException("Invalid setup");
             new AlertDialog.Builder(this).setTitle("Activate this phone?").setMessage("Use the scanned connection settings for Cloth O Fit?").setNegativeButton("Cancel",null).setPositiveButton("Activate",(d,w)->{
@@ -798,6 +846,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
         if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scanResult!=null){scanResult.accept(scan.getContents()==null?"":scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
+        if(req==105&&data.getData()!=null){decodeSetupImage(data.getData());return;}
         if(req==104&&data.getData()!=null){
             Uri uri=data.getData();int request=++photoRequest,generation=formGeneration;
             imageIo.execute(()->{try{
@@ -1041,6 +1090,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);super.onPause();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
+    @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }
