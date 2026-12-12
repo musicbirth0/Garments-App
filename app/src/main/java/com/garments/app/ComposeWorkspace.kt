@@ -891,6 +891,15 @@ private fun sizeRank(x:String):Int{
     var picker by remember{mutableStateOf<Field?>(null)}
     var saving by remember{mutableStateOf(false)}
     var photoMenu by remember{mutableStateOf(false)}
+    var confirmClear by remember{mutableStateOf(false)}
+    val scroll=rememberScrollState()
+    val scope=rememberCoroutineScope()
+    val focus=androidx.compose.ui.platform.LocalFocusManager.current
+    fun clearAll(){
+        picker=null;photoMenu=false;focus.clearFocus();a.clearSampleDraft()
+        values.clear();sizes.clear();colours.clear();price="";photo=null
+        scope.launch{scroll.scrollTo(0)}
+    }
     val sticky=listOf("division","section","vendor","dept","category2")
     LaunchedEffect(Unit){a.beginComposeSample();a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty());a.preloadVendorSizes(values["vendor"].orEmpty());a.preloadVendorBrands(values["vendor"].orEmpty())}
     DisposableEffect(a){a.watchPhoto(Runnable{photo=a.currentPhoto()});onDispose{a.watchPhoto(null)}}
@@ -899,16 +908,17 @@ private fun sizeRank(x:String):Int{
             values[f.key]=x
             if(f.key in listOf("division","section","vendor"))sizes.clear()
             if(f.key=="vendor"){values.remove("category2");a.preloadVendorSizes(x);a.preloadVendorBrands(x)}
-            when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept");values.remove("category2")};"section"->{values.remove("vendor");values.remove("dept")}}
+            when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept");values.remove("category2")};"section"->{values.remove("vendor");values.remove("dept");values.remove("category2")}}
             if(f.key in sticky){a.storeSampleDefaults(values.filterKeys{it in sticky});a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty())}
         }
     }
     fun enabled(f:Field)=!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();"category2"->!values["vendor"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear sample form?")},text={Text("All current selections, entered details and the selected photo will be cleared. Saved samples will not be affected.")},confirmButton={TextButton(onClick={confirmClear=false;clearAll()}){Text("Clear all")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Cancel")}})
+    Column(modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Column(Modifier.weight(1f)){
                 Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=if(LocalLight.current)Navy else WhiteIce)
-                Text("Selections retained for your next item",style=MaterialTheme.typography.bodySmall,color=if(LocalLight.current)Navy else WhiteIce)
+                Text("Common selections retained this session",style=MaterialTheme.typography.bodySmall,color=if(LocalLight.current)Navy else WhiteIce)
             }
             Box{
                 Surface(onClick={photoMenu=true},enabled=!saving,modifier=Modifier.size(76.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
@@ -921,6 +931,9 @@ private fun sizeRank(x:String):Int{
                     if(photo!=null){DropdownMenuItem(text={Text("Edit photo background")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
                 }
             }
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
+            OutlinedButton(onClick={confirmClear=true},enabled=!saving&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
         }
         InlineUploadStatus(a)
         Panel{

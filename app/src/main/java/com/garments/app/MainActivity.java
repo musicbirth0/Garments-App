@@ -68,6 +68,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         db.execSQL("CREATE INDEX IF NOT EXISTS bs_mrp ON barcode_search(mrp)");
         db.execSQL("CREATE INDEX IF NOT EXISTS bs_itemcode ON barcode_search(itemcode)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
+        sources.edit().remove("entry_division").remove("entry_section").remove("entry_vendor").remove("entry_dept").remove("entry_category2").apply();
         light=resolveTheme(themeMode());
         applySystemBars();
         show("Home");
@@ -414,8 +415,20 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(!sec.isEmpty()){entryOptions("vendor",div,sec,"");entryOptions("dept",div,sec,"");}
         if(!dept.isEmpty())for(String f:new String[]{"category5","string_desc1","string_desc4","string_desc3"}){if(rev!=preloadRevision.get())return;entryOptions(f,div,sec,dept);}
     }catch(Exception ignored){}});}
-    public Map<String,String> sampleDefaults(){Map<String,String> m=new HashMap<>();for(String f:new String[]{"division","section","vendor","dept","category2"}){String v=sources.getString("entry_"+f,"");if(!v.isEmpty())m.put(f,v);}return m;}
-    public void storeSampleDefaults(Map<String,String> m){android.content.SharedPreferences.Editor e=sources.edit();for(String f:new String[]{"division","section","vendor","dept","category2"})e.putString("entry_"+f,m.getOrDefault(f,""));e.apply();}
+    // Common selections are session-only; never restore a previous launch's draft.
+    private final Map<String,String> sessionSampleDefaults=new HashMap<>();
+    public Map<String,String> sampleDefaults(){return new HashMap<>(sessionSampleDefaults);}
+    public void storeSampleDefaults(Map<String,String> m){
+        sessionSampleDefaults.clear();
+        for(String f:new String[]{"division","section","vendor","dept","category2"}){
+            String v=m.getOrDefault(f,"");if(!v.isEmpty())sessionSampleDefaults.put(f,v);
+        }
+    }
+    public void clearSampleDraft(){
+        sessionSampleDefaults.clear();preloadRevision.incrementAndGet();
+        beginComposeSample();
+        if(composePhotoChanged!=null)composePhotoChanged.run();
+    }
     private static void indexRow(android.database.sqlite.SQLiteStatement stmt,JSONObject o,Set<String> recent){
         Map<String,String> normalized=new HashMap<>();
         Iterator<String> keys=o.keys();
