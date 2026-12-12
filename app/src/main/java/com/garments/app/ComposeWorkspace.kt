@@ -318,19 +318,13 @@ private val LocalLight=compositionLocalOf{false}
                 contentColor=if(light)Navy else WhiteIce
             ){padding->
                 // Keep the scaffold mounted; only the inner destination changes.
+                // One consistent page entrance. Draw-phase animation only; no outgoing page composition.
                 val motion=remember{Animatable(1f)}
-                LaunchedEffect(page,ribbon){if(ribbon){motion.snapTo(1f)}else{motion.snapTo(0f);motion.animateTo(1f,tween(110,easing=MotionEase))}}
-                val effect=a.transitionName()
+                LaunchedEffect(page){motion.snapTo(0f);motion.animateTo(1f,tween(220,easing=CubicBezierEasing(.2f,0f,0f,1f)))}
                 key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
-                        val d=if(ribbon)0f else 1f-motion.value
-                        alpha=if(!ribbon&&effect in listOf("Cross Fade","Soft Fade")) .92f+.08f*motion.value else 1f
-                        when(effect){
-                            "Silk Glide"->translationX=d*8f
-                            "Float Up"->translationY=d*8f
-                            "Ribbon Sweep"->{translationX=-d*6f;translationY=d*4f}
-                            "Soft Drop"->translationY=-d*8f
-                        }
+                        translationY=(1f-motion.value)*8.dp.toPx()
+                        alpha=.96f+.04f*motion.value
                     }
                     when(page){
                         "New Sample"->SampleForm(a,frame)
@@ -813,15 +807,6 @@ private val LocalLight=compositionLocalOf{false}
         }
         if(themeMode=="Adaptive")Text("Light: 6 AM–6 PM · Dark: 6 PM–6 AM · Device local time",style=MaterialTheme.typography.bodySmall)
 
-        Section("Navigation transition")
-        var chosen by remember{mutableStateOf(a.transitionName())}
-        val effects=listOf("Silk Glide" to "→","Soft Fade" to "◐","Float Up" to "↑","Cross Fade" to "◫","Ribbon Sweep" to "↗","Soft Drop" to "↓")
-        effects.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){group.forEach{(effect,symbol)->
-            val active=chosen==effect
-            Surface(onClick={chosen=effect;a.setTransition(effect)},modifier=Modifier.weight(1f).tabShadow(14),shape=RoundedCornerShape(14.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.65f),border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha=.35f))){
-                Column(Modifier.padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(symbol,fontSize=26.sp,color=MaterialTheme.colorScheme.primary);Text(effect,fontSize=10.sp,textAlign=TextAlign.Center,maxLines=1);if(active)Text("Selected",fontSize=9.sp,color=MaterialTheme.colorScheme.primary)}
-            }
-        }}}
     }
     Panel{Section("Device setup");Action("Scan setup QR","Scan camera or import saved QR",Icons.Default.Add){a.action("setup")};Action("Import QR from gallery","Select a saved setup QR image",Icons.Default.List){a.action("setup_gallery")};Action("Tap to Share","Send or receive setup from a nearby phone",Icons.Default.Share){a.action("tap_share")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
     Panel{Section("App updates");Text(a.versionLabel());Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")}}
