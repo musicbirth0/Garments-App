@@ -839,19 +839,19 @@ private fun sizeRank(x:String):Int{
     var picker by remember{mutableStateOf<Field?>(null)}
     var saving by remember{mutableStateOf(false)}
     var photoMenu by remember{mutableStateOf(false)}
-    val sticky=listOf("division","section","vendor","dept")
-    LaunchedEffect(Unit){a.beginComposeSample();a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty());a.preloadVendorSizes(values["vendor"].orEmpty())}
+    val sticky=listOf("division","section","vendor","dept","category2")
+    LaunchedEffect(Unit){a.beginComposeSample();a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty());a.preloadVendorSizes(values["vendor"].orEmpty());a.preloadVendorBrands(values["vendor"].orEmpty())}
     DisposableEffect(a){a.watchPhoto(Runnable{photo=a.currentPhoto()});onDispose{a.watchPhoto(null)}}
     fun apply(f:Field,x:String){
         if(values[f.key]!=x){
             values[f.key]=x
             if(f.key in listOf("division","section","vendor"))sizes.clear()
-            if(f.key=="vendor")a.preloadVendorSizes(x)
-            when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept")};"section"->{values.remove("vendor");values.remove("dept")}}
+            if(f.key=="vendor"){values.remove("category2");a.preloadVendorSizes(x);a.preloadVendorBrands(x)}
+            when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept");values.remove("category2");values.remove("category2")};"section"->{values.remove("vendor");values.remove("dept")}}
             if(f.key in sticky){a.storeSampleDefaults(values.filterKeys{it in sticky});a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty())}
         }
     }
-    fun enabled(f:Field)=!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
+    fun enabled(f:Field)=!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();"category2"->!values["vendor"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Column(Modifier.weight(1f)){
@@ -861,12 +861,12 @@ private fun sizeRank(x:String):Int{
             Box{
                 Surface(onClick={photoMenu=true},enabled=!saving,modifier=Modifier.size(76.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
                     if(photo!=null)Image(photo!!.asImageBitmap(),"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                    else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TactileGlyph(Icons.Default.Add,"Add garment photo",tint=BubbleInk,size=24);Text("Photo",fontSize=10.sp)}
+                    else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TactileGlyph(Icons.Default.Add,"Add garment photo",tint=BubbleInk,size=24);Text("Photo (optional)",fontSize=9.sp)}
                 }
                 DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
                     DropdownMenuItem(text={Text("Camera")},onClick={photoMenu=false;a.captureComposePhoto(false)})
                     DropdownMenuItem(text={Text("Gallery")},onClick={photoMenu=false;a.captureComposePhoto(true)})
-                    if(photo!=null)DropdownMenuItem(text={Text("Edit photo background")},onClick={photoMenu=false;a.editComposePhoto()})
+                    if(photo!=null){DropdownMenuItem(text={Text("Edit photo background")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
                 }
             }
         }
@@ -886,7 +886,7 @@ private fun sizeRank(x:String):Int{
                 }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
-            SelectBox(fields[2]);SelectBox(fields[3])
+            SelectBox(fields[2]);SelectBox(Field("Brand","category2",custom=true));SelectBox(fields[3])
             Section("02 · Item details")
             OutlinedTextField(value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No.")},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
             for(i in 4..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
@@ -909,8 +909,8 @@ private fun sizeRank(x:String):Int{
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun PickerSheet(a:MainActivity,f:Field,division:String,section:String,dept:String,vendor:String,initial:Set<String>,onClose:()->Unit,onSingle:(String)->Unit,onMulti:(Set<String>)->Unit){
     val fixed=if(f.key=="string_desc5")standardColours else null
-    val lookupField=if(f.key=="category4")"vendor_size" else f.key
-    val lookupDiv=if(f.key=="category4")vendor else division
+    val lookupField=when(f.key){"category4"->"vendor_size";"category2"->"vendor_brand";else->f.key}
+    val lookupDiv=if(f.key in listOf("category4","category2"))vendor else division
     val cached=remember(f.key,division,section,dept,vendor){fixed?:a.readyEntryOptions(lookupField,lookupDiv,section,dept)}
     var options by remember{mutableStateOf<List<String>>(cached?:emptyList())}
     var loading by remember{mutableStateOf(cached==null)}
@@ -931,7 +931,7 @@ private fun sizeRank(x:String):Int{
                     if(f.key=="string_desc5"&&x.all{it.isDigit()}){selected.clear();selected.add(x)}
                     else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}
                     options=options+x;query=""
-                }else onSingle(x)
+                }else {if(f.key=="category2")a.rememberVendorBrand(vendor,x);onSingle(x)}
             },modifier=Modifier.fillMaxWidth()){Text("Add new: "+raw,modifier=Modifier.weight(1f))}
             if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp)){
