@@ -575,6 +575,9 @@ private val LocalLight=compositionLocalOf{false}
     var searched by remember{mutableStateOf(false)}
     var sequence by remember{mutableStateOf(0)}
     val aperture=remember{Animatable(0f)}
+    val lensZoom=remember{Animatable(0f)}
+    var transitionJob by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
+    var closing by remember{mutableStateOf(false)}
     var scanning by remember{mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     fun lookup(){
@@ -587,11 +590,13 @@ private val LocalLight=compositionLocalOf{false}
     var cameraError by remember{mutableStateOf("")}
     var lastDecoded by remember{mutableStateOf(false)}
     fun closeScanner(code:String=""){
-        if(!scanning)return
+        if(!scanning||closing)return
+        closing=true;transitionJob?.cancel()
         cameraVisible=false
-        scope.launch{
+        transitionJob=scope.launch{
+            lensZoom.animateTo(0f,tween(200,easing=MotionEase))
             aperture.animateTo(0f,tween(220,easing=MotionEase))
-            scanning=false
+            scanning=false;closing=false
         }
         if(code.isNotBlank()){
             filters.clear();filters["Barcode / Item Code"]=code;lookup()
@@ -599,9 +604,11 @@ private val LocalLight=compositionLocalOf{false}
     }
     fun openScanner(){
         if(scanning)return
-        scanning=true;lastDecoded=false;cameraError=""
-        scope.launch{
+        scanning=true;closing=false;lastDecoded=false;cameraError=""
+        transitionJob=scope.launch{
+            lensZoom.snapTo(0f)
             aperture.animateTo(1f,tween(240,easing=MotionEase))
+            lensZoom.animateTo(1f,tween(230,easing=MotionEase))
             cameraVisible=true
         }
     }
@@ -619,7 +626,7 @@ private val LocalLight=compositionLocalOf{false}
             val light=LocalLight.current
             val shape=RoundedCornerShape(22.dp)
             Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFDCE6EF)else BubbleRim)){
-                Box(Modifier.fillMaxWidth().height(218.dp).clip(shape)){
+                BoxWithConstraints(Modifier.fillMaxWidth().height(218.dp).clip(shape)){
                     if(cameraVisible){
                         EmbeddedBarcodeCamera(a,Modifier.fillMaxSize(),onCode={code->
                             if(!lastDecoded){lastDecoded=true;closeScanner(code)}
@@ -630,9 +637,9 @@ private val LocalLight=compositionLocalOf{false}
                         }
                     }else{
                         Column(Modifier.fillMaxSize().clickable(enabled=!scanning){requestScanner()}.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                            ApertureArtwork(aperture.value,Modifier.size(140.dp))
-                            Text(if(scanning) "Moving shutter…" else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk)
-                            Text(if(scanning)" " else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk)
+                            ApertureArtwork(aperture.value,Modifier.size(140.dp).graphicsLayer{val scale=1f+lensZoom.value*(maxOf(this@BoxWithConstraints.maxWidth.value,218f)/140f*1.8f-1f);scaleX=scale;scaleY=scale;translationY=lensZoom.value*15.dp.toPx()})
+                            Text(if(scanning) " " else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk,modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
+                            Text(if(scanning)" " else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk,modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
                         }
                     }
                 }
