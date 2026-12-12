@@ -186,13 +186,108 @@ private val LocalLight=compositionLocalOf{false}
         drawPath(collar,Color(0xFF315F9E));drawLine(Color(0xFFD9E9FF),Offset(w*.53f,h*.34f),Offset(w*.55f,h*.46f),2.dp.toPx())
     }
 }
+
+// A short, deterministic intro. Progress represents the intro sequence, not master synchronization.
+@Composable private fun FabricStartup(name:String,light:Boolean,onDone:()->Unit){
+    val timeline=remember{Animatable(0f)}
+    val complete by rememberUpdatedState(onDone)
+    LaunchedEffect(Unit){
+        timeline.animateTo(1f,tween(2200,easing=androidx.compose.animation.core.LinearEasing))
+        complete()
+    }
+    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFF1EAF0)else Color(0xFF100925))){
+        BackgroundPlate(light,false)
+        Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+            Text("CLOTH ‘O’ FIT",fontSize=13.sp,fontWeight=FontWeight.SemiBold,letterSpacing=3.sp,color=if(light)Navy else WhiteIce)
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.fillMaxWidth().height(245.dp),contentAlignment=Alignment.Center){
+                Canvas(Modifier.fillMaxSize()){
+                    val t=timeline.value
+                    val w=size.width;val h=size.height
+                    fun phase(a:Float,b:Float)=((t-a)/(b-a)).coerceIn(0f,1f)
+                    val enter=phase(0f,.30f);val fold=phase(.25f,.59f)
+                    val ease=1f-(1f-enter)*(1f-enter)
+                    val x=w*.5f-(1f-ease)*w*1.25f
+                    val y=h*.48f-(1f-ease)*h*.38f
+                    val hw=w*(.43f-.095f*fold)
+                    val hh=h*(.43f-.10f*fold)
+                    val wrinkle=(1f-fold)*h*.085f
+                    val shadow=Path().apply{
+                        moveTo(x-hw*.9f,y+hh*.66f)
+                        quadraticBezierTo(x,y+hh*1.10f,x+hw*.93f,y+hh*.67f)
+                        quadraticBezierTo(x,y+hh*.87f,x-hw*.9f,y+hh*.66f);close()
+                    }
+                    drawPath(shadow,Color.Black.copy(alpha=.23f*enter))
+                    val cloth=Path().apply{
+                        moveTo(x-hw,y-hh*.75f)
+                        cubicTo(x-hw*.45f,y-hh-wrinkle,x+hw*.36f,y-hh+wrinkle,x+hw,y-hh*.75f)
+                        quadraticBezierTo(x+hw+wrinkle,y,x+hw*.88f,y+hh*.75f)
+                        cubicTo(x+hw*.22f,y+hh+wrinkle,x-hw*.34f,y+hh-wrinkle,x-hw*.88f,y+hh*.75f)
+                        quadraticBezierTo(x-hw-wrinkle,y,x-hw,y-hh*.75f);close()
+                    }
+                    drawPath(cloth,Brush.linearGradient(listOf(Color(0xFF9D7CC5),Color(0xFFE1C9E6),Color(0xFF805BA9)),start=Offset(x-hw,y-hh),end=Offset(x+hw,y+hh)))
+                    drawPath(cloth,Color(0xFFECE0F3).copy(alpha=.7f),style=Stroke(1.2.dp.toPx()))
+                    for(i in 0..5){
+                        val q=i/5f
+                        val p=Path().apply{moveTo(x-hw*.88f,y-hh*.60f+q*hh*1.30f);cubicTo(x-hw*.38f,y-hh*.7f+q*hh*1.30f+wrinkle,x+hw*.38f,y-hh*.5f+q*hh*1.30f-wrinkle,x+hw*.87f,y-hh*.60f+q*hh*1.30f)}
+                        drawPath(p,Color.White.copy(alpha=.07f),style=Stroke(1.dp.toPx()))
+                    }
+                    if(fold>0f){
+                        val side=hw*(.20f+.10f*fold)
+                        val left=Path().apply{moveTo(x-hw,y-hh*.75f);lineTo(x-hw+side*fold,y-hh*.62f);lineTo(x-hw+side*fold,y+hh*.67f);lineTo(x-hw*.88f,y+hh*.75f);close()}
+                        val right=Path().apply{moveTo(x+hw,y-hh*.75f);lineTo(x+hw-side*fold,y-hh*.62f);lineTo(x+hw-side*fold,y+hh*.67f);lineTo(x+hw*.88f,y+hh*.75f);close()}
+                        drawPath(left,Color(0xFF543777).copy(alpha=.28f*fold))
+                        drawPath(right,Color(0xFF543777).copy(alpha=.28f*fold))
+                        drawLine(Color.White.copy(alpha=.45f*fold),Offset(x-hw+side*fold,y-hh*.60f),Offset(x-hw+side*fold,y+hh*.60f),1.2.dp.toPx())
+                        drawLine(Color.White.copy(alpha=.45f*fold),Offset(x+hw-side*fold,y-hh*.60f),Offset(x+hw-side*fold,y+hh*.60f),1.2.dp.toPx())
+                    }
+                    val stitching=phase(.58f,.97f)
+                    if(t>=.58f){
+                        val sy=y+hh*.49f;val sx=x-hw*.72f;val length=hw*1.44f
+                        drawLine(Color(0xFF553A73).copy(alpha=.24f),Offset(sx,sy),Offset(sx+length,sy),1.dp.toPx())
+                        for(i in 0 until 19){
+                            val pos=i/19f
+                            if(pos<stitching){
+                                val end=minOf(stitching,pos+.033f)
+                                drawLine(Color(0xFFFFF2D1),Offset(sx+length*pos,sy),Offset(sx+length*end,sy),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                        }
+                        val nx=sx+length*stitching
+                        val bob=kotlin.math.sin(stitching*19f*2f*kotlin.math.PI.toFloat())*3.dp.toPx()
+                        val needleTip=Offset(nx,sy+bob)
+                        val needleEnd=Offset(nx+12.dp.toPx(),sy-20.dp.toPx()+bob)
+                        drawLine(Color(0xFF45465B),needleTip,needleEnd,3.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(Color(0xFFF9FBFF),needleTip,needleEnd,1.5.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawCircle(Color(0xFFFFF2D1),2.dp.toPx(),needleEnd,style=Stroke(1.dp.toPx()))
+                    }
+                }
+                val reveal=((timeline.value-.45f)/.15f).coerceIn(0f,1f)
+                Column(Modifier.fillMaxWidth(.66f).graphicsLayer{alpha=reveal;translationY=(1f-reveal)*10.dp.toPx()},horizontalAlignment=Alignment.CenterHorizontally){
+                    Text("WELCOME",fontSize=10.sp,letterSpacing=3.sp,color=Color(0xFF392450))
+                    Text(name,fontSize=24.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis,color=Color(0xFF30203F))
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            val percent=(timeline.value*100).toInt()
+            Text(if(percent<55)"Preparing your workspace" else "Finishing the stitch · "+percent+"%",color=if(light)Navy else WhiteIce,style=MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState,ribbon:Boolean){
     var displayName by remember{mutableStateOf(a.userName())}
     var editName by remember{mutableStateOf(false)}
+    var startupFinished by remember{mutableStateOf(false)}
     if(displayName.isBlank()||editName){
         var draft by remember(editName){mutableStateOf(displayName)}
         AlertDialog(onDismissRequest={if(displayName.isNotBlank())editName=false},title={Text(if(displayName.isBlank())"Welcome to Cloth ’O’ Fit" else "Edit your name")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Enter your name to personalize your workspace.");OutlinedTextField(value=draft,onValueChange={draft=it.take(80)},label={Text("Full name")},singleLine=true)}},confirmButton={TextButton(enabled=draft.isNotBlank(),onClick={if(a.saveUserName(draft)){displayName=a.userName();editName=false}}){Text("Continue")}},dismissButton={if(displayName.isNotBlank())TextButton(onClick={editName=false}){Text("Cancel")}})
+    }
+    if(!startupFinished&&displayName.isNotBlank()){
+        CompositionLocalProvider(LocalLight provides light){
+            FabricStartup(displayName,light){startupFinished=true}
+        }
+        return
     }
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){

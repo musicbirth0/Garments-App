@@ -6,8 +6,8 @@ android {
         applicationId = "com.garments.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 32
-        versionName = "2.23.0"
+        versionCode = 33
+        versionName = "2.24.0"
     }
     buildTypes {
         debug {
