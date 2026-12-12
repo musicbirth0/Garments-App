@@ -373,7 +373,7 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
     LaunchedEffect(Unit){a.beginComposeSample()}
     DisposableEffect(a){a.watchPhoto(Runnable{photo=a.currentPhoto()});onDispose{a.watchPhoto(null)}}
     fun clearDetails(){fields.drop(3).forEach{values.remove(it.key)};sizes.clear();colours.clear()}
-    fun apply(f:Field,x:String){if(values[f.key]!=x){values[f.key]=x;when(f.key){"vendor"->{values.remove("category2");values.remove("dept");clearDetails()};"category2"->{values.remove("dept");clearDetails()};"dept"->clearDetails()}}}
+    fun apply(f:Field,x:String){if(values[f.key]!=x){values[f.key]=x;when(f.key){"vendor"->{values.remove("category2");values.remove("dept");clearDetails()};"category2"->{values.remove("dept");clearDetails()};"dept"->clearDetails()};if(f.key in listOf("vendor","category2","dept"))a.preloadSampleOptions(values["vendor"].orEmpty(),values["category2"].orEmpty(),values["dept"].orEmpty())}}
     fun enabled(f:Field)=when(f.key){"vendor"->true;"category2"->!values["vendor"].isNullOrEmpty();"dept"->!values["category2"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)

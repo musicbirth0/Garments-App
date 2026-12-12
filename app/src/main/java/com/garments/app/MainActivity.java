@@ -52,6 +52,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         db.execSQL("CREATE TABLE IF NOT EXISTS items (code TEXT PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS sample_options (grp TEXT NOT NULL, value TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(grp,value)) WITHOUT ROWID");
+        db.execSQL("CREATE TABLE IF NOT EXISTS sample_index_meta (id INTEGER PRIMARY KEY, version INTEGER NOT NULL)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
         light=sources.getBoolean("light_theme",false);
         show("Home");
@@ -117,7 +119,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         switch(p){case "Barcode":barcode();break;case "Samples":samples();break;case "New Sample":newSample();break;}
         return body;
     }
-    private void warmVendorOptions(){lookupIo.execute(()->{try{ensureSampleIndex();}catch(Exception ignored){}});}
+    private void warmVendorOptions(){lookupIo.execute(()->{try{
+        boolean migration=!persistentIndexReady();
+        if(migration&&!refreshing)progress(0,"Preparing offline master index…",true,false);
+        ensureSampleIndex();
+        options("vendor","","","");
+        if(migration&&!refreshing)progress(100,"Offline master index ready",false,false);
+    }catch(Exception e){if(!refreshing)progress(0,"Master index: "+e.getMessage(),false,true);}});}
     public void loadOptions(String field,String vendor,String brand,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
         List<String> ready=readyOptions(field,vendor,brand,dept);if(ready!=null){success.accept(ready);return;}
         lookupIo.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
@@ -219,81 +227,85 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     // Immutable, grouped distinct values. Build once per Item Master generation,
     // then serve all sample pickers without parsing rows or scanning the database.
     private static final String[] SAMPLE_FIELDS={"category1","category4","string_desc5","category5","string_desc1","string_desc4","string_desc3"};
-    private static final class SampleIndex {
-        final Map<String,List<String>> groups;
-        final long rows;
-        SampleIndex(Map<String,List<String>> groups,long rows){this.groups=groups;this.rows=rows;}
-    }
-    private volatile SampleIndex sampleIndex;
+    private final Map<String,List<String>> optionCache=new LinkedHashMap<String,List<String>>(32,.75f,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>32;}
+    };
     private final java.util.concurrent.atomic.AtomicLong itemGeneration=new java.util.concurrent.atomic.AtomicLong();
-    private volatile long indexedGeneration=-1;
+    private volatile boolean indexReady=false;
     private static String groupPart(String s){return s.trim().toLowerCase(Locale.ROOT);}
     private static String groupKey(String field,String v,String b,String d){
         return field+"\u0001"+groupPart(v)+"\u0001"+groupPart(b)+"\u0001"+groupPart(d);
     }
-    private static void indexValue(Map<String,TreeSet<String>> map,String key,String value){
-        if(!value.isEmpty())map.computeIfAbsent(key,x->new TreeSet<>(String.CASE_INSENSITIVE_ORDER)).add(value);
-    }
-    private SampleIndex buildSampleIndex()throws Exception{
-        Map<String,TreeSet<String>> sets=new HashMap<>();
-        long rows=0;
-        try(Cursor c=db.rawQuery("SELECT data FROM items",null)){
-            while(c.moveToNext()){
-                rows++;
-                JSONObject o=new JSONObject(c.getString(0));
-                Map<String,String> normalized=new HashMap<>();
-                Iterator<String> keys=o.keys();
-                while(keys.hasNext()){String key=keys.next();String value=o.optString(key,"").trim();if(!value.isEmpty()&&!value.equalsIgnoreCase("null"))normalized.put(norm(key),value);}
-                String v=firstValue(normalized,"vendor","vendorname","supplier","suppliername");
-                if(v.isEmpty())continue;
-                String b=firstValue(normalized,"category2"),d=firstValue(normalized,"dept","department");
-                indexValue(sets,groupKey("vendor","","",""),v);
-                indexValue(sets,groupKey("category2",v,"",""),b);
-                indexValue(sets,groupKey("dept",v,b,""),d);
-                // Preserve original wildcard behaviour when a brand/product is blank.
-                indexValue(sets,groupKey("dept",v,"",""),d);
-                for(String f:SAMPLE_FIELDS){
-                    String value=firstValue(normalized,norm(f));
-                    if(value.isEmpty())continue;
-                    indexValue(sets,groupKey(f,v,b,d),value);
-                    indexValue(sets,groupKey(f,v,b,""),value);
-                    indexValue(sets,groupKey(f,v,"",d),value);
-                    indexValue(sets,groupKey(f,v,"",""),value);
-                }
-            }
-        }
-        Map<String,List<String>> frozen=new HashMap<>();
-        for(Map.Entry<String,TreeSet<String>> e:sets.entrySet())frozen.put(e.getKey(),Collections.unmodifiableList(new ArrayList<>(e.getValue())));
-        return new SampleIndex(Collections.unmodifiableMap(frozen),rows);
+    private static String optionKey(String field,String v,String b,String d){
+        return field.equals("vendor")?groupKey(field,"","",""):field.equals("category2")?groupKey(field,v,"",""):field.equals("dept")?groupKey(field,v,b,""):groupKey(field,v,b,d);
     }
     private static String firstValue(Map<String,String> row,String... keys){
         for(String key:keys){String v=row.get(key);if(v!=null&&!v.isEmpty())return v;}return "";
     }
-    private SampleIndex ensureSampleIndex()throws Exception{
-        long generation=itemGeneration.get();
-        SampleIndex current=sampleIndex;
-        if(current!=null&&indexedGeneration==generation)return current;
-        SampleIndex fresh=buildSampleIndex();
-        if(itemGeneration.get()==generation){sampleIndex=fresh;indexedGeneration=generation;}
-        return fresh;
+    private static void indexValue(android.database.sqlite.SQLiteStatement stmt,String group,String value){
+        if(value.isEmpty())return;
+        stmt.clearBindings();stmt.bindString(1,group);stmt.bindString(2,value);stmt.executeInsert();
     }
-    private List<String> indexOptions(SampleIndex index,String field,String v,String b,String d){
-        String key=field.equals("vendor")?groupKey(field,"","",""):field.equals("category2")?groupKey(field,v,"",""):field.equals("dept")?groupKey(field,v,b,""):groupKey(field,v,b,d);
-        List<String> list=index.groups.get(key);
-        return list==null?Collections.emptyList():list;
+    private static void indexRow(android.database.sqlite.SQLiteStatement stmt,JSONObject o){
+        Map<String,String> normalized=new HashMap<>();
+        Iterator<String> keys=o.keys();
+        while(keys.hasNext()){String key=keys.next();String value=o.optString(key,"").trim();if(!value.isEmpty()&&!value.equalsIgnoreCase("null"))normalized.put(norm(key),value);}
+        String v=firstValue(normalized,"vendor","vendorname","supplier","suppliername");
+        if(v.isEmpty())return;
+        String b=firstValue(normalized,"category2"),d=firstValue(normalized,"dept","department");
+        indexValue(stmt,groupKey("vendor","","",""),v);
+        indexValue(stmt,groupKey("category2",v,"",""),b);
+        indexValue(stmt,groupKey("dept",v,b,""),d);
+        for(String f:SAMPLE_FIELDS)indexValue(stmt,groupKey(f,v,b,d),firstValue(normalized,norm(f)));
+    }
+    private boolean persistentIndexReady(){
+        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==1;}
+    }
+    private void invalidateOptionCache(){synchronized(optionCache){itemGeneration.incrementAndGet();optionCache.clear();indexReady=true;}}
+    // Called only inside a writer transaction; old data remains visible to readers until commit.
+    private void rebuildPersistentIndex(int from,int to)throws Exception{
+        db.delete("sample_options",null,null);
+        long total=count("items"),done=0;int last=-1;
+        try(android.database.sqlite.SQLiteStatement stmt=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)");Cursor c=db.rawQuery("SELECT data FROM items",null)){
+            while(c.moveToNext()){
+                indexRow(stmt,new JSONObject(c.getString(0)));done++;
+                int pct=total==0?100:(int)(done*100/total);
+                if(pct!=last){last=pct;progress(Math.min(99,from+(to-from)*pct/100),"Preparing dropdown index · "+pct+"% ("+done+"/"+total+")",true,false);}
+            }
+        }
+        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,1)");
+    }
+    private void ensureSampleIndex()throws Exception{
+        if(indexReady)return;
+        if(persistentIndexReady()){indexReady=true;return;}
+        db.beginTransaction();try{
+            if(!persistentIndexReady())rebuildPersistentIndex(0,99);
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        invalidateOptionCache();
     }
     public List<String> readyOptions(String field,String v,String b,String d){
-        SampleIndex index=sampleIndex;
-        if(index==null||indexedGeneration!=itemGeneration.get())return null;
-        List<String> list=indexOptions(index,field,v,b,d);
-        if(field.equals("vendor")&&list.isEmpty())return null;
-        return list;
+        synchronized(optionCache){return optionCache.get(optionKey(field,v,b,d));}
     }
     private List<String> options(String field,String v,String b,String d)throws Exception{
-        SampleIndex index=ensureSampleIndex();
-        List<String> list=indexOptions(index,field,v,b,d);
-        if(field.equals("vendor")&&list.isEmpty())throw new IOException(index.rows==0?"Item Master is empty. Import or refresh Item Master first.":"No populated vendor column found in "+index.rows+" Item Master records.");
-        return list;
+        ensureSampleIndex();
+        String key=optionKey(field,v,b,d);
+        long generation=itemGeneration.get();
+        synchronized(optionCache){List<String> cached=optionCache.get(key);if(cached!=null)return cached;}
+        List<String> result=new ArrayList<>();
+        try(Cursor c=db.rawQuery("SELECT value FROM sample_options WHERE grp=? ORDER BY value COLLATE NOCASE",new String[]{key})){while(c.moveToNext())result.add(c.getString(0));}
+        if(field.equals("vendor")&&result.isEmpty())throw new IOException(count("items")==0?"Item Master is empty. Import or refresh Item Master first.":"No populated vendor column found in Item Master.");
+        List<String> frozen=Collections.unmodifiableList(result);
+        synchronized(optionCache){if(generation==itemGeneration.get())optionCache.put(key,frozen);}
+        return frozen;
+    }
+    public void preloadSampleOptions(String vendor,String brand,String dept){
+        lookupIo.execute(()->{try{
+            if(vendor.isEmpty())options("vendor","","","");
+            else if(brand.isEmpty())options("category2",vendor,"","");
+            else if(dept.isEmpty())options("dept",vendor,brand,"");
+            else for(String f:SAMPLE_FIELDS)options(f,vendor,brand,dept);
+        }catch(Exception ignored){}});
     }
     private interface Selection {void accept(String value);}
     private PopupWindow activePicker;
@@ -524,8 +536,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private static String masterColumn(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
     private static boolean masterKey(String s){String c=masterColumn(s);return c.equals("barcode")||c.equals("itembarcode")||c.equals("itemcode");}
-    private boolean importCsv(Uri uri,int req){
+    private boolean importCsv(Uri uri,int req){return importCsv(uri,req,0,100);}
+    private boolean importCsv(Uri uri,int req,int from,int to){
         String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
+        if(!refreshing)progress(from,"Importing master data…",true,false);
         try(InputStream in="file".equals(uri.getScheme())?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);BufferedReader br=new BufferedReader(masterReader(in));PushbackReader r=new PushbackReader(br,1)){
             char delimiter=',';int best=-1,headerRow=0;String observed="";
             br.mark(4194304);
@@ -553,9 +567,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             int key=-1,fallback=-1;
             for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=masterColumn(h.get(i));if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
             if(req==ITEM&&key<0&&fallback<0)throw new IOException("CSV needs a Barcode or Item Code column");
-            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}if(req==ITEM)itemGeneration.incrementAndGet();
+            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");if(req==ITEM){int mid=from+(to-from)/2;progress(mid,"Preparing dropdown indexes…",true,false);rebuildPersistentIndex(mid,to);}db.setTransactionSuccessful();}finally{db.endTransaction();}if(req==ITEM)invalidateOptionCache();
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
+        if(!refreshing)progress(success?100:from,success?"Master data and indexes ready":message,false,!success);
         final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&req==ITEM)warmVendorOptions();if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
     }
     private String refreshLabel(int req){
@@ -624,12 +639,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             if(total!=expected)throw new IOException("Incomplete master download");
                         }finally{conn.disconnect();}
                         percent=downloadEnd;progress(percent,"Importing "+name+" into local database…",true,false);
-                        if(!importCsv(Uri.fromFile(temp),req))throw new IOException(name+" import failed");
+                        if(!importCsv(Uri.fromFile(temp),req,downloadEnd,finish))throw new IOException(name+" import failed");
                         sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();changed++;
                     }finally{temp.delete();}
                     completed++;percent=Math.min(99,finish);progress(percent,name+" updated",true,false);
                 }
-                progress(100,changed==0?"All master data is up to date":"Master data update complete",false,false);
+                ensureSampleIndex();progress(100,changed==0?"All master data and indexes are up to date":"Master data and dropdown indexes ready",false,false);
             }catch(Exception e){error="Master refresh failed: "+e.getMessage();progress(Math.min(99,percent),error,false,true);}
             final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});
         });
