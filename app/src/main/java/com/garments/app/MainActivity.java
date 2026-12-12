@@ -22,6 +22,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int ITEM=101,VENDOR=102,PHOTO=103;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final ExecutorService lookupIo=Executors.newSingleThreadExecutor();
+    private final ExecutorService metricsIo=Executors.newSingleThreadExecutor();
     private SQLiteDatabase db;
     private LinearLayout root, body;
     private TextView status;
@@ -31,7 +32,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private EditText scanCode;
     private Runnable scanLookup;
     private android.content.SharedPreferences sources;
-    private boolean refreshing=false;
+    private volatile boolean refreshing=false;
     private final ExecutorService updateIo=Executors.newSingleThreadExecutor();
     private boolean checkingUpdate,downloadingUpdate,setupScan;
     private long lastUpdateCheck;
@@ -62,8 +63,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
     private static final int TEAL=0xff087ea0;
-    private int surface(){return light?0xd9ffffff:0x99302b61;}
-    private int outline(){return light?0xffe3e2e9:0xff59518a;}
+    private int surface(){return light?0xfffcf7fa:0xff30264b;}
+    private int outline(){return light?0xffe3dce7:0xff5a4978;}
     private GradientDrawable panel(int fill,int edge,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
@@ -88,7 +89,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void navigate(String p){show(p);}
     public void navigateFromRibbon(String p){dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
     public String metric(String table){return number(table.equals("pending")?pending():count(table));}
-    public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){io.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
+    public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){metricsIo.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
     public String masterStatus(int req){return refreshLabel(req);}
     public boolean configured(){return !sources.getString("api_url","").isEmpty();}
     public String versionLabel(){return Updates.currentName(this);}
@@ -258,6 +259,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         indexValue(stmt,groupKey("dept",v,b,""),d);
         for(String f:SAMPLE_FIELDS)indexValue(stmt,groupKey(f,v,b,d),firstValue(normalized,norm(f)));
     }
+    private static String csvValue(List<String> row,int col){if(col<0)return "";String s=row.get(col).trim();return s.equalsIgnoreCase("null")?"":s;}
+    private static void fastIndex(android.database.sqlite.SQLiteStatement stmt,Set<String> recent,String group,String value){
+        if(value.isEmpty())return;
+        String key=group+"\u0002"+value;
+        if(recent.size()>=50000)recent.clear();
+        if(recent.add(key))indexValue(stmt,group,value);
+    }
     private boolean persistentIndexReady(){
         try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==1;}
     }
@@ -278,7 +286,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void ensureSampleIndex()throws Exception{
         if(indexReady)return;
         if(persistentIndexReady()){indexReady=true;return;}
-        db.beginTransaction();try{
+        db.beginTransactionNonExclusive();try{
             if(!persistentIndexReady())rebuildPersistentIndex(0,99);
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
@@ -567,7 +575,51 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             int key=-1,fallback=-1;
             for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=masterColumn(h.get(i));if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
             if(req==ITEM&&key<0&&fallback<0)throw new IOException("CSV needs a Barcode or Item Code column");
-            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");if(req==ITEM){int mid=from+(to-from)/2;progress(mid,"Preparing dropdown indexes…",true,false);rebuildPersistentIndex(mid,to);}db.setTransactionSuccessful();}finally{db.endTransaction();}if(req==ITEM)invalidateOptionCache();
+            db.beginTransactionNonExclusive();
+            try{
+                db.delete(table,null,null);
+                if(req==ITEM)db.delete("sample_options",null,null);
+                int[] fieldCols=new int[10];Arrays.fill(fieldCols,-1);
+                String[] aliases={"vendor","category2","dept","category1","category4","stringdesc5","category5","stringdesc1","stringdesc4","stringdesc3"};
+                for(int i=0;i<h.size();i++){
+                    String col=norm(h.get(i));
+                    if(col.equals("vendorname")||col.equals("supplier")||col.equals("suppliername")){if(fieldCols[0]<0)fieldCols[0]=i;}
+                    if(col.equals("department")){if(fieldCols[2]<0)fieldCols[2]=i;}
+                    for(int a=0;a<aliases.length;a++)if(col.equals(aliases[a]))fieldCols[a]=i;
+                }
+                // Deduplicate index writes in bounded batches, without retaining the master in RAM.
+                Set<String> recent=new HashSet<>();
+                long lastReport=0;
+                try(android.database.sqlite.SQLiteStatement insert=db.compileStatement(req==ITEM?"INSERT INTO items(code,data) VALUES(?,?)":"INSERT INTO vendors(data) VALUES(?)");
+                    android.database.sqlite.SQLiteStatement idx=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)")){
+                    List<String> row;
+                    while((row=csvRow(r,delimiter))!=null){
+                        if(row.size()==1&&row.get(0).trim().isEmpty())continue;
+                        if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));
+                        String code="";
+                        if(req==ITEM){code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;}
+                        JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));
+                        insert.clearBindings();if(req==ITEM){insert.bindString(1,code);insert.bindString(2,o.toString());}else insert.bindString(1,o.toString());insert.executeInsert();
+                        if(req==ITEM){
+                            String v=csvValue(row,fieldCols[0]),b=csvValue(row,fieldCols[1]),d=csvValue(row,fieldCols[2]);
+                            if(!v.isEmpty()){
+                                fastIndex(idx,recent,groupKey("vendor","","",""),v);
+                                fastIndex(idx,recent,groupKey("category2",v,"",""),b);
+                                fastIndex(idx,recent,groupKey("dept",v,b,""),d);
+                                for(int f=0;f<SAMPLE_FIELDS.length;f++)fastIndex(idx,recent,groupKey(SAMPLE_FIELDS[f],v,b,d),csvValue(row,fieldCols[f+3]));
+                            }
+                        }
+                        n++;
+                        long now=android.os.SystemClock.elapsedRealtime();
+                        if(now-lastReport>=350){lastReport=now;progress(Math.min(99,from),"Saving "+(req==ITEM?"items and indexes":"vendors")+" · "+n+" records",true,false);}
+                    }
+                }
+                if(n==0)throw new IOException("No data rows");
+                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,1)");
+                progress(Math.min(99,to),"Finalizing local master data · "+n+" records",true,false);
+                db.setTransactionSuccessful();
+            }finally{db.endTransaction();}
+            if(req==ITEM)invalidateOptionCache();
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
         if(!refreshing)progress(success?100:from,success?"Master data and indexes ready":message,false,!success);
@@ -627,14 +679,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         long expected=meta.getLong("size");if(expected<=0)throw new IOException("Empty master file");
                         int downloadEnd=start+(finish-start)*70/100;
                         progress(start,"Downloading "+name+"…",true,false);
-                        try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(temp)){
+                        try(InputStream in=conn.getInputStream();OutputStream out=new BufferedOutputStream(new FileOutputStream(temp),262144)){
                             String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");
-                            byte[] buf=new byte[65536];int n,last=-1;long total=0;
+                            byte[] buf=new byte[262144];int n,last=-1;long total=0,lastReport=0;
                             while((n=in.read(buf))!=-1){
                                 total+=n;if(total>expected)throw new IOException("Unexpected master size");out.write(buf,0,n);
                                 int downloadPercent=(int)(total*100/expected);
                                 percent=start+(downloadEnd-start)*downloadPercent/100;
-                                if(downloadPercent!=last){last=downloadPercent;progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);}
+                                long now=android.os.SystemClock.elapsedRealtime();if(downloadPercent!=last&&(now-lastReport>=250||downloadPercent==100)){last=downloadPercent;lastReport=now;progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);}
                             }
                             if(total!=expected)throw new IOException("Incomplete master download");
                         }finally{conn.disconnect();}
@@ -682,5 +734,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();lookupIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }
