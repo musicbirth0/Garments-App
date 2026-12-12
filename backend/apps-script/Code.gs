@@ -8,7 +8,7 @@ function setup(){
   console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({ok:true,app:'Cloth O Fit',version:5,status:'API Connected'});}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:6,status:'API Connected'});}
 function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
 function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
 function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
@@ -45,7 +45,7 @@ function masters(p){
   while(files.hasNext()){const f=files.next(),n=f.getName(),t=/^im\b.*\.csv$/i.test(n)?'item':/^vendor master.*\.csv$/i.test(n)?'vendor':null;if(!t)continue;const modified=f.getLastUpdated().getTime();if(!result[t]||result[t].modified<modified)result[t]={name:n,id:f.getId(),modified:modified,size:f.getSize()};}
   return result;
 }
-function saveSample(p,q){
+function saveSample(p,q,ctx){
   const s=q.sample||{},id=String(s.id||'');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new Error('Invalid sample ID');
   const vendor=required(s.Vendor,'vendor'),brand=required(s.Brand,'brand'),dept=required(s.Dept,'department');
@@ -59,20 +59,24 @@ function saveSample(p,q){
   function jpeg(encoded,limit){if(typeof encoded!=='string'||encoded.length>limit)throw new Error('Invalid JPEG size');const data=Utilities.base64Decode(encoded);if(data.length<4||(data[0]&255)!==255||(data[1]&255)!==216)throw new Error('JPEG required');return data;}
   const bytes=photoText?jpeg(photoText,2600000):null;
   const thumbnail=bytes&&q.thumbnail?jpeg(q.thumbnail,180000):null;
-  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  const lock=ctx?null:LockService.getScriptLock();if(lock)lock.waitLock(25000);
   try{
-    const dir=folder(DriveApp.getFolderById(p.getProperty('VENDORS_FOLDER_ID')),date);
-    const ss=workbook(dir,vendor),sh=productSheet(ss,vendor,brand,dept,date);
+    const dir=once(ctx,'date:'+date,()=>folder(DriveApp.getFolderById(p.getProperty('VENDORS_FOLDER_ID')),date));
+    const ss=once(ctx,JSON.stringify(['book',date,vendor]),()=>workbook(dir,vendor)),sh=once(ctx,JSON.stringify(['sheet',date,vendor,brand,dept]),()=>productSheet(ss,vendor,brand,dept,date));
     let blob=null;
     if(bytes){
       const root=DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID'));
-      const photos=folder(folder(root,date),vendor);
+      const photos=once(ctx,JSON.stringify(['photos',date,vendor]),()=>folder(folder(root,date),vendor));
       const prefix=dept.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80)||'product_'+hash(dept).slice(0,8);
       let photo=null,max=0;
-      const files=photos.getFiles();
-      while(files.hasNext()){
-        const file=files.next(),name=file.getName();
-        if(file.getDescription()==='ClothOFit:'+id)photo=file;
+      const inventory=once(ctx,'inventory:'+photos.getId(),()=>{
+        const list=[];const files=photos.getFiles();
+        while(files.hasNext()){const file=files.next();list.push({file,name:file.getName(),description:file.getDescription()});}
+        return list;
+      });
+      for(const item of inventory){
+        const name=item.name;
+        if(item.description==='ClothOFit:'+id)photo=item.file;
         if(name.startsWith(prefix+' ')){const m=name.slice(prefix.length+1).match(/^(\d+)\.jpg$/i);if(m)max=Math.max(max,Number(m[1]));}
       }
       if(!photo){
@@ -82,15 +86,16 @@ function saveSample(p,q){
         else{photo=photos.createFile(Utilities.newBlob(bytes,'image/jpeg',id+'.jpg'));photo.setDescription('ClothOFit:'+id);photo.setName(name);}
       }
       if(photo.getName()===id+'.jpg')photo.setName(prefix+' '+(max+1)+'.jpg');
+      if(!inventory.some(x=>x.description==='ClothOFit:'+id))inventory.push({file:photo,name:photo.getName(),description:'ClothOFit:'+id});
       blob=thumbnail?Utilities.newBlob(thumbnail,'image/jpeg','thumbnail.jpg'):photo.getBlob();
     }
     let total=0;
     const last=sh.getLastRow(),keys=last>=5?sh.getRange(5,1,last-4,1).getDisplayValues():[];
     const lookup=new Map(keys.map((r,i)=>[r[0],i+5]));
-    const images=new Set(sh.getImages().filter(im=>im.getAnchorCell().getColumn()===2).map(im=>im.getAnchorCell().getRow()));
+    const images=blob?new Set(sh.getImages().filter(im=>im.getAnchorCell().getColumn()===2).map(im=>im.getAnchorCell().getRow())):new Set();
     const additions=[],targets=[];let next=Math.max(5,last+1);
     const hasContext=!!(s.Division||s.Section);
-    if(hasContext)sh.getRange('L4:M4').setValues([['Division','Section']]).setBackground('#7542a2').setFontColor('#ffffff').setFontWeight('bold');
+    if(hasContext)once(ctx,'context:'+ss.getId()+':'+sh.getSheetId(),()=>sh.getRange('L4:M4').setValues([['Division','Section']]).setBackground('#7542a2').setFontColor('#ffffff').setFontWeight('bold'));
     for(const colour of colors)for(const size of sizes){
       const key=id+'|'+hash(JSON.stringify([size,colour])).slice(0,24);
       let row=lookup.get(key);
@@ -111,7 +116,22 @@ function saveSample(p,q){
       if(blob&&!images.has(row)){const im=sh.insertImage(blob,2,row);const w=im.getWidth(),h=im.getHeight(),scale=Math.min(175/Math.max(1,w),155/Math.max(1,h));im.setWidth(Math.max(1,Math.round(w*scale))).setHeight(Math.max(1,Math.round(h*scale))).setAnchorCellXOffset(5).setAnchorCellYOffset(5);}
       total++;
     }
-    SpreadsheetApp.flush();return {ok:true,id:id,rows:total,workbook:ss.getId(),sheet:sh.getName()};
+    if(!ctx)SpreadsheetApp.flush();return {ok:true,id:id,rows:total,workbook:ss.getId(),sheet:sh.getName()};
+  }finally{if(lock)lock.releaseLock();}
+}
+function once(ctx,key,create){if(!ctx)return create();if(!ctx.has(key))ctx.set(key,create());return ctx.get(key);}
+function saveBatch(p,q){
+  if(!Array.isArray(q.samples)||!q.samples.length||q.samples.length>5)throw new Error('Invalid batch');
+  const count=q.samples.reduce((n,x)=>n+(Array.isArray(x.sample?.sizes)?x.sample.sizes.length:0)*(Array.isArray(x.sample?.colors)?x.sample.colors.length:0),0);
+  if(count>200)throw new Error('Maximum 200 combinations per batch');
+  const lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    const ctx=new Map(),results=[];
+    for(const sample of q.samples){
+      try{results.push(saveSample(p,sample,ctx));}
+      catch(e){console.error(String(e));results.push({ok:false,id:String(sample.sample?.id||''),error:'Sample save failed — retry or inspect Apps Script Executions'});ctx.clear();}
+    }
+    SpreadsheetApp.flush();return {ok:true,results};
   }finally{lock.releaseLock();}
 }
 function doPost(e){
@@ -120,6 +140,7 @@ function doPost(e){
     if(!key||key.length<32||q.key!==key)return json({ok:false,error:'Unauthorized'});
     if(q.action==='masters')return json({ok:true,masters:masters(p)});
     if(q.action==='sample')return json(saveSample(p,q));
+    if(q.action==='sample_batch')return json(saveBatch(p,q));
     return json({ok:false,error:'Unknown action'});
   }catch(err){console.error(String(err));const m=String(err);const reason=/permission|access|authoriz/i.test(m)?'Backend permission denied — check Drive and Sheets authorization':/quota|limit|too many|timeout|lock/i.test(m)?'Backend busy or quota exceeded — retry shortly':/Invalid |Select |Maximum |JPEG |Compressed /i.test(m)?'Sample validation failed — check fields and photo':/duplicate|identity conflict/i.test(m)?'Backend folder or sheet identity conflict — check duplicate names':'Backend save failed — inspect Apps Script Executions log';return json({ok:false,error:reason});}
 }

@@ -673,22 +673,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private boolean syncAgain=false;
     private final Runnable retryUpload=()->syncSamples();
     private int uploadFailures=0;
-    private void syncSamples(){
-        if(syncing){syncAgain=true;return;}
-        if(sources.getString("api_url","").isEmpty()){sampleUploadStatus="Pending — configure backend connection";return;}
-        if(!online()){sampleUploadStatus="Pending — waiting for network";return;}
-        syncing=true;syncAgain=false;refreshTimer.removeCallbacks(retryUpload);
-        uploadIo.execute(()->{
-            String firstError="";int uploaded=0,remaining=0;
-            try{
-                List<Long> ids=new ArrayList<>();List<JSONObject> entries=new ArrayList<>();
-                try(Cursor c=db.rawQuery("SELECT id,data FROM samples ORDER BY id",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));if(!o.optBoolean("synced")&&o.has("id")){ids.add(c.getLong(0));entries.add(o);}}}
-                remaining=ids.size();
-                for(int i=0;i<ids.size();i++){
-                    JSONObject o=entries.get(i);
-                    sampleUploadStatus="Uploading "+(i+1)+" of "+ids.size()+" · "+o.optString("Design");
-                    try{
-                        String path=o.optString("Photo","");JSONObject payload=new JSONObject(o.toString());payload.remove("Photo");payload.remove("synced");
+    private JSONObject sampleRequest(JSONObject o)throws Exception{
+        String path=o.optString("Photo","");JSONObject payload=new JSONObject(o.toString());payload.remove("Photo");payload.remove("synced");
                         JSONObject q=new JSONObject().put("action","sample").put("sample",payload).put("photo","");
                         if(!path.isEmpty()){
                             File f=new File(path);byte[] bytes;
@@ -701,18 +687,67 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             q.put("thumbnail",android.util.Base64.encodeToString(compressed.toByteArray(),android.util.Base64.NO_WRAP));
                             if(thumb!=image)thumb.recycle();image.recycle();
                         }
-                        JSONObject r=api(q);
-                        if(!o.getString("id").equals(r.optString("id"))||r.optInt("rows")!=o.getJSONArray("sizes").length()*o.getJSONArray("colors").length())throw new IOException("Server did not confirm all sample rows");
-                        o.put("synced",true);ContentValues cv=new ContentValues();cv.put("data",o.toString());db.update("samples",cv,"id=?",new String[]{String.valueOf(ids.get(i))});
-                        uploaded++;remaining--;
-                    }catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
+
+        return q;
+    }
+    private void confirmSample(long localId,JSONObject o,JSONObject r)throws Exception{
+        if(!r.optBoolean("ok")||!o.getString("id").equals(r.optString("id"))||r.optInt("rows")!=o.getJSONArray("sizes").length()*o.getJSONArray("colors").length())throw new IOException(r.optString("error","Server did not confirm all sample rows"));
+        o.put("synced",true);ContentValues cv=new ContentValues();cv.put("data",o.toString());db.update("samples",cv,"id=?",new String[]{String.valueOf(localId)});
+    }
+    private boolean batchSupported=true;
+    private void syncSamples(){
+        if(syncing){syncAgain=true;return;}
+        if(sources.getString("api_url","").isEmpty()){sampleUploadStatus="Pending — configure backend connection";return;}
+        if(!online()){sampleUploadStatus="Pending — waiting for network";return;}
+        syncing=true;syncAgain=false;refreshTimer.removeCallbacks(retryUpload);
+        uploadIo.execute(()->{
+            String firstError="";int uploaded=0,remaining=0;
+            try{
+                List<Long> ids=new ArrayList<>();List<JSONObject> entries=new ArrayList<>();
+                try(Cursor c=db.rawQuery("SELECT id,data FROM samples ORDER BY id",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));if(!o.optBoolean("synced")&&o.has("id")){ids.add(c.getLong(0));entries.add(o);}}}
+                remaining=ids.size();
+                int pos=0;
+                while(pos<ids.size()){
+                    JSONArray batch=new JSONArray();List<Integer> indices=new ArrayList<>();int bytes=0,rows=0;
+                    while(pos<ids.size()&&batch.length()<5){
+                        JSONObject o=entries.get(pos);
+                        try{
+                            JSONObject q=sampleRequest(o);int length=q.toString().length();int count=o.getJSONArray("sizes").length()*o.getJSONArray("colors").length();
+                            if(batch.length()>0&&(bytes+length>3500000||rows+count>200))break;
+                            batch.put(q);indices.add(pos);bytes+=length;rows+=count;pos++;
+                            if(!batchSupported)break;
+                        }catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?"Photo preparation failed":e.getMessage();pos++;}
+                    }
+                    if(batch.length()==0)continue;
+                    sampleUploadStatus="Syncing "+batch.length()+" sample"+(batch.length()==1?"":"s")+" · "+remaining+" pending";
+                    try{
+                        JSONArray results=null;
+                        if(batchSupported&&batch.length()>1){
+                            try{results=api(new JSONObject().put("action","sample_batch").put("samples",batch)).getJSONArray("results");}
+                            catch(Exception e){if(e.getMessage()!=null&&e.getMessage().contains("Unknown action"))batchSupported=false;else throw e;}
+                        }
+                        if(results!=null){
+                            if(results.length()!=indices.size())throw new IOException("Incomplete batch confirmation");
+                            for(int n=0;n<indices.size();n++){
+                                int index=indices.get(n);
+                                try{confirmSample(ids.get(index),entries.get(index),results.getJSONObject(n));uploaded++;remaining--;}
+                                catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?"Sample confirmation failed":e.getMessage();}
+                            }
+                        }else{
+                            for(int n=0;n<indices.size();n++){
+                                int index=indices.get(n);
+                                try{confirmSample(ids.get(index),entries.get(index),api(batch.getJSONObject(n)));uploaded++;remaining--;}
+                                catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?"Upload failed":e.getMessage();}
+                            }
+                        }
+                    }catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?"Batch upload failed":e.getMessage();}
                 }
             }catch(Exception e){firstError=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
             final String error=firstError;final int count=uploaded,left=remaining;
             runOnUiThread(()->{
                 syncing=false;if(isDestroyed())return;
                 if(error.isEmpty()){uploadFailures=0;sampleUploadStatus="All samples synced"+(count>0?" · "+count+" uploaded":"");}
-                else{sampleUploadStatus=left+" pending · "+error;uploadFailures=Math.min(6,uploadFailures+1);refreshTimer.postDelayed(retryUpload,Math.min(300000L,15000L*(1L<<uploadFailures)));}
+                else{sampleUploadStatus=left+" pending · "+error;uploadFailures=Math.min(6,uploadFailures+1);refreshTimer.postDelayed(retryUpload,Math.min(300000L,10000L*(1L<<uploadFailures)));}
                 if(syncAgain&&error.isEmpty()){syncAgain=false;syncSamples();}
             });
         });
