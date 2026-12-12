@@ -8,7 +8,7 @@ function setup(){
   console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({ok:true,app:'Cloth O Fit',version:6,status:'API Connected'});}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:7,status:'API Connected'});}
 function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
 function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
 function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
@@ -61,8 +61,26 @@ function saveSample(p,q,ctx){
   const thumbnail=bytes&&q.thumbnail?jpeg(q.thumbnail,180000):null;
   const lock=ctx?null:LockService.getScriptLock();if(lock)lock.waitLock(25000);
   try{
-    const dir=once(ctx,'date:'+date,()=>folder(DriveApp.getFolderById(p.getProperty('VENDORS_FOLDER_ID')),date));
-    const ss=once(ctx,JSON.stringify(['book',date,vendor]),()=>workbook(dir,vendor)),sh=once(ctx,JSON.stringify(['sheet',date,vendor,brand,dept]),()=>productSheet(ss,vendor,brand,dept,date));
+    const division=String(s.Division||'').trim()?required(s.Division,'division'):'Unassigned Division';
+    const dateDir=once(ctx,'date:'+date,()=>folder(DriveApp.getFolderById(p.getProperty('VENDORS_FOLDER_ID')),date));
+    const dir=once(ctx,JSON.stringify(['division',date,division]),()=>folder(dateDir,division));
+    // A retry of a sample partially written before this migration must reuse its original workbook.
+    const legacyKey=JSON.stringify(['legacy',date,vendor]);
+    const legacy=once(ctx,legacyKey,()=>{
+      const files=dateDir.getFilesByName(vendor);let book=null;
+      while(files.hasNext()){const f=files.next();if(f.getMimeType()===MimeType.GOOGLE_SHEETS){if(book)throw new Error('Duplicate vendor workbooks');book=SpreadsheetApp.openById(f.getId());}}
+      return book;
+    });
+    let oldSheet=null;
+    if(legacy){
+      for(const sheet of legacy.getSheets()){
+        if(sheet.getLastRow()<5)continue;
+        const match=sheet.getRange(5,1,sheet.getLastRow()-4,1).createTextFinder(id+'|').matchCase(true).findNext();
+        if(match&&match.getDisplayValue().startsWith(id+'|')){oldSheet=sheet;break;}
+      }
+    }
+    const ss=oldSheet?legacy:once(ctx,JSON.stringify(['book',date,division,vendor]),()=>workbook(dir,vendor));
+    const sh=oldSheet||once(ctx,JSON.stringify(['sheet',date,division,vendor,brand,dept]),()=>productSheet(ss,vendor,brand,dept,date));
     let blob=null;
     if(bytes){
       const root=DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID'));
