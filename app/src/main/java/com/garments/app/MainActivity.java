@@ -117,8 +117,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         switch(p){case "Barcode":barcode();break;case "Samples":samples();break;case "New Sample":newSample();break;}
         return body;
     }
-    private void warmVendorOptions(){lookupIo.execute(()->{try{options("vendor","","","");}catch(Exception ignored){}});}
+    private void warmVendorOptions(){lookupIo.execute(()->{try{ensureSampleIndex();}catch(Exception ignored){}});}
     public void loadOptions(String field,String vendor,String brand,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
+        List<String> ready=readyOptions(field,vendor,brand,dept);if(ready!=null){success.accept(ready);return;}
         lookupIo.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
     }
     public void beginComposeSample(){
@@ -215,26 +216,84 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private String vendorName(JSONObject o){return val(o,"vendor_name","vendor","supplier_name","supplier","name","vendorname","vendor_name_full");}
     private String vendorCode(JSONObject o){return val(o,"vendor_code","vendor_id","supplier_code","supplier_id","code");}
     private Set<String> vendorKeys(String vendor){Set<String> keys=new HashSet<>();keys.add(vendor.toLowerCase(Locale.ROOT));try(Cursor c=db.rawQuery("SELECT data FROM vendors",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(vendorName(o).equalsIgnoreCase(vendor)){String code=vendorCode(o);if(!code.isEmpty())keys.add(code.toLowerCase(Locale.ROOT));}}}catch(Exception e){throw new IllegalStateException(e);}return keys;}
-    private final Map<String,List<String>> optionCache=new LinkedHashMap<String,List<String>>(64,.75f,true){
-        @Override protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>64;}
-    };
-    private List<String> options(String field,String v,String b,String d)throws Exception{
-        String cacheKey=sources.getLong("last_ms"+ITEM,0)+"\u0001"+field+"\u0001"+v+"\u0001"+b+"\u0001"+d;
-        synchronized(optionCache){List<String> cached=optionCache.get(cacheKey);if(cached!=null)return cached;}
-        TreeSet<String> result=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    // Immutable, grouped distinct values. Build once per Item Master generation,
+    // then serve all sample pickers without parsing rows or scanning the database.
+    private static final String[] SAMPLE_FIELDS={"category1","category4","string_desc5","category5","string_desc1","string_desc4","string_desc3"};
+    private static final class SampleIndex {
+        final Map<String,List<String>> groups;
+        final long rows;
+        SampleIndex(Map<String,List<String>> groups,long rows){this.groups=groups;this.rows=rows;}
+    }
+    private volatile SampleIndex sampleIndex;
+    private final java.util.concurrent.atomic.AtomicLong itemGeneration=new java.util.concurrent.atomic.AtomicLong();
+    private volatile long indexedGeneration=-1;
+    private static String groupPart(String s){return s.trim().toLowerCase(Locale.ROOT);}
+    private static String groupKey(String field,String v,String b,String d){
+        return field+"\u0001"+groupPart(v)+"\u0001"+groupPart(b)+"\u0001"+groupPart(d);
+    }
+    private static void indexValue(Map<String,TreeSet<String>> map,String key,String value){
+        if(!value.isEmpty())map.computeIfAbsent(key,x->new TreeSet<>(String.CASE_INSENSITIVE_ORDER)).add(value);
+    }
+    private SampleIndex buildSampleIndex()throws Exception{
+        Map<String,TreeSet<String>> sets=new HashMap<>();
+        long rows=0;
         try(Cursor c=db.rawQuery("SELECT data FROM items",null)){
-            while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));String vn=val(o,"vendor","vendor_name","vendorname","supplier","supplier_name"),x;
-                if(field.equals("vendor"))x=vn;
-                else {
-                    if(!vn.equalsIgnoreCase(v))continue;
-                    if(!b.isEmpty()&&!val(o,"category2").equalsIgnoreCase(b))continue;
-                    if(!d.isEmpty()&&!val(o,"dept","department").equalsIgnoreCase(d))continue;
-                    x=field.equals("dept")?val(o,"dept","department"):val(o,field);
+            while(c.moveToNext()){
+                rows++;
+                JSONObject o=new JSONObject(c.getString(0));
+                Map<String,String> normalized=new HashMap<>();
+                Iterator<String> keys=o.keys();
+                while(keys.hasNext()){String key=keys.next();String value=o.optString(key,"").trim();if(!value.isEmpty()&&!value.equalsIgnoreCase("null"))normalized.put(norm(key),value);}
+                String v=firstValue(normalized,"vendor","vendorname","supplier","suppliername");
+                if(v.isEmpty())continue;
+                String b=firstValue(normalized,"category2"),d=firstValue(normalized,"dept","department");
+                indexValue(sets,groupKey("vendor","","",""),v);
+                indexValue(sets,groupKey("category2",v,"",""),b);
+                indexValue(sets,groupKey("dept",v,b,""),d);
+                // Preserve original wildcard behaviour when a brand/product is blank.
+                indexValue(sets,groupKey("dept",v,"",""),d);
+                for(String f:SAMPLE_FIELDS){
+                    String value=firstValue(normalized,norm(f));
+                    if(value.isEmpty())continue;
+                    indexValue(sets,groupKey(f,v,b,d),value);
+                    indexValue(sets,groupKey(f,v,b,""),value);
+                    indexValue(sets,groupKey(f,v,"",d),value);
+                    indexValue(sets,groupKey(f,v,"",""),value);
                 }
-                if(!x.isEmpty())result.add(x);
             }
         }
-        List<String> list=new ArrayList<>(result);if(field.equals("vendor")&&list.isEmpty()){long total=count("items");throw new IOException(total==0?"Item Master is empty. Import or refresh Item Master first.":"No populated vendor column found in "+total+" Item Master records. Check the imported CSV vendor header and values.");}synchronized(optionCache){optionCache.put(cacheKey,list);}return list;
+        Map<String,List<String>> frozen=new HashMap<>();
+        for(Map.Entry<String,TreeSet<String>> e:sets.entrySet())frozen.put(e.getKey(),Collections.unmodifiableList(new ArrayList<>(e.getValue())));
+        return new SampleIndex(Collections.unmodifiableMap(frozen),rows);
+    }
+    private static String firstValue(Map<String,String> row,String... keys){
+        for(String key:keys){String v=row.get(key);if(v!=null&&!v.isEmpty())return v;}return "";
+    }
+    private SampleIndex ensureSampleIndex()throws Exception{
+        long generation=itemGeneration.get();
+        SampleIndex current=sampleIndex;
+        if(current!=null&&indexedGeneration==generation)return current;
+        SampleIndex fresh=buildSampleIndex();
+        if(itemGeneration.get()==generation){sampleIndex=fresh;indexedGeneration=generation;}
+        return fresh;
+    }
+    private List<String> indexOptions(SampleIndex index,String field,String v,String b,String d){
+        String key=field.equals("vendor")?groupKey(field,"","",""):field.equals("category2")?groupKey(field,v,"",""):field.equals("dept")?groupKey(field,v,b,""):groupKey(field,v,b,d);
+        List<String> list=index.groups.get(key);
+        return list==null?Collections.emptyList():list;
+    }
+    public List<String> readyOptions(String field,String v,String b,String d){
+        SampleIndex index=sampleIndex;
+        if(index==null||indexedGeneration!=itemGeneration.get())return null;
+        List<String> list=indexOptions(index,field,v,b,d);
+        if(field.equals("vendor")&&list.isEmpty())return null;
+        return list;
+    }
+    private List<String> options(String field,String v,String b,String d)throws Exception{
+        SampleIndex index=ensureSampleIndex();
+        List<String> list=indexOptions(index,field,v,b,d);
+        if(field.equals("vendor")&&list.isEmpty())throw new IOException(index.rows==0?"Item Master is empty. Import or refresh Item Master first.":"No populated vendor column found in "+index.rows+" Item Master records.");
+        return list;
     }
     private interface Selection {void accept(String value);}
     private PopupWindow activePicker;
@@ -494,7 +553,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             int key=-1,fallback=-1;
             for(int i=0;i<h.size();i++){h.set(i,h.get(i).replace("\ufeff","").trim());String col=masterColumn(h.get(i));if(key<0&&(col.equals("barcode")||col.equals("itembarcode")))key=i;if(fallback<0&&col.equals("itemcode"))fallback=i;}
             if(req==ITEM&&key<0&&fallback<0)throw new IOException("CSV needs a Barcode or Item Code column");
-            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();synchronized(optionCache){optionCache.clear();}}
+            db.beginTransaction();try{db.delete(table,null,null);List<String> row;while((row=csvRow(r,delimiter))!=null){if(row.size()==1&&row.get(0).trim().isEmpty())continue;if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));ContentValues cv=new ContentValues();if(req==ITEM){String code=key>=0?row.get(key).trim():"";if(code.isEmpty()&&fallback>=0)code=row.get(fallback).trim();if(code.isEmpty())continue;cv.put("code",code);}cv.put("data",o.toString());db.insertOrThrow(table,null,cv);n++;}if(n==0)throw new IOException("No data rows");db.setTransactionSuccessful();}finally{db.endTransaction();}if(req==ITEM)itemGeneration.incrementAndGet();
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
         final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&req==ITEM)warmVendorOptions();if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;

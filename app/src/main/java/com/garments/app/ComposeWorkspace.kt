@@ -414,16 +414,17 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun PickerSheet(a:MainActivity,f:Field,vendor:String,brand:String,dept:String,initial:Set<String>,onClose:()->Unit,onSingle:(String)->Unit,onMulti:(Set<String>)->Unit){
-    var options by remember(f.key){mutableStateOf<List<String>>(emptyList())}
-    var loading by remember(f.key){mutableStateOf(true)};var error by remember(f.key){mutableStateOf("")};var query by remember(f.key){mutableStateOf("")};var searching by remember(f.key){mutableStateOf(false)};var retry by remember(f.key){mutableStateOf(0)}
+    val initialOptions=remember(f.key,vendor,brand,dept){a.readyOptions(f.key,vendor,brand,dept)}
+    var options by remember(f.key,vendor,brand,dept){mutableStateOf<List<String>>(initialOptions?:emptyList())}
+    var loading by remember(f.key,vendor,brand,dept){mutableStateOf(initialOptions==null)};var error by remember(f.key){mutableStateOf("")};var query by remember(f.key){mutableStateOf("")};var searching by remember(f.key){mutableStateOf(false)};var retry by remember(f.key){mutableStateOf(0)}
     val selected=remember(f.key){mutableStateListOf<String>().apply{addAll(initial)}}
-    LaunchedEffect(f.key,vendor,brand,dept,retry){loading=true;error="";a.loadOptions(f.key,vendor,brand,dept,{options=it;loading=false},{error=it;loading=false})}
+    LaunchedEffect(f.key,vendor,brand,dept,retry){if(initialOptions==null||retry>0){loading=true;error="";a.loadOptions(f.key,vendor,brand,dept,{options=it;loading=false},{error=it;loading=false})}}
     val filtered=remember(options,query){options.filter{it.contains(query,true)}}
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));IconButton(onClick={searching=!searching;if(!searching)query=""}){Icon(Icons.Default.Search,"Search options")}}
             if(searching) OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp))
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(options.isEmpty())"No matching master data. Refresh masters or check previous selections." else if(filtered.isEmpty())"No options match your search." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
+            if(loading){Text("Preparing Item Master options…",style=MaterialTheme.typography.bodySmall);LinearProgressIndicator(Modifier.fillMaxWidth())} else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(options.isEmpty())"No matching master data. Refresh masters or check previous selections." else if(filtered.isEmpty())"No options match your search." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp)){
                 items(filtered){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else selected.add(x)}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
                     Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Text(x,Modifier.weight(1f));if(f.multi)Checkbox(checked=x in selected,onCheckedChange=null)else Icon(Icons.Default.KeyboardArrowRight,null)}
