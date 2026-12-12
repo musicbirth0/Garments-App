@@ -391,7 +391,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 private data class Field(val title:String,val key:String,val multi:Boolean=false,val custom:Boolean=false)
 private val fields=listOf(Field("Division","division"),Field("Section","section"),Field("Vendor","vendor",custom=true),Field("Product","dept"),Field("Size","category4",true,true),Field("Colour","string_desc5",true,true),Field("Style 1","category5",custom=true),Field("Style 2","string_desc1",custom=true),Field("Neck","string_desc4",custom=true),Field("Fabric","string_desc3",custom=true))
-private val standardSizes=listOf("XS","S","M","L","XL","XXL/2XL","XXXL/3XL","4XL","5XL","6XL")
+private val standardSizes=listOf("XXXS","XXS","XS","S","M","L","XL","XXL/2XL","XXXL/3XL","4XL","5XL","6XL")
 private val standardColours=listOf("Black","White","Grey","Red","Blue","Navy Blue","Sky Blue","Green","Olive","Yellow","Orange","Pink","Purple","Maroon","Brown","Beige","Cream","Peach","Mustard","Teal","Lavender","Multicolour")
 private fun sizeRank(x:String):Int{
     val n=x.trim().uppercase().replace(" ","")
@@ -407,11 +407,13 @@ private fun sizeRank(x:String):Int{
     var picker by remember{mutableStateOf<Field?>(null)}
     var saving by remember{mutableStateOf(false)}
     val sticky=listOf("division","section","vendor","dept")
-    LaunchedEffect(Unit){a.beginComposeSample();a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty())}
+    LaunchedEffect(Unit){a.beginComposeSample();a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty());a.preloadVendorSizes(values["vendor"].orEmpty())}
     DisposableEffect(a){a.watchPhoto(Runnable{photo=a.currentPhoto()});onDispose{a.watchPhoto(null)}}
     fun apply(f:Field,x:String){
         if(values[f.key]!=x){
             values[f.key]=x
+            if(f.key in listOf("division","section","vendor"))sizes.clear()
+            if(f.key=="vendor")a.preloadVendorSizes(x)
             when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept")};"section"->{values.remove("vendor");values.remove("dept")}}
             if(f.key in sticky){a.storeSampleDefaults(values.filterKeys{it in sticky});a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty())}
         }
@@ -457,19 +459,21 @@ private fun sizeRank(x:String):Int{
     }
     picker?.let{f->
         val selected=if(f.key=="category4")sizes else colours
-        PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),if(f.multi)selected.toSet() else emptySet(),onClose={picker=null},onSingle={apply(f,it);picker=null},onMulti={selected.clear();selected.addAll(it);picker=null})
+        PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),values["vendor"].orEmpty(),if(f.multi)selected.toSet() else emptySet(),onClose={picker=null},onSingle={apply(f,it);picker=null},onMulti={selected.clear();selected.addAll(it);picker=null})
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun PickerSheet(a:MainActivity,f:Field,division:String,section:String,dept:String,initial:Set<String>,onClose:()->Unit,onSingle:(String)->Unit,onMulti:(Set<String>)->Unit){
-    val fixed=when(f.key){"category4"->standardSizes;"string_desc5"->standardColours;else->null}
-    val cached=remember(f.key,division,section,dept){fixed?:a.readyEntryOptions(f.key,division,section,dept)}
+@Composable private fun PickerSheet(a:MainActivity,f:Field,division:String,section:String,dept:String,vendor:String,initial:Set<String>,onClose:()->Unit,onSingle:(String)->Unit,onMulti:(Set<String>)->Unit){
+    val fixed=if(f.key=="string_desc5")standardColours else null
+    val lookupField=if(f.key=="category4")"vendor_size" else f.key
+    val lookupDiv=if(f.key=="category4")vendor else division
+    val cached=remember(f.key,division,section,dept,vendor){fixed?:a.readyEntryOptions(lookupField,lookupDiv,section,dept)}
     var options by remember{mutableStateOf<List<String>>(cached?:emptyList())}
     var loading by remember{mutableStateOf(cached==null)}
     var error by remember{mutableStateOf("")};var query by remember{mutableStateOf("")};var adding by remember{mutableStateOf(false)};var newValue by remember{mutableStateOf("")}
     val selected=remember{mutableStateListOf<String>().apply{addAll(initial)}}
-    LaunchedEffect(f.key){if(cached==null)a.loadEntryOptions(f.key,division,section,dept,{options=it;loading=false},{error=it;loading=false})}
-    val filtered=remember(options,query){options.filter{it.contains(query,true)}}
+    LaunchedEffect(f.key,vendor){if(cached==null)a.loadEntryOptions(lookupField,lookupDiv,section,dept,{options=it;loading=false},{error=it;loading=false})}
+    val filtered=remember(options,query){val matches=options.filter{it.contains(query,true)};if(f.key=="category4")matches.sortedWith(compareBy<String>{sizeRank(it)}.thenBy{it.lowercase()})else matches}
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));if(f.custom)IconButton(onClick={adding=!adding;newValue=""}){Icon(Icons.Default.Add,"Add new "+f.title)}}
@@ -483,7 +487,7 @@ private fun sizeRank(x:String):Int{
                     else onSingle(x)
                 }){Text("Add")}
             }
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error) else Text(filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error) else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Use + to add a size." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp)){
                 items(filtered){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
                     Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Text(x,Modifier.weight(1f));if(f.multi)Checkbox(checked=x in selected,onCheckedChange=null)else Icon(Icons.Default.KeyboardArrowRight,null)}

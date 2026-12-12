@@ -271,6 +271,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         stmt.clearBindings();stmt.bindString(1,group);stmt.bindString(2,value);stmt.executeInsert();
     }
     private static void entryIndex(android.database.sqlite.SQLiteStatement stmt,Set<String> recent,String div,String sec,String vendor,String dept,String[] detail){
+        if(!vendor.isEmpty())fastIndex(stmt,recent,groupKey("entry_vendor_size",vendor,"",""),detail[1]);
         fastIndex(stmt,recent,groupKey("entry_division","","",""),div);
         if(div.isEmpty())return;
         fastIndex(stmt,recent,groupKey("entry_section",div,"",""),sec);
@@ -280,6 +281,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         for(int i=0;i<SAMPLE_FIELDS.length;i++)fastIndex(stmt,recent,groupKey("entry_"+SAMPLE_FIELDS[i],div,sec,dept),detail[i]);
     }
     private static String entryKey(String f,String div,String sec,String dept){
+        if(f.equals("vendor_size"))return groupKey("entry_vendor_size",div,"","");
         return groupKey("entry_"+f,f.equals("division")?"":div,f.equals("division")||f.equals("section")?"":sec,f.equals("division")||f.equals("section")||f.equals("vendor")||f.equals("dept")?"":dept);
     }
     public List<String> readyEntryOptions(String f,String div,String sec,String dept){synchronized(optionCache){return optionCache.get(entryKey(f,div,sec,dept));}}
@@ -292,6 +294,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void loadEntryOptions(String f,String div,String sec,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
         lookupIo.execute(()->{try{List<String> list=entryOptions(f,div,sec,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->failure.accept(e.getMessage()));}});
     }
+    public void preloadVendorSizes(String vendor){if(!vendor.isEmpty())lookupIo.execute(()->{try{entryOptions("vendor_size",vendor,"","");}catch(Exception ignored){}});}
     public void preloadEntryOptions(String div,String sec,String dept){lookupIo.execute(()->{try{
         entryOptions("division","","","");
         if(!div.isEmpty())entryOptions("section",div,"","");
@@ -322,7 +325,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(recent.add(key))indexValue(stmt,group,value);
     }
     private boolean persistentIndexReady(){
-        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==2;}
+        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==3;}
     }
     private void invalidateOptionCache(){synchronized(optionCache){itemGeneration.incrementAndGet();optionCache.clear();indexReady=true;}}
     // Called only inside a writer transaction; old data remains visible to readers until commit.
@@ -336,7 +339,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(pct!=last){last=pct;progress(Math.min(99,from+(to-from)*pct/100),"Preparing dropdown index · "+pct+"% ("+done+"/"+total+")",true,false);}
             }
         }
-        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,2)");
+        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,3)");
     }
     private void ensureSampleIndex()throws Exception{
         if(indexReady)return;
@@ -674,7 +677,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     }
                 }
                 if(n==0)throw new IOException("No data rows");
-                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,2)");
+                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,3)");
                 progress(Math.min(99,to),"Finalizing local master data · "+n+" records",true,false);
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}
