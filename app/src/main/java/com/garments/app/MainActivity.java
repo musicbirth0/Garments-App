@@ -217,7 +217,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 try(FileOutputStream out=new FileOutputStream(f)){bytes.writeTo(out);}o.put("Photo",f.getAbsolutePath());}
                 ContentValues cv=new ContentValues();cv.put("data",o.toString());db.insertOrThrow("samples",null,cv);ok=true;
             }catch(Exception e){if(f!=null)f.delete();msg="Save failed: "+e.getMessage();}
-            final boolean success=ok;final String message=msg;runOnUiThread(()->{if(isDestroyed())return;if(success){photo=null;originalPhoto=null;storeSampleDefaults(values);if(composePhotoChanged!=null)composePhotoChanged.run();}done.accept(success);toast(message);if(success)syncSamples();});
+            final boolean success=ok;final String message=msg;runOnUiThread(()->{if(isDestroyed())return;if(success){photoRequest++;photo=null;originalPhoto=null;storeSampleDefaults(values);if(composePhotoChanged!=null)composePhotoChanged.run();}done.accept(success);toast(message);if(success)syncSamples();});
         });
     }
     private void more(){
@@ -1094,7 +1094,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             case 6:line(c,7,19,5,19,3,17,3,13,6,10,8,10);c.drawArc(7,3,19,17,180,180,false,pen);line(c,19,10,22,12,22,16,19,19,17,19);line(c,12,21,12,12,8,16);line(c,12,12,16,16);break;
             }c.restore();}
     }
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void toast(String s){if(isDestroyed())return;runOnUiThread(()->{if(!isDestroyed()&&!ComposeWorkspace.notice(this,s))Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
     @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
     @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();barcodeOptionIo.shutdownNow();thumbnailCache.evictAll();updateIo.shutdownNow();super.onDestroy();}
 }

@@ -6,10 +6,15 @@ android {
         applicationId = "com.garments.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 42
-        versionName = "2.33.0"
+        versionCode = 43
+        versionName = "3.0.0"
     }
     buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-test"

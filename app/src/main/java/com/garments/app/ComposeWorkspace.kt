@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,9 +74,10 @@ private val MotionEase=CubicBezierEasing(.2f,0f,0f,1f)
 private data class SyncState(val percent:Int,val message:String,val active:Boolean,val failed:Boolean)
 private data class ScreenState(val page:String,val light:Boolean,val revision:Int,val ribbon:Boolean=false)
 object ComposeWorkspace {
-    private class Session(initial:ScreenState){var screen by mutableStateOf(initial);var sync by mutableStateOf(SyncState(0,"",false,false))}
+    private class Session(initial:ScreenState){var screen by mutableStateOf(initial);var sync by mutableStateOf(SyncState(0,"",false,false));val notices=kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity=8,onBufferOverflow=kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)}
     @JvmStatic fun syncProgress(activity:MainActivity,percent:Int,message:String,active:Boolean,failed:Boolean){sessions[activity]?.sync=SyncState(percent,message,active,failed)}
     private val sessions=java.util.WeakHashMap<MainActivity,Session>()
+    @JvmStatic fun notice(activity:MainActivity,message:String):Boolean{val session=sessions[activity]?:return false;return session.notices.tryEmit(message)}
     @JvmStatic fun unmount(activity:MainActivity){sessions.remove(activity)}
     @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) { mountScreen(activity,page,light,false) }
     @JvmStatic fun mountRibbon(activity: MainActivity,page:String,light:Boolean){mountScreen(activity,page,light,true)}
@@ -91,7 +93,7 @@ object ComposeWorkspace {
             ) else darkColorScheme(
                 primary=Color(0xFFB9AFF8), onPrimary=Color(0xFF160F32), background=Color(0xFF100925), surface=Color(0xFF211B3E), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF302B52),secondaryContainer=Color(0xFF443B69)
             )) {
-                Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon)
+                Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon,session.notices)
             }
         }
     }
@@ -275,7 +277,12 @@ private val LocalLight=compositionLocalOf{false}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState,ribbon:Boolean){
+@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState,ribbon:Boolean,notices:kotlinx.coroutines.flow.Flow<String>){
+    val snackbar=remember{SnackbarHostState()}
+    val pageScroll=remember{mutableMapOf<String,androidx.compose.foundation.ScrollState>()}
+    val libraryScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
+    val barcodeScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
+    LaunchedEffect(notices){notices.collect{message->snackbar.currentSnackbarData?.dismiss();snackbar.showSnackbar(message,duration=SnackbarDuration.Short)}}
     var displayName by remember{mutableStateOf(a.userName())}
     var editName by remember{mutableStateOf(false)}
     var startupFinished by remember{mutableStateOf(false)}
@@ -294,6 +301,7 @@ private val LocalLight=compositionLocalOf{false}
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
             BackgroundPlate(light,false)
             Scaffold(
+                snackbarHost={SnackbarHost(snackbar){data->Snackbar(snackbarData=data,containerColor=if(light)Color(0xFF30445A)else Pearl,contentColor=if(light)Color.White else BubbleInk,shape=RoundedCornerShape(14.dp))}},
                 topBar={Column{TopAppBar(
                     colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,titleContentColor=if(light)Navy else WhiteIce,navigationIconContentColor=if(light)Navy else WhiteIce,actionIconContentColor=if(light)Navy else WhiteIce),
                     title={Row(verticalAlignment=Alignment.CenterVertically){
@@ -328,9 +336,9 @@ private val LocalLight=compositionLocalOf{false}
                     }
                     when(page){
                         "New Sample"->SampleForm(a,frame)
-                        "Barcode"->BarcodeWorkspace(a,frame,sync.active)
-                        "Samples"->SampleLibrary(a,frame)
-                        else->Column(frame.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                        "Barcode"->BarcodeWorkspace(a,frame,sync.active,barcodeScroll)
+                        "Samples"->SampleLibrary(a,frame,libraryScroll)
+                        else->Column(frame.verticalScroll(pageScroll.getOrPut(page){androidx.compose.foundation.ScrollState(0)}).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                             when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync,displayName){editName=true}}
                         }
                     }
@@ -485,6 +493,20 @@ private val LocalLight=compositionLocalOf{false}
         CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
     }
 }
+@Composable private fun EmptyState(title:String,subtitle:String){
+    FastListCard{
+        Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Box(Modifier.size(48.dp).background(Color(0xFFB9C5D9),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
+            Spacer(Modifier.height(12.dp));Text(title,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center);Text(subtitle,fontSize=12.sp,textAlign=TextAlign.Center)
+        }
+    }
+}
+@Composable private fun SkeletonRows(){
+    repeat(3){FastListCard{Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        Box(Modifier.size(48.dp).background(Color(0xFFB2B9C7),RoundedCornerShape(10.dp)))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(9.dp)){Box(Modifier.fillMaxWidth(.7f).height(11.dp).background(Color(0xFFB2B9C7),RoundedCornerShape(4.dp)));Box(Modifier.fillMaxWidth(.45f).height(9.dp).background(Color(0xFFB2B9C7),RoundedCornerShape(4.dp)))}
+    }}}
+}
 @Composable private fun Action(text:String,sub:String,icon:ImageVector,onClick:()->Unit){
     val light=LocalLight.current
     Surface(onClick=onClick,shape=RoundedCornerShape(13.dp),color=if(light)sampleSurface()else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=sampleBorder(),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(13)else Modifier.bubbleFill(13))){
@@ -575,7 +597,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean){
+@Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean,listState:androidx.compose.foundation.lazy.LazyListState){
     val filters=remember{mutableStateMapOf<String,String>()}
     val fieldNames=listOf("DGN No.","Brand","MRP","Barcode / Item Code")
     var picker by remember{mutableStateOf<String?>(null)}
@@ -633,7 +655,7 @@ private val LocalLight=compositionLocalOf{false}
     }
     androidx.activity.compose.BackHandler(enabled=scanning){closeScanner()}
     LaunchedEffect(masterUpdating){if(!masterUpdating&&filters.isNotEmpty())lookup()}
-    LazyColumn(modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
+    LazyColumn(modifier.padding(horizontal=16.dp),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
         item{
             val light=LocalLight.current
             val shape=RoundedCornerShape(22.dp)
@@ -676,7 +698,8 @@ private val LocalLight=compositionLocalOf{false}
         if(loading)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
         if(error.isNotBlank())item{Panel{Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={lookup()}){Text("Retry")}}}
         if(searched&&!loading&&error.isBlank())item{Text(if(rows.size>200)"200+ matches · narrow filters to see more" else rows.size.toString()+" matching items",color=if(LocalLight.current)Navy else WhiteIce,fontWeight=FontWeight.Medium)}
-        if(searched&&!loading&&rows.isEmpty()&&error.isBlank())item{Panel{Text("No matching items in Item Master.")}}
+        if(loading&&rows.isEmpty())item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){SkeletonRows()}}
+        if(searched&&!loading&&rows.isEmpty()&&error.isBlank())item{EmptyState("No matching items","Try another barcode or narrow your master filters.")}
         selected?.let{detail->item{
             Panel{
                 Row(verticalAlignment=Alignment.CenterVertically){Text("Item details",fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={selected=null}){Text("Close")}}
@@ -823,7 +846,7 @@ private val LocalLight=compositionLocalOf{false}
     if(image!=null)Image(image,"Sample photo",Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
     else Box(Modifier.size(76.dp).background(Color(0xFFCACFDB),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
 }
-@Composable private fun SampleLibrary(a:MainActivity,modifier:Modifier){
+@Composable private fun SampleLibrary(a:MainActivity,modifier:Modifier,listState:androidx.compose.foundation.lazy.LazyListState){
     val rows=remember{mutableStateListOf<Map<String,String>>()}
     var busy by remember{mutableStateOf(false)}
     var more by remember{mutableStateOf(true)}
@@ -837,7 +860,8 @@ private val LocalLight=compositionLocalOf{false}
         a.loadSamplePage(before,{data->if(generation==token){if(reset)rows.clear();rows.addAll(data);more=data.size==30;busy=false}},{message->if(generation==token){busy=false;error=message}})
     }
     LaunchedEffect(Unit){load(true)}
-    LazyColumn(modifier.padding(horizontal=16.dp),contentPadding=PaddingValues(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    LaunchedEffect(listState){snapshotFlow{listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?:0}.collect{last->if(last>=rows.size-5&&rows.isNotEmpty()&&more&&!busy&&error.isBlank())load(false)}}
+    LazyColumn(modifier.padding(horizontal=16.dp),state=listState,contentPadding=PaddingValues(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{
             Button(onClick={a.navigate("New Sample")},colors=sampleButtonColors(),border=sampleBorder(),modifier=Modifier.fillMaxWidth()){Text("+ Add New Sample")}
             Row(verticalAlignment=Alignment.CenterVertically){Text("Sample library",color=if(LocalLight.current)Navy else WhiteIce,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={load(true)},enabled=!busy){Text("Refresh")}}
@@ -858,7 +882,8 @@ private val LocalLight=compositionLocalOf{false}
         if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
         if(error.isNotBlank())item{Panel{Text(error);TextButton(onClick={load(rows.isEmpty())}){Text("Retry")}}}
         if(!busy&&more&&rows.isNotEmpty()&&error.isBlank())item{OutlinedButton(onClick={load(false)},modifier=Modifier.fillMaxWidth()){Text("Load more samples")}}
-        if(!busy&&rows.isEmpty()&&error.isBlank())item{Panel{Text("No samples yet")}}
+        if(busy&&rows.isEmpty())item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){SkeletonRows()}}
+        if(!busy&&rows.isEmpty()&&error.isBlank())item{EmptyState("No samples yet","Create your first sample using Add New Sample.")}
     }
 }
 
@@ -889,6 +914,7 @@ private fun sizeRank(x:String):Int{
     val scroll=rememberScrollState()
     val scope=rememberCoroutineScope()
     val focus=androidx.compose.ui.platform.LocalFocusManager.current
+    val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     fun clearAll(){
         picker=null;photoMenu=false;focus.clearFocus();a.clearSampleDraft()
         values.clear();sizes.clear();colours.clear();price="";photo=null
@@ -908,7 +934,8 @@ private fun sizeRank(x:String):Int{
     }
     fun enabled(f:Field)=!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();"category2"->!values["vendor"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear sample form?")},text={Text("All current selections, entered details and the selected photo will be cleared. Saved samples will not be affected.")},confirmButton={TextButton(onClick={confirmClear=false;clearAll()}){Text("Clear all")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Cancel")}})
-    Column(modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    Column(modifier.fillMaxSize().imePadding()){
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Column(Modifier.weight(1f)){
                 Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=if(LocalLight.current)Navy else WhiteIce)
@@ -950,17 +977,21 @@ private fun sizeRank(x:String):Int{
             Text(sizes.size.toString()+" sizes × "+colours.size+" colour entries · "+sizes.size*colours.size+" rows",style=MaterialTheme.typography.labelSmall)
         }
         Panel{Section("03 · Pricing");OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())}
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){
         Button(colors=sampleButtonColors(),border=sampleBorder(),enabled=!saving,onClick={
-            saving=true
+            if(saving)return@Button
+            focus.clearFocus();saving=true
             a.saveEntrySample(values.toMap(),sizes.toSet(),colours.toSet(),price){ok->
                 saving=false
-                if(ok){values.keys.toList().filter{it !in sticky}.forEach{values.remove(it)};sizes.clear();colours.clear();price="";photo=null}
+                if(ok){haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress);values.keys.toList().filter{it !in sticky}.forEach{values.remove(it)};sizes.clear();colours.clear();price="";photo=null}
             }
         },modifier=Modifier.fillMaxWidth().height(54.dp),shape=RoundedCornerShape(14.dp)){Text(if(saving)"Saving…" else "Save & next sample")}
     }
+    }
     picker?.let{f->
         val selected=if(f.key=="category4")sizes else colours
-        PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),values["vendor"].orEmpty(),if(f.multi)selected.toSet() else emptySet(),onClose={picker=null},onSingle={apply(f,it);picker=null},onMulti={selected.clear();selected.addAll(it);picker=null})
+        PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),values["vendor"].orEmpty(),if(f.multi)selected.toSet() else emptySet(),onClose={picker=null},onSingle={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);apply(f,it);picker=null;focus.clearFocus()},onMulti={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);selected.clear();selected.addAll(it);picker=null;focus.clearFocus()})
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
