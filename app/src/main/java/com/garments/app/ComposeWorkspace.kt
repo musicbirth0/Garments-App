@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.Popup
@@ -73,6 +74,7 @@ object ComposeWorkspace {
     @JvmStatic fun unmount(activity:MainActivity){sessions.remove(activity)}
     @JvmStatic fun mount(activity: MainActivity, page: String, light: Boolean) { mountScreen(activity,page,light,false) }
     @JvmStatic fun mountRibbon(activity: MainActivity,page:String,light:Boolean){mountScreen(activity,page,light,true)}
+    @JvmStatic fun changeTheme(activity:MainActivity,light:Boolean){val session=sessions[activity]?:return;session.screen=session.screen.copy(light=light)}
     private fun mountScreen(activity:MainActivity,page:String,light:Boolean,ribbon:Boolean){
         val current=sessions[activity]
         if(current!=null){current.screen=ScreenState(page,light,current.screen.revision+1,ribbon);return}
@@ -163,15 +165,21 @@ private val LocalLight=compositionLocalOf{false}
                 topBar={Column{TopAppBar(
                     colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,titleContentColor=if(light)Navy else WhiteIce,navigationIconContentColor=if(light)Navy else WhiteIce,actionIconContentColor=if(light)Navy else WhiteIce),
                     title={Row(verticalAlignment=Alignment.CenterVertically){
-                        if(page=="Home"){Surface(shape=RoundedCornerShape(15.dp),color=Color.White){Image(painterResource(R.drawable.garments_launcher),null,Modifier.size(44.dp).padding(5.dp))};Spacer(Modifier.width(10.dp))}
-                        Column{Text(if(page=="Home")"Cloth ’O’ Fit" else if(page=="Masters")"Masters & sync" else if(page=="Barcode")"Barcode master" else page,fontWeight=FontWeight.Bold);if(page=="Home")Text("GARMENT WORKSPACE",style=MaterialTheme.typography.labelSmall,color=if(light)Navy.copy(alpha=.75f)else WhiteIce.copy(alpha=.7f))}
+                        if(page=="Home"){
+                            Image(painterResource(R.drawable.garments_launcher),"Cloth O Fit logo",Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)),contentScale=ContentScale.Crop)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Column(Modifier.weight(1f)){
+                            Text(if(page=="Home")"Cloth ’O’ Fit" else if(page=="Masters")"Masters & sync" else if(page=="Barcode")"Barcode master" else page,fontSize=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if(page=="Home")Text("GARMENT WORKSPACE",fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(light)Navy.copy(alpha=.75f)else WhiteIce.copy(alpha=.7f))
+                        }
                     }},
-                    navigationIcon={if(page!="Home")IconButton(onClick={a.navigate("Home")}){Icon(Icons.Default.ArrowBack,"Back")}},
+                    navigationIcon={if(page!="Home")IconButton(onClick={a.navigate("Home")},modifier=Modifier.size(40.dp)){Icon(Icons.Default.ArrowBack,"Back",modifier=Modifier.size(20.dp))}},
                     actions={
-                        if(page=="Home")Surface(onClick={a.navigate("Notifications")},shape=RoundedCornerShape(14.dp),color=if(light)Color.White.copy(alpha=.75f)else Color(0xFF3A2D57),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.22f))){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.Notifications,"Notifications",tint=if(light)Navy else WhiteIce);if(a.hasUpdate())Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(8.dp).background(Color(0xFFFF516C),RoundedCornerShape(8.dp)))}}
-                        Spacer(Modifier.width(6.dp))
-                        Surface(onClick={a.action("refresh")},shape=RoundedCornerShape(14.dp),color=if(light)Color.White.copy(alpha=.75f)else WhiteIce.copy(alpha=.13f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.22f))){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.Refresh,"Refresh masters",tint=if(light)Navy else Mint)}}
-                        Spacer(Modifier.width(10.dp))
+                        if(page!="More")CompactHeaderButton(light,if(light)"Switch to dark mode" else "Switch to light mode",{a.action("theme")}){ThemeGlyph(light)}
+                        NotificationDropdown(a,light,sync)
+                        CompactHeaderButton(light,"Refresh masters",{a.action("refresh")}){Icon(Icons.Default.Refresh,null,modifier=Modifier.size(18.dp),tint=if(light)Navy else Mint)}
+                        Spacer(Modifier.width(4.dp))
                     });if(sync.active&&sync.message.isNotEmpty())SyncProgressPanel(sync,light)}},
                 bottomBar={ColourGlideBar(a,page,light)},
                 containerColor=Color.Transparent,
@@ -194,7 +202,7 @@ private val LocalLight=compositionLocalOf{false}
                     }
                     when(page){
                         "New Sample"->SampleForm(a,frame)
-                        "Barcode","Samples"->Column(frame.verticalScroll(rememberScrollState())){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}
+                        "Barcode","Samples"->Column(frame.verticalScroll(rememberScrollState())){key(light){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}}
                         else->Column(frame.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                             when(page){"Home"->Dashboard(a);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync)}
                         }
@@ -205,6 +213,47 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 
+@Composable private fun CompactHeaderButton(light:Boolean,description:String,onClick:()->Unit,content:@Composable ()->Unit){
+    // 44dp touch region with a smaller visual button.
+    IconButton(onClick=onClick,modifier=Modifier.size(44.dp).semantics{contentDescription=description}){
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if(light)Color.White.copy(alpha=.82f)else Color(0xFF30264B)),contentAlignment=Alignment.Center){content()}
+    }
+}
+@Composable private fun ThemeGlyph(light:Boolean){
+    val tint=if(light)Navy else Color(0xFFF6CB72)
+    Canvas(Modifier.size(18.dp)){
+        val c=center;val r=size.minDimension*.25f
+        if(light){
+            drawCircle(tint,size.minDimension*.40f)
+            drawCircle(Color(0xFFF8F6FA),size.minDimension*.36f,center=Offset(c.x+size.width*.18f,c.y-size.height*.13f))
+        }else{
+            drawCircle(tint,r,style=Stroke(width=1.6.dp.toPx()))
+            for(i in 0..7){val theta=i*kotlin.math.PI/4;val x=kotlin.math.cos(theta).toFloat();val y=kotlin.math.sin(theta).toFloat();drawLine(tint,Offset(c.x+x*r*1.35f,c.y+y*r*1.35f),Offset(c.x+x*r*1.85f,c.y+y*r*1.85f),strokeWidth=1.4.dp.toPx())}
+        }
+    }
+}
+@Composable private fun NotificationDropdown(a:MainActivity,light:Boolean,sync:SyncState){
+    var expanded by remember{mutableStateOf(false)}
+    var update by remember{mutableStateOf(a.updateMessage())}
+    var available by remember{mutableStateOf(a.hasUpdate())}
+    var upload by remember{mutableStateOf(a.sampleSyncStatus())}
+    LaunchedEffect(expanded){if(expanded){while(true){update=a.updateMessage();available=a.hasUpdate();upload=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}}
+    Box{
+        CompactHeaderButton(light,"Notifications",{update=a.updateMessage();available=a.hasUpdate();upload=a.sampleSyncStatus();expanded=!expanded}){
+            Box(Modifier.size(22.dp),contentAlignment=Alignment.Center){
+                Icon(Icons.Default.Notifications,null,modifier=Modifier.size(18.dp),tint=if(light)Navy else WhiteIce)
+                if(available||sync.failed)Box(Modifier.align(Alignment.TopEnd).size(6.dp).background(Color(0xFFFF516C),RoundedCornerShape(4.dp)))
+            }
+        }
+        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false},modifier=Modifier.widthIn(min=220.dp,max=290.dp)){
+            Text("Latest notifications",modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
+            if(available)DropdownMenuItem(text={Text(update,maxLines=4,overflow=TextOverflow.Ellipsis)},onClick={expanded=false;a.installAvailableUpdate()})
+            if(sync.message.isNotEmpty())DropdownMenuItem(text={Column{Text("Master update",fontWeight=FontWeight.Medium);Text(sync.message,style=MaterialTheme.typography.bodySmall,maxLines=3,overflow=TextOverflow.Ellipsis)}},onClick={expanded=false})
+            if(upload.isNotBlank()&&upload!="Samples saved locally; ready to sync")DropdownMenuItem(text={Column{Text("Sample upload",fontWeight=FontWeight.Medium);Text(upload,style=MaterialTheme.typography.bodySmall,maxLines=3,overflow=TextOverflow.Ellipsis)}},onClick={expanded=false})
+            if(!available&&sync.message.isEmpty()&&(upload.isBlank()||upload=="Samples saved locally; ready to sync"))Text("No new notifications",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 @Composable private fun ColourGlideBar(a:MainActivity,page:String,light:Boolean){
     val accents=if(light)listOf(Color(0xFF087EAB),Color(0xFF16835C),Color(0xFF7653C9),Color(0xFF986809),Color(0xFFBC487C))else listOf(Color(0xFF57D8F2),Color(0xFF73E1BA),Color(0xFFB4A0FF),Color(0xFFF6CB72),Color(0xFFF6A6C5))
     val selectedIndex=navs.indexOfFirst{it.page==page||(page=="New Sample"&&it.page=="Samples")}.coerceAtLeast(0)

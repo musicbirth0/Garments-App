@@ -114,7 +114,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     public void action(String name){
         switch(name){
-            case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();show("More");break;
+            case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;ComposeWorkspace.changeTheme(this,light);break;
             case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
