@@ -37,6 +37,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -435,6 +439,35 @@ private val LocalLight=compositionLocalOf{false}
         }
     }
 }
+
+// The camera view lives inside the existing scanner card and is released on close or navigation.
+@Composable private fun EmbeddedBarcodeCamera(a:MainActivity,modifier:Modifier,onCode:(String)->Unit,onError:(String)->Unit){
+    val codeCallback by rememberUpdatedState(onCode)
+    val errorCallback by rememberUpdatedState(onError)
+    val camera=remember(a){com.journeyapps.barcodescanner.DecoratedBarcodeView(a).apply{
+        setStatusText("")
+        barcodeView.decoderFactory=com.journeyapps.barcodescanner.DefaultDecoderFactory()
+    }}
+    DisposableEffect(camera,a){
+        val observer=LifecycleEventObserver{_,event->
+            try{
+                when(event){
+                    Lifecycle.Event.ON_RESUME->camera.resume()
+                    Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP->camera.pause()
+                    else->Unit
+                }
+            }catch(e:Exception){errorCallback("Camera unavailable: "+(e.message?:"Unable to start camera"))}
+        }
+        camera.decodeSingle(object:com.journeyapps.barcodescanner.BarcodeCallback{
+            override fun barcodeResult(result:com.journeyapps.barcodescanner.BarcodeResult){val value=result.text.orEmpty();if(value.isNotBlank())codeCallback(value)}
+            override fun possibleResultPoints(points:MutableList<com.google.zxing.ResultPoint>?){}
+        })
+        a.lifecycle.addObserver(observer)
+        onDispose{a.lifecycle.removeObserver(observer);camera.pause()}
+    }
+    AndroidView(factory={camera},modifier=modifier)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean){
     val filters=remember{mutableStateMapOf<String,String>()}
@@ -455,29 +488,65 @@ private val LocalLight=compositionLocalOf{false}
         loading=true
         a.searchBarcodes(filters.toMap(),{if(sequence==token){rows=it;loading=false;if(it.size==1)selected=it[0]}},{if(sequence==token){error=it;loading=false;rows=emptyList()}})
     }
-    DisposableEffect(a){
-        a.watchBarcodeScan{code->
-            scope.launch{aperture.animateTo(0f,tween(220,easing=MotionEase));scanning=false}
-            if(code.isNotBlank()){filters.clear();filters["Barcode / Item Code"]=code;lookup()}
+    var cameraVisible by remember{mutableStateOf(false)}
+    var cameraError by remember{mutableStateOf("")}
+    var lastDecoded by remember{mutableStateOf(false)}
+    fun closeScanner(code:String=""){
+        if(!scanning)return
+        cameraVisible=false
+        scope.launch{
+            aperture.animateTo(0f,tween(220,easing=MotionEase))
+            scanning=false
         }
-        onDispose{a.watchBarcodeScan(null)}
+        if(code.isNotBlank()){
+            filters.clear();filters["Barcode / Item Code"]=code;lookup()
+        }
     }
+    fun openScanner(){
+        if(scanning)return
+        scanning=true;lastDecoded=false;cameraError=""
+        scope.launch{
+            aperture.animateTo(1f,tween(240,easing=MotionEase))
+            cameraVisible=true
+        }
+    }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted)openScanner()else cameraError="Allow camera permission to scan, or search by barcode below."
+    }
+    fun requestScanner(){
+        if(androidx.core.content.ContextCompat.checkSelfPermission(a,android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)openScanner()
+        else permission.launch(android.Manifest.permission.CAMERA)
+    }
+    androidx.activity.compose.BackHandler(enabled=scanning){closeScanner()}
     LaunchedEffect(masterUpdating){if(!masterUpdating&&filters.isNotEmpty())lookup()}
     LazyColumn(modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
         item{
-            Panel{
-                Surface(onClick={if(!scanning){scanning=true;scope.launch{aperture.animateTo(1f,tween(240,easing=MotionEase));a.launchBarcodeScan()}}},enabled=!scanning,color=Color.Transparent,contentColor=BubbleInk,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
-                    Column(Modifier.fillMaxWidth().padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                        ApertureArtwork(aperture.value,Modifier.size(124.dp))
-                        Text(if(scanning)"Opening scanner…" else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk)
-                        Text(if(scanning)"Camera shutter open" else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk)
+            val light=LocalLight.current
+            val shape=RoundedCornerShape(22.dp)
+            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFDCE6EF)else BubbleRim)){
+                Box(Modifier.fillMaxWidth().height(218.dp).clip(shape)){
+                    if(cameraVisible){
+                        EmbeddedBarcodeCamera(a,Modifier.fillMaxSize(),onCode={code->
+                            if(!lastDecoded){lastDecoded=true;closeScanner(code)}
+                        },onError={message->cameraError=message;closeScanner()})
+                        Box(Modifier.fillMaxWidth().align(Alignment.TopCenter).background(Color.Black.copy(alpha=.60f)).padding(horizontal=12.dp,vertical=6.dp)){
+                            Text("Align barcode inside the frame",color=Color.White,fontSize=12.sp,modifier=Modifier.align(Alignment.CenterStart))
+                            TextButton(onClick={closeScanner()},modifier=Modifier.align(Alignment.CenterEnd)){Text("Close",color=Color.White)}
+                        }
+                    }else{
+                        Column(Modifier.fillMaxSize().clickable(enabled=!scanning){requestScanner()}.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                            ApertureArtwork(aperture.value,Modifier.size(140.dp))
+                            Text(if(scanning) "Moving shutter…" else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk)
+                            Text(if(scanning)" " else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk)
+                        }
                     }
                 }
             }
         }
+        if(cameraError.isNotBlank())item{Panel{Text(cameraError,color=MaterialTheme.colorScheme.error)}}
         item{
             Panel{
-                Section("Search Item Master")
+                Section("Search barcode / Item Master")
                 fieldNames.chunked(2).forEach{pair->
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         pair.forEach{f->
@@ -535,6 +604,7 @@ private val LocalLight=compositionLocalOf{false}
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp)){
                     items(choices){value->TextButton(onClick={filters[field]=value;picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text(value,modifier=Modifier.weight(1f))}}
                 }
+                if(field=="Barcode / Item Code"&&query.isNotBlank())Button(onClick={filters.clear();filters[field]=query.trim();picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text("Search barcode / item code")}
                 if(choices.size>=150)Text("Type more characters to narrow results",fontSize=11.sp)
                 TextButton(onClick={filters.remove(field);picker=null;lookup()}){Text("Clear "+field)}
             }
