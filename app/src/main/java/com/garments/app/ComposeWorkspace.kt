@@ -99,22 +99,32 @@ object ComposeWorkspace {
 private val Champagne=Color(0xFFD8C5A4)
 private val Pearl=Color(0xFFDDE3ED)
 private val BubbleInk=Color(0xFF302C38)
-private val BubbleRim=Color(0xFFE8DFD0)
-private val BubbleGradient=Brush.horizontalGradient(listOf(Champagne,Pearl))
+private val BubbleRim=Color(0xFFF0F3FA)
+private val BubbleGradient=Brush.verticalGradient(listOf(Color(0xFFE0E4EE),Color(0xFFC8CEDA)))
 @Composable private fun Modifier.bubble(radius:Int):Modifier{
     if(LocalLight.current)return this
     val shape=RoundedCornerShape(radius.dp)
-    return this.shadow(7.dp,shape,clip=false,ambientColor=Color.Black,spotColor=Color.Black).background(BubbleGradient,shape)
+    return this.shadow(7.dp,shape,clip=false,ambientColor=Color.Black,spotColor=Color.Black).pearlBubble(radius)
 }
-@Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this else this.background(BubbleGradient,RoundedCornerShape(radius.dp))
+private fun Modifier.pearlBubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(BubbleGradient).drawWithCache{
+    val inset= minOf(8.dp.toPx(),size.width*.12f)
+    val highlightHeight=minOf(3.dp.toPx(),size.height*.09f)
+    val top=minOf(4.dp.toPx(),size.height*.10f)
+    val highlightWidth=(size.width-inset*2).coerceAtLeast(0f)
+    onDrawWithContent{
+        drawContent()
+        if(highlightWidth>0f)drawRoundRect(Color.White.copy(alpha=.82f),topLeft=Offset(inset,top),size=androidx.compose.ui.geometry.Size(highlightWidth,highlightHeight),cornerRadius=androidx.compose.ui.geometry.CornerRadius(highlightHeight/2))
+    }
+}
+@Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this else this.pearlBubble(radius)
 @Composable private fun BubbleContent(content:@Composable ()->Unit){
     if(LocalLight.current)content()
-    else MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF59462E),onPrimary=Color.White,background=Champagne,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE6E3E0),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF827869),secondaryContainer=Color(0xFFD0C2AA),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))){
+    else MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF3B4962),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFB9C5D9),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))){
         CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
     }
 }
-@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFF8F2F4).copy(alpha=.90f)else Color(0xFFF0E9DD)
-@Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFDED5E3)else Color(0xFFA99C8B))
+@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFF8F2F4).copy(alpha=.90f)else Color(0xFFE7EBF3)
+@Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFDED5E3)else Color(0xFF9AA5B8))
 @Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=sampleSurface(),contentColor=if(LocalLight.current)MaterialTheme.colorScheme.onSurface else BubbleInk)
 @Composable private fun tabElevation()=if(LocalLight.current)3.dp else 5.dp
 @Composable private fun tabShadowColor()=if(LocalLight.current)Color(0xFF64596E).copy(alpha=.45f)else Color.Black.copy(alpha=.85f)
@@ -478,6 +488,7 @@ private fun sizeRank(x:String):Int{
     var price by remember{mutableStateOf("")};var photo by remember{mutableStateOf<Bitmap?>(null)}
     var picker by remember{mutableStateOf<Field?>(null)}
     var saving by remember{mutableStateOf(false)}
+    var photoMenu by remember{mutableStateOf(false)}
     val sticky=listOf("division","section","vendor","dept")
     LaunchedEffect(Unit){a.beginComposeSample();a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty());a.preloadVendorSizes(values["vendor"].orEmpty())}
     DisposableEffect(a){a.watchPhoto(Runnable{photo=a.currentPhoto()});onDispose{a.watchPhoto(null)}}
@@ -492,8 +503,23 @@ private fun sizeRank(x:String):Int{
     }
     fun enabled(f:Field)=!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=if(LocalLight.current)Navy else WhiteIce)
-        Text("Selections retained for your next item",style=MaterialTheme.typography.bodySmall,color=if(LocalLight.current)Navy else WhiteIce)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.weight(1f)){
+                Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=if(LocalLight.current)Navy else WhiteIce)
+                Text("Selections retained for your next item",style=MaterialTheme.typography.bodySmall,color=if(LocalLight.current)Navy else WhiteIce)
+            }
+            Box{
+                Surface(onClick={photoMenu=true},enabled=!saving,modifier=Modifier.size(76.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
+                    if(photo!=null)Image(photo!!.asImageBitmap(),"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.Add,"Add garment photo",modifier=Modifier.size(24.dp));Text("Photo",fontSize=10.sp)}
+                }
+                DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
+                    DropdownMenuItem(text={Text("Camera")},onClick={photoMenu=false;a.captureComposePhoto(false)})
+                    DropdownMenuItem(text={Text("Gallery")},onClick={photoMenu=false;a.captureComposePhoto(true)})
+                    if(photo!=null)DropdownMenuItem(text={Text("Edit photo background")},onClick={photoMenu=false;a.editComposePhoto()})
+                }
+            }
+        }
         var upload by remember{mutableStateOf(a.sampleSyncStatus())}
         LaunchedEffect(Unit){while(true){upload=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
         Text(upload,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
@@ -516,14 +542,7 @@ private fun sizeRank(x:String):Int{
             for(i in 4..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
             Text(sizes.size.toString()+" sizes × "+colours.size+" colour entries · "+sizes.size*colours.size+" rows",style=MaterialTheme.typography.labelSmall)
         }
-        Panel{
-            Section("03 · Garment photo")
-            if(photo!=null)Image(photo!!.asImageBitmap(),null,Modifier.fillMaxWidth().height(180.dp),contentScale=ContentScale.Fit)
-            else Surface(color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=if(LocalLight.current)Navy else BubbleInk,border=sampleBorder(),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().height(100.dp).bubbleFill(14)){Box(contentAlignment=Alignment.Center){Text("Add a garment image")}}
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!saving,onClick={a.captureComposePhoto(false)},modifier=Modifier.weight(1f)){Text("Camera")};OutlinedButton(enabled=!saving,onClick={a.captureComposePhoto(true)},modifier=Modifier.weight(1f)){Text("Gallery")}}
-            if(photo!=null)OutlinedButton(enabled=!saving,onClick={a.editComposePhoto()}){Text("Edit photo background")}
-        }
-        Panel{Section("04 · Pricing");OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())}
+        Panel{Section("03 · Pricing");OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())}
         Button(colors=sampleButtonColors(),border=sampleBorder(),enabled=!saving,onClick={
             saving=true
             a.saveEntrySample(values.toMap(),sizes.toSet(),colours.toSet(),price){ok->

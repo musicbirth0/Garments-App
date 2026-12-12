@@ -68,12 +68,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
     }
     private static final int TEAL=0xff087ea0;
-    private int surface(){return light?0xfffcf7fa:0xffd8c5a4;}
-    private int outline(){return light?0xffe3dce7:0xffe8dfd0;}
+    private int surface(){return light?0xfffcf7fa:0xffdce1eb;}
+    private int outline(){return light?0xffe3dce7:0xfff0f3fa;}
     private GradientDrawable panel(int fill,int edge,int radius){
-        GradientDrawable d=new GradientDrawable();if(!light&&fill==surface()){d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);d.setColors(new int[]{0xffd8c5a4,0xffdde3ed});}else d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
+        GradientDrawable d=new GradientDrawable();if(!light&&fill==surface()){d.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);d.setColors(new int[]{0xffe0e4ee,0xffc8ceda});}else d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
-    private GradientDrawable glass(boolean accent){return accent?panel(TEAL,0,13):panel(surface(),outline(),16);}
+    private android.graphics.drawable.Drawable glass(boolean accent){
+        if(accent||light)return accent?panel(TEAL,0,13):panel(surface(),outline(),16);
+        GradientDrawable base=panel(surface(),outline(),16);
+        GradientDrawable shine=new GradientDrawable();shine.setColor(0xd9ffffff);shine.setCornerRadius(dp(3));
+        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{base,shine});
+        layers.setLayerGravity(1,Gravity.TOP|Gravity.FILL_HORIZONTAL);layers.setLayerHeight(1,dp(3));layers.setLayerInset(1,dp(9),dp(4),dp(9),0);
+        return layers;
+    }
     private android.graphics.drawable.Drawable ripple(int fill,int border,int radius){
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2275cfc5),panel(fill,border,radius),null);
     }
