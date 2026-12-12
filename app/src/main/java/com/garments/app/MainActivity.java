@@ -265,6 +265,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));e.setElevation(dp(2));add(body,e,10);return e;}
     private final ExecutorService barcodeIo=Executors.newSingleThreadExecutor();
+    private final ExecutorService barcodeOptionIo=Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicLong barcodeOptionGeneration=new java.util.concurrent.atomic.AtomicLong();
     private java.util.function.Consumer<String> scanResult;
     public void watchBarcodeScan(java.util.function.Consumer<String> listener){scanResult=listener;}
     public void launchBarcodeScan(){
@@ -288,7 +290,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
     public void barcodeOptions(String field,Map<String,String> filters,String query,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
-        barcodeIo.execute(()->{try{
+        final long token=barcodeOptionGeneration.incrementAndGet();
+        barcodeOptionIo.execute(()->{if(token!=barcodeOptionGeneration.get())return;try{
             ensureSampleIndex();String col=barcodeColumn(field);
             List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,field,args,where);
             String q=query.trim().toLowerCase(Locale.ROOT);
@@ -302,8 +305,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 sql="SELECT DISTINCT "+col+" AS value FROM barcode_search"+where+" AND "+col+"<>'' AND instr(lower("+col+"),?)>0 ORDER BY "+order+" LIMIT 150";args.add(q);
             }
             List<String> list=new ArrayList<>();try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext())list.add(c.getString(0));}
-            runOnUiThread(()->{if(!isDestroyed())success.accept(list);});
-        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage()==null?"Search failed":e.getMessage());});}});
+            runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())success.accept(list);});
+        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())failure.accept(e.getMessage()==null?"Search failed":e.getMessage());});}});
     }
     public void searchBarcodes(Map<String,String> filters,java.util.function.Consumer<List<Map<String,String>>> success,java.util.function.Consumer<String> failure){
         barcodeIo.execute(()->{try{
@@ -830,12 +833,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed())done.accept(list);});
         }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failed.accept("Could not load samples");});}});
     }
+    private final android.util.LruCache<String,Bitmap> thumbnailCache=new android.util.LruCache<String,Bitmap>(12*1024*1024){@Override protected int sizeOf(String key,Bitmap value){return value.getAllocationByteCount();}};
     public Bitmap libraryThumbnail(String path){
         if(path==null||path.isEmpty())return null;
+        Bitmap cached=thumbnailCache.get(path);if(cached!=null)return cached;
         BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeFile(path,opt);
         if(opt.outWidth<=0||opt.outHeight<=0)return null;
         opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2;
-        opt.inJustDecodeBounds=false;return BitmapFactory.decodeFile(path,opt);
+        opt.inJustDecodeBounds=false;Bitmap decoded=BitmapFactory.decodeFile(path,opt);if(decoded!=null)thumbnailCache.put(path,decoded);return decoded;
     }
     private void samples(){
         add(body,secondary("+ Add New Sample",()->show("New Sample")),10);
@@ -1091,5 +1096,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
-    @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();barcodeOptionIo.shutdownNow();thumbnailCache.evictAll();updateIo.shutdownNow();super.onDestroy();}
 }

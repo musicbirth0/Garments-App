@@ -128,7 +128,7 @@ private fun Modifier.pearlBubble(radius:Int):Modifier=this.clip(RoundedCornerSha
 @Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this.topShine(radius,true) else this.pearlBubble(radius)
 @Composable private fun BubbleContent(content:@Composable ()->Unit){
     if(LocalLight.current)content()
-    else MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF3B4962),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFB9C5D9),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))){
+    else MaterialTheme(colorScheme=remember{lightColorScheme(primary=Color(0xFF3B4962),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFB9C5D9),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))}){
         CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
     }
 }
@@ -312,7 +312,7 @@ private val LocalLight=compositionLocalOf{false}
                         NotificationDropdown(a,light,sync)
                         CompactHeaderButton(light,"Refresh masters",{a.action("refresh")}){Icon(Icons.Default.Refresh,null,modifier=Modifier.size(18.dp),tint=if(light)Navy else Mint)}
                         Spacer(Modifier.width(4.dp))
-                    });if(sync.active&&sync.message.isNotEmpty())SyncProgressPanel(sync,light)}},
+                    });Box(Modifier.fillMaxWidth().height(3.dp)){if(sync.active)LinearProgressIndicator(progress={sync.percent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxSize())}}},
                 bottomBar={ColourGlideBar(a,page,light)},
                 containerColor=Color.Transparent,
                 contentColor=if(light)Navy else WhiteIce
@@ -324,7 +324,7 @@ private val LocalLight=compositionLocalOf{false}
                 key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
                         val d=if(ribbon)0f else 1f-motion.value
-                        alpha=if(ribbon)1f else if(effect=="Cross Fade") .80f+.20f*motion.value else .94f+.06f*motion.value
+                        alpha=if(!ribbon&&effect in listOf("Cross Fade","Soft Fade")) .92f+.08f*motion.value else 1f
                         when(effect){
                             "Silk Glide"->translationX=d*8f
                             "Float Up"->translationY=d*8f
@@ -482,6 +482,13 @@ private val LocalLight=compositionLocalOf{false}
     val light=LocalLight.current
     Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=if(light)Color(0xFF12283D) else BubbleInk),border=BorderStroke(1.dp,if(light)Color(0xFFDCE6EF) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
         BubbleContent{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)}
+    }
+}
+@Composable private fun FastListCard(content:@Composable ColumnScope.()->Unit){
+    val light=LocalLight.current
+    val shape=remember{RoundedCornerShape(18.dp)}
+    Column(Modifier.fillMaxWidth().clip(shape).then(if(light)Modifier.background(Color(0xFFF9F7FA))else Modifier.background(BubbleGradient)).topShine(18,light).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
     }
 }
 @Composable private fun Action(text:String,sub:String,icon:ImageVector,onClick:()->Unit){
@@ -682,12 +689,12 @@ private val LocalLight=compositionLocalOf{false}
                 detail.forEach{(name,value)->if(name!="_lookup_code"){Row(Modifier.fillMaxWidth().padding(vertical=3.dp)){Text(name.replace('_',' '),Modifier.weight(1f),fontSize=12.sp);Text(value,Modifier.weight(1.2f),fontSize=13.sp,fontWeight=FontWeight.Medium)}}}
             }
         }}
-        if(selected==null)items(rows.take(200),key={it["_lookup_code"].orEmpty()}){row->
-            Panel{
+        if(selected==null)items(rows.take(200),key={it["_lookup_code"].orEmpty()},contentType={"barcode-result"}){row->
+            FastListCard{
                 Surface(onClick={selected=row},color=Color.Transparent,contentColor=BubbleInk,modifier=Modifier.fillMaxWidth()){
                     Column(Modifier.padding(6.dp)){
                         Text(row["_lookup_code"].orEmpty(),fontWeight=FontWeight.Bold)
-                        val description=row.entries.filter{it.key.lowercase().replace("_","") in listOf("category1","category2","mrp","itemname","description","itemdescription")}.map{it.value}.filter{it.isNotBlank()}.joinToString(" · ")
+                        val description=remember(row){row.entries.filter{it.key.lowercase().replace("_","") in listOf("category1","category2","mrp","itemname","description","itemdescription")}.map{it.value}.filter{it.isNotBlank()}.joinToString(" · ")}
                         if(description.isNotBlank())Text(description,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                         Text("View full item details",fontSize=11.sp)
                     }
@@ -711,11 +718,13 @@ private val LocalLight=compositionLocalOf{false}
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Select "+field,fontWeight=FontWeight.Bold,fontSize=19.sp)
                 OutlinedTextField(value=query,onValueChange={query=it},label={Text("Search master")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth().height(3.dp)){if(busy)LinearProgressIndicator(Modifier.fillMaxSize())}
                 if(failed.isNotBlank())Text(failed,color=MaterialTheme.colorScheme.error)
-                if(!busy&&choices.isEmpty()&&failed.isBlank())Text("No matching master values")
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp)){
-                    items(choices){value->TextButton(onClick={filters[field]=value;picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text(value,modifier=Modifier.weight(1f))}}
+                LazyColumn(Modifier.fillMaxWidth().height(280.dp)){
+                    if(!busy&&choices.isEmpty()&&failed.isBlank())item{Text("No matching master values")}
+                    items(choices,key={it},contentType={"choice"}){value->
+                        Row(Modifier.fillMaxWidth().height(46.dp).clickable{filters[field]=value;picker=null;lookup()}.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){Text(value,maxLines=1,overflow=TextOverflow.Ellipsis)}
+                    }
                 }
                 if(field=="Barcode / Item Code"&&query.isNotBlank())Button(onClick={filters.clear();filters[field]=query.trim();picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text("Search barcode / item code")}
                 if(choices.size>=150)Text("Type more characters to narrow results",fontSize=11.sp)
@@ -849,8 +858,8 @@ private val LocalLight=compositionLocalOf{false}
             Row(verticalAlignment=Alignment.CenterVertically){Text("Sample library",color=if(LocalLight.current)Navy else WhiteIce,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={load(true)},enabled=!busy){Text("Refresh")}}
             InlineUploadStatus(a)
         }
-        items(rows,key={it["localId"].orEmpty()}){row->
-            Panel{
+        items(rows,key={it["localId"].orEmpty()},contentType={"sample"}){row->
+            FastListCard{
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     if(row["Photo"].orEmpty().isNotBlank())LibraryPhoto(a,row["Photo"].orEmpty())
                     Column(Modifier.weight(1f)){
@@ -980,38 +989,51 @@ private fun sizeRank(x:String):Int{
     var error by remember{mutableStateOf("")};var query by remember{mutableStateOf("")};var retry by remember{mutableStateOf(0)}
     val selected=remember{mutableStateListOf<String>().apply{addAll(initial)}}
     LaunchedEffect(f.key,vendor,retry){if(cached==null||retry>0){loading=true;error="";a.loadEntryOptions(lookupField,lookupDiv,section,dept,{options=it;loading=false},{error=it;loading=false})}}
-    var filtered by remember{mutableStateOf<List<String>>(emptyList())}
-    var exactMatch by remember{mutableStateOf(false)}
-    var filtering by remember{mutableStateOf(true)}
-    LaunchedEffect(options,query){
-        filtering=true
-        val needle=query.trim()
-        if(needle.isNotEmpty())kotlinx.coroutines.delay(45)
-        val match=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
+    var indexed by remember{mutableStateOf<List<Pair<String,String>>>(emptyList())}
+    LaunchedEffect(options){
+        indexed=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
             val ordered=if(f.key=="category4")options.sortedWith(compareBy<String>{sizeRank(it)}.thenBy{it.lowercase()})else options
-            Pair(if(needle.isEmpty())ordered else ordered.filter{it.contains(needle,true)},options.any{it.equals(needle,true)})
+            ordered.map{it to it.lowercase(java.util.Locale.ROOT)}
         }
-        filtered=match.first;exactMatch=match.second;filtering=false
+    }
+    var filtered by remember{mutableStateOf<List<String>>(cached?:emptyList())}
+    var exactMatch by remember{mutableStateOf(false)}
+    var appliedQuery by remember{mutableStateOf("")}
+    var filtering by remember{mutableStateOf(true)}
+    LaunchedEffect(indexed,query,options){
+        filtering=true
+        val needle=query.trim().lowercase(java.util.Locale.ROOT)
+        if(needle.isNotEmpty())kotlinx.coroutines.delay(60)
+        val snapshot=indexed
+        val match=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
+            Pair(snapshot.asSequence().filter{needle.isEmpty()||it.second.contains(needle)}.map{it.first}.toList(),snapshot.any{it.second==needle})
+        }
+        filtered=match.first;exactMatch=match.second;appliedQuery=needle;filtering=false
     }
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))}
             OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={TactileGlyph(Icons.Default.Search,size=18)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth())
             val raw=query.trim()
-            val canAdd=f.custom&&!loading&&!filtering&&error.isEmpty()&&raw.isNotEmpty()&&raw.length<=200&&!exactMatch&&selected.none{it.equals(raw,true)}&&(f.key!="string_desc5"||!raw.all{it.isDigit()}||(raw.toIntOrNull()?:0)>0)
-            if(canAdd)TextButton(onClick={
+            val canAdd=f.custom&&!loading&&!filtering&&appliedQuery==raw.lowercase(java.util.Locale.ROOT)&&indexed.size==options.size&&error.isEmpty()&&raw.isNotEmpty()&&raw.length<=200&&!exactMatch&&selected.none{it.equals(raw,true)}&&(f.key!="string_desc5"||!raw.all{it.isDigit()}||(raw.toIntOrNull()?:0)>0)
+            Box(Modifier.fillMaxWidth().height(42.dp)){if(canAdd)TextButton(onClick={
                 val x=raw
                 if(f.multi){
                     if(f.key=="string_desc5"&&x.all{it.isDigit()}){selected.clear();selected.add(x)}
                     else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}
                     options=options+x;query=""
                 }else {if(f.key=="category2")a.rememberVendorBrand(vendor,x);onSingle(x)}
-            },modifier=Modifier.fillMaxWidth()){Text("Add new: "+raw,modifier=Modifier.weight(1f))}
-            if(loading||filtering)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp)){
-                items(filtered,key={it}){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
-                    Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Text(x,Modifier.weight(1f));if(f.multi)Checkbox(checked=x in selected,onCheckedChange=null)else TactileGlyph(Icons.Default.KeyboardArrowRight,size=16)}
-                }}
+            },modifier=Modifier.fillMaxWidth()){Text("Add new: "+raw,modifier=Modifier.weight(1f))}}
+            Box(Modifier.fillMaxWidth().height(3.dp)){if(loading||filtering)LinearProgressIndicator(Modifier.fillMaxSize())}
+            if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.fillMaxWidth().height(280.dp)){
+                items(filtered,key={it},contentType={"option"}){x->
+                    val checked=x in selected
+                    Row(Modifier.fillMaxWidth().height(48.dp).background(if(checked)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable{if(f.multi){if(checked)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)}.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(x,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if(f.multi)Checkbox(checked=checked,onCheckedChange=null)else Icon(Icons.Default.KeyboardArrowRight,null,modifier=Modifier.size(16.dp))
+                    }
+                }
             }
             if(f.multi){Text(selected.joinToString(", "),style=MaterialTheme.typography.bodySmall);Button(colors=sampleButtonColors(),border=sampleBorder(),onClick={onMulti((if(f.key=="category4")selected.sortedBy{sizeRank(it)}else selected.toList()).toSet())},modifier=Modifier.fillMaxWidth()){Text("Apply ("+selected.size+")")}}
         }
