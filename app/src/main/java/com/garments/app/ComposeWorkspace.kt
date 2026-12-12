@@ -155,9 +155,10 @@ private val LocalLight=compositionLocalOf{false}
                         Spacer(Modifier.width(6.dp))
                         Surface(onClick={a.action("refresh")},shape=RoundedCornerShape(14.dp),color=if(light)Color.White.copy(alpha=.75f)else WhiteIce.copy(alpha=.13f),border=BorderStroke(1.dp,WhiteIce.copy(alpha=.22f))){Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Default.Refresh,"Refresh masters",tint=if(light)Navy else Mint)}}
                         Spacer(Modifier.width(10.dp))
-                    });if(sync.message.isNotEmpty())SyncProgressPanel(sync,light)}},
+                    });if(sync.active&&sync.message.isNotEmpty())SyncProgressPanel(sync,light)}},
                 bottomBar={ColourGlideBar(a,page,light)},
-                containerColor=Color.Transparent
+                containerColor=Color.Transparent,
+                contentColor=if(light)Navy else WhiteIce
             ){padding->
                 // Keep the scaffold mounted; only the inner destination changes.
                 val motion=remember{Animatable(1f)}
@@ -178,7 +179,7 @@ private val LocalLight=compositionLocalOf{false}
                         "New Sample"->SampleForm(a,frame)
                         "Barcode","Samples"->Column(frame.verticalScroll(rememberScrollState())){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}
                         else->Column(frame.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                            when(page){"Home"->Dashboard(a);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light)}
+                            when(page){"Home"->Dashboard(a);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync)}
                         }
                     }
                 }
@@ -282,7 +283,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 @Composable private fun Tile(title:String,value:String,icon:ImageVector,tint:Color,modifier:Modifier,onClick:()->Unit){
     val interaction=remember{MutableInteractionSource()}
-    Surface(onClick=onClick,interactionSource=interaction,modifier=modifier.tapMotion(interaction).tabShadow(22),shape=RoundedCornerShape(22.dp),color=if(LocalLight.current)Color.White.copy(alpha=.65f)else WhiteIce.copy(alpha=.13f),contentColor=if(LocalLight.current)Navy else WhiteIce,border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
+    Surface(onClick=onClick,interactionSource=interaction,modifier=modifier.tapMotion(interaction).tabShadow(22),shape=RoundedCornerShape(22.dp),color=if(LocalLight.current)Color.White.copy(alpha=.65f)else Color(0xFF3A2D57),contentColor=if(LocalLight.current)Navy else WhiteIce,border=BorderStroke(1.dp,WhiteIce.copy(alpha=.25f))){
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint.copy(alpha=.9f),tint.copy(alpha=.45f)))),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White,modifier=Modifier.size(23.dp))}
             Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis);Text(value,fontSize=23.sp,fontWeight=FontWeight.Bold,color=if(title=="Pending sync")Color(0xFFFFCF67)else if(LocalLight.current)Navy else WhiteIce,maxLines=1)}
@@ -362,7 +363,8 @@ private val LocalLight=compositionLocalOf{false}
     Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("refresh")},modifier=Modifier.fillMaxWidth()){Text("Refresh master data")}
     OutlinedButton(onClick={a.action("sync")},modifier=Modifier.fillMaxWidth()){Text("Sync pending samples")}
 }
-@Composable private fun Settings(a:MainActivity,light:Boolean){
+@Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState){
+    if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
     Panel{Section("Appearance");Row(verticalAlignment=Alignment.CenterVertically){Text("Light theme",Modifier.weight(1f));Switch(checked=light,onCheckedChange={a.action("theme")})}
         Section("Navigation transition")
         var chosen by remember{mutableStateOf(a.transitionName())}
@@ -392,8 +394,8 @@ private val fields=listOf(Field("Vendor","vendor",false,false),Field("Brand","ca
     fun apply(f:Field,x:String){if(values[f.key]!=x){values[f.key]=x;when(f.key){"vendor"->{values.remove("category2");values.remove("dept");clearDetails()};"category2"->{values.remove("dept");clearDetails()};"dept"->clearDetails()};if(f.key in listOf("vendor","category2","dept"))a.preloadSampleOptions(values["vendor"].orEmpty(),values["category2"].orEmpty(),values["dept"].orEmpty())}}
     fun enabled(f:Field)=when(f.key){"vendor"->true;"category2"->!values["vendor"].isNullOrEmpty();"dept"->!values["category2"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        Text("Product details, garment image and pricing",style=MaterialTheme.typography.bodySmall)
+        Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=if(LocalLight.current)Navy else WhiteIce)
+        Text("Product details, garment image and pricing",style=MaterialTheme.typography.bodySmall,color=if(LocalLight.current)Navy.copy(alpha=.78f)else WhiteIce.copy(alpha=.85f))
         Panel{
             Section("01 · Product details")
             @Composable fun SelectBox(f:Field,m:Modifier=Modifier){
