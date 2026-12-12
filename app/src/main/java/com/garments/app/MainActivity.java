@@ -266,6 +266,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));e.setElevation(dp(2));add(body,e,10);return e;}
     private final ExecutorService barcodeIo=Executors.newSingleThreadExecutor();
     private final ExecutorService barcodeOptionIo=Executors.newSingleThreadExecutor();
+    private final android.util.LruCache<String,List<String>> barcodeOptionsCache=new android.util.LruCache<>(64);
+    private final android.util.LruCache<String,List<Map<String,String>>> barcodeResultsCache=new android.util.LruCache<>(8);
+    private final java.util.concurrent.atomic.AtomicLong barcodeResultGeneration=new java.util.concurrent.atomic.AtomicLong();
+    private String searchCacheKey(String field,Map<String,String> filters,String query){
+        return itemGeneration.get()+":"+field+":"+new JSONObject(new java.util.TreeMap<>(filters)).toString()+":"+query;
+    }
     private final java.util.concurrent.atomic.AtomicLong barcodeOptionGeneration=new java.util.concurrent.atomic.AtomicLong();
     private java.util.function.Consumer<String> scanResult;
     public void watchBarcodeScan(java.util.function.Consumer<String> listener){scanResult=listener;}
@@ -292,7 +298,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void barcodeOptions(String field,Map<String,String> filters,String query,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
         final long token=barcodeOptionGeneration.incrementAndGet();
         barcodeOptionIo.execute(()->{if(token!=barcodeOptionGeneration.get())return;try{
-            ensureSampleIndex();String col=barcodeColumn(field);
+            ensureSampleIndex();String cacheKey=searchCacheKey(field,filters,query.trim().toLowerCase(Locale.ROOT));List<String> cached=barcodeOptionsCache.get(cacheKey);if(cached!=null){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())success.accept(cached);});return;}String col=barcodeColumn(field);
             List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,field,args,where);
             String q=query.trim().toLowerCase(Locale.ROOT);
             String order=col.equals("mrp")?"CAST(value AS REAL),value":"value COLLATE NOCASE";
@@ -305,16 +311,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 sql="SELECT DISTINCT "+col+" AS value FROM barcode_search"+where+" AND "+col+"<>'' AND instr(lower("+col+"),?)>0 ORDER BY "+order+" LIMIT 150";args.add(q);
             }
             List<String> list=new ArrayList<>();try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext())list.add(c.getString(0));}
+            barcodeOptionsCache.put(cacheKey,Collections.unmodifiableList(list));
             runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())success.accept(list);});
         }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())failure.accept(e.getMessage()==null?"Search failed":e.getMessage());});}});
     }
     public void searchBarcodes(Map<String,String> filters,java.util.function.Consumer<List<Map<String,String>>> success,java.util.function.Consumer<String> failure){
-        barcodeIo.execute(()->{try{
-            ensureSampleIndex();List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,"",args,where);
+        final long token=barcodeResultGeneration.incrementAndGet();
+        barcodeIo.execute(()->{if(token!=barcodeResultGeneration.get())return;try{
+            ensureSampleIndex();String cacheKey=searchCacheKey("results",filters,"");List<Map<String,String>> cached=barcodeResultsCache.get(cacheKey);if(cached!=null){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())success.accept(cached);});return;}List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,"",args,where);
             List<Map<String,String>> rows=new ArrayList<>();String sql="SELECT i.code,i.data FROM items i JOIN (SELECT code FROM barcode_search"+where+" ORDER BY code LIMIT 201) b ON i.code=b.code ORDER BY i.code";
             try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));Map<String,String> row=new LinkedHashMap<>();row.put("_lookup_code",c.getString(0));Iterator<String> keys=o.keys();while(keys.hasNext()){String key=keys.next();row.put(key,o.optString(key,""));}rows.add(row);}}
-            runOnUiThread(()->{if(!isDestroyed())success.accept(rows);});
-        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage()==null?"Lookup failed":e.getMessage());});}});
+            barcodeResultsCache.put(cacheKey,Collections.unmodifiableList(rows));
+            runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())success.accept(rows);});
+        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())failure.accept(e.getMessage()==null?"Lookup failed":e.getMessage());});}});
     }
     private void barcode(){
         card("Barcode Master","Scan or type a barcode to view all item details.");
@@ -456,7 +465,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private boolean persistentIndexReady(){
         try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==4;}
     }
-    private void invalidateOptionCache(){synchronized(optionCache){itemGeneration.incrementAndGet();optionCache.clear();indexReady=true;}}
+    private void invalidateOptionCache(){synchronized(optionCache){itemGeneration.incrementAndGet();optionCache.clear();barcodeOptionsCache.evictAll();barcodeResultsCache.evictAll();indexReady=true;}}
     // Called only inside a writer transaction; old data remains visible to readers until commit.
     private void rebuildPersistentIndex(int from,int to)throws Exception{
         db.delete("sample_options",null,null);
@@ -1058,7 +1067,20 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});
         });
     }
-    @Override protected void onResume(){super.onResume();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
+    public boolean smoothDisplayEnabled(){return sources.getBoolean("smooth_display",true);}
+    public void setSmoothDisplay(boolean enabled){sources.edit().putBoolean("smooth_display",enabled).apply();applyDisplayPreference();}
+    private void applyDisplayPreference(){
+        if(android.os.Build.VERSION.SDK_INT<30)return;
+        android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
+        android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+        android.view.Display display=getDisplay();float rate=0;
+        if(display!=null&&smoothDisplayEnabled()&&(power==null||!power.isPowerSaveMode())){
+            android.view.Display.Mode current=display.getMode();
+            for(android.view.Display.Mode mode:display.getSupportedModes())if(mode.getPhysicalWidth()==current.getPhysicalWidth()&&mode.getPhysicalHeight()==current.getPhysicalHeight())rate=Math.max(rate,mode.getRefreshRate());
+        }
+        if(lp.preferredRefreshRate!=rate){lp.preferredRefreshRate=rate;getWindow().setAttributes(lp);}
+    }
+    @Override protected void onResume(){super.onResume();if(sources!=null)applyDisplayPreference();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{

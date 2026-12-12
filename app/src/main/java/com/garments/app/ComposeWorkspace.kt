@@ -54,9 +54,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -282,7 +284,7 @@ private val LocalLight=compositionLocalOf{false}
     val pageScroll=remember{mutableMapOf<String,androidx.compose.foundation.ScrollState>()}
     val libraryScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
     val barcodeScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
-    LaunchedEffect(notices){notices.collect{message->snackbar.currentSnackbarData?.dismiss();snackbar.showSnackbar(message,duration=SnackbarDuration.Short)}}
+    LaunchedEffect(notices){notices.collectLatest{message->snackbar.currentSnackbarData?.dismiss();snackbar.showSnackbar(message,duration=SnackbarDuration.Short)}}
     var displayName by remember{mutableStateOf(a.userName())}
     var editName by remember{mutableStateOf(false)}
     var startupFinished by remember{mutableStateOf(false)}
@@ -819,6 +821,8 @@ private val LocalLight=compositionLocalOf{false}
     if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
     SampleSyncPanel(a)
     Panel{Section("Appearance")
+        var smoothDisplay by remember{mutableStateOf(a.smoothDisplayEnabled())}
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("High refresh rate");Text("Request smoother motion on supported displays",fontSize=11.sp)};Switch(checked=smoothDisplay,onCheckedChange={smoothDisplay=it;a.setSmoothDisplay(it)})}
         var themeMode by remember{mutableStateOf(a.themeMode())}
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             listOf("Light" to "☀","Dark" to "☾","Adaptive" to "◐").forEach{(mode,symbol)->
@@ -846,9 +850,11 @@ private val LocalLight=compositionLocalOf{false}
     if(image!=null)Image(image,"Sample photo",Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
     else Box(Modifier.size(76.dp).background(Color(0xFFCACFDB),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun SampleLibrary(a:MainActivity,modifier:Modifier,listState:androidx.compose.foundation.lazy.LazyListState){
     val rows=remember{mutableStateListOf<Map<String,String>>()}
     var busy by remember{mutableStateOf(false)}
+    var refreshing by remember{mutableStateOf(false)}
     var more by remember{mutableStateOf(true)}
     var error by remember{mutableStateOf("")}
     var generation by remember{mutableStateOf(0)}
@@ -857,11 +863,12 @@ private val LocalLight=compositionLocalOf{false}
         val token=++generation
         busy=true;error=""
         val before=if(reset)0L else rows.lastOrNull()?.get("localId")?.toLongOrNull()?:0L
-        a.loadSamplePage(before,{data->if(generation==token){if(reset)rows.clear();rows.addAll(data);more=data.size==30;busy=false}},{message->if(generation==token){busy=false;error=message}})
+        a.loadSamplePage(before,{data->if(generation==token){if(reset)rows.clear();rows.addAll(data);more=data.size==30;busy=false;refreshing=false}},{message->if(generation==token){busy=false;error=message}})
     }
     LaunchedEffect(Unit){load(true)}
     LaunchedEffect(listState){snapshotFlow{listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?:0}.collect{last->if(last>=rows.size-5&&rows.isNotEmpty()&&more&&!busy&&error.isBlank())load(false)}}
-    LazyColumn(modifier.padding(horizontal=16.dp),state=listState,contentPadding=PaddingValues(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    PullToRefreshBox(isRefreshing=refreshing,onRefresh={if(!busy){refreshing=true;load(true)}},modifier=modifier.fillMaxSize()){
+    LazyColumn(Modifier.padding(horizontal=16.dp),state=listState,contentPadding=PaddingValues(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{
             Button(onClick={a.navigate("New Sample")},colors=sampleButtonColors(),border=sampleBorder(),modifier=Modifier.fillMaxWidth()){Text("+ Add New Sample")}
             Row(verticalAlignment=Alignment.CenterVertically){Text("Sample library",color=if(LocalLight.current)Navy else WhiteIce,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={load(true)},enabled=!busy){Text("Refresh")}}
@@ -884,6 +891,7 @@ private val LocalLight=compositionLocalOf{false}
         if(!busy&&more&&rows.isNotEmpty()&&error.isBlank())item{OutlinedButton(onClick={load(false)},modifier=Modifier.fillMaxWidth()){Text("Load more samples")}}
         if(busy&&rows.isEmpty())item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){SkeletonRows()}}
         if(!busy&&rows.isEmpty()&&error.isBlank())item{EmptyState("No samples yet","Create your first sample using Add New Sample.")}
+    }
     }
 }
 

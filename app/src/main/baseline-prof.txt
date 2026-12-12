@@ -1,0 +1,5 @@
+HSPLcom/garments/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/garments/app/MainActivity;->onResume()V
+HSPLcom/garments/app/MainActivity;->sampleDefaults()Ljava/util/Map;
+HSPLcom/garments/app/ComposeWorkspace;->mount(Lcom/garments/app/MainActivity;Ljava/lang/String;Z)V
+Lcom/garments/app/ComposeWorkspaceKt;
