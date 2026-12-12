@@ -60,12 +60,27 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS sample_options (grp TEXT NOT NULL, value TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(grp,value)) WITHOUT ROWID");
         db.execSQL("CREATE TABLE IF NOT EXISTS sample_index_meta (id INTEGER PRIMARY KEY, version INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS barcode_search (code TEXT PRIMARY KEY, dgn TEXT COLLATE NOCASE, brand TEXT COLLATE NOCASE, mrp TEXT COLLATE NOCASE, itemcode TEXT COLLATE NOCASE)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS bs_dgn ON barcode_search(dgn)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS bs_brand ON barcode_search(brand)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS bs_mrp ON barcode_search(mrp)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS bs_itemcode ON barcode_search(itemcode)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
         light=sources.getBoolean("light_theme",false);
+        applySystemBars();
         show("Home");
         warmVendorOptions();
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
+    }
+    public String userName(){return sources.getString("user_display_name","");}
+    public boolean saveUserName(String raw){String n=raw.trim();if(n.isEmpty()||n.length()>80)return false;sources.edit().putString("user_display_name",n).apply();return true;}
+    private void applySystemBars(){
+        getWindow().setStatusBarColor(light?0xfff1edf3:0xff150c30);
+        getWindow().setNavigationBarColor(light?0xfff1edf3:0xff150c30);
+        if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
+        androidx.core.view.WindowInsetsControllerCompat controller=androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(light);controller.setAppearanceLightNavigationBars(light);
     }
     private static final int TEAL=0xff087ea0;
     private int surface(){return light?0xfffcf7fa:0xffdce1eb;}
@@ -121,7 +136,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     public void action(String name){
         switch(name){
-            case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;ComposeWorkspace.changeTheme(this,light);break;
+            case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;applySystemBars();ComposeWorkspace.changeTheme(this,light);break;
             case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
@@ -225,6 +240,55 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         add(c,label("Item master  •  "+refreshLabel(ITEM),12,MUTED),8);add(c,secondary("Open sync workspace",()->show("Masters")),10);
     }
     private EditText field(String hint){EditText e=new EditText(this);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);e.setSingleLine(true);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(glass(false));e.setElevation(dp(2));add(body,e,10);return e;}
+    private final ExecutorService barcodeIo=Executors.newSingleThreadExecutor();
+    private java.util.function.Consumer<String> scanResult;
+    public void watchBarcodeScan(java.util.function.Consumer<String> listener){scanResult=listener;}
+    public void launchBarcodeScan(){
+        try{new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setPrompt("Align the barcode inside the frame").setBeepEnabled(false).setOrientationLocked(true).initiateScan();}
+        catch(Exception e){if(scanResult!=null)scanResult.accept("");toast("Scanner unavailable: "+e.getMessage());}
+    }
+    private void indexBarcode(android.database.sqlite.SQLiteStatement stmt,String code,JSONObject o){
+        Map<String,String> row=new HashMap<>();Iterator<String> keys=o.keys();
+        while(keys.hasNext()){String key=keys.next(),value=o.optString(key,"").trim();if(!value.isEmpty()&&!value.equalsIgnoreCase("null"))row.put(norm(key),value);}
+        String mrp=firstValue(row,"mrp","maximumretailprice","retailprice");
+        try{if(!mrp.isEmpty())mrp=new java.math.BigDecimal(mrp.replace(",","")).stripTrailingZeros().toPlainString();}catch(Exception ignored){}
+        stmt.clearBindings();stmt.bindString(1,code);stmt.bindString(2,firstValue(row,"category1","dgnno","designno","design"));stmt.bindString(3,firstValue(row,"category2","brand"));stmt.bindString(4,mrp);stmt.bindString(5,firstValue(row,"itemcode","itemid","barcode"));stmt.executeInsert();
+    }
+    private String barcodeColumn(String field){switch(field){case "DGN No.":return "dgn";case "Brand":return "brand";case "MRP":return "mrp";default:return "code";}}
+    private void barcodeWhere(Map<String,String> filters,String exclude,List<String> args,StringBuilder sql){
+        for(Map.Entry<String,String> e:filters.entrySet()){
+            if(e.getKey().equals(exclude)||e.getValue().isEmpty())continue;
+            String col=barcodeColumn(e.getKey());
+            if(col.equals("code")){sql.append(" AND (code=? COLLATE NOCASE OR itemcode=? COLLATE NOCASE)");args.add(e.getValue());args.add(e.getValue());}
+            else{sql.append(" AND "+col+"=?");args.add(e.getValue());}
+        }
+    }
+    public void barcodeOptions(String field,Map<String,String> filters,String query,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
+        barcodeIo.execute(()->{try{
+            ensureSampleIndex();String col=barcodeColumn(field);
+            List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,field,args,where);
+            String q=query.trim().toLowerCase(Locale.ROOT);
+            String order=col.equals("mrp")?"CAST(value AS REAL),value":"value COLLATE NOCASE";
+            String sql;
+            if(col.equals("code")){
+                String w=where.toString();
+                sql="SELECT DISTINCT value FROM (SELECT code AS value FROM barcode_search"+w+" UNION ALL SELECT itemcode AS value FROM barcode_search"+w+") WHERE value<>'' AND instr(lower(value),?)>0 ORDER BY "+order+" LIMIT 150";
+                args.addAll(new ArrayList<>(args));args.add(q);
+            }else{
+                sql="SELECT DISTINCT "+col+" AS value FROM barcode_search"+where+" AND "+col+"<>'' AND instr(lower("+col+"),?)>0 ORDER BY "+order+" LIMIT 150";args.add(q);
+            }
+            List<String> list=new ArrayList<>();try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext())list.add(c.getString(0));}
+            runOnUiThread(()->{if(!isDestroyed())success.accept(list);});
+        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage()==null?"Search failed":e.getMessage());});}});
+    }
+    public void searchBarcodes(Map<String,String> filters,java.util.function.Consumer<List<Map<String,String>>> success,java.util.function.Consumer<String> failure){
+        barcodeIo.execute(()->{try{
+            ensureSampleIndex();List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,"",args,where);
+            List<Map<String,String>> rows=new ArrayList<>();String sql="SELECT i.code,i.data FROM items i JOIN (SELECT code FROM barcode_search"+where+" ORDER BY code LIMIT 201) b ON i.code=b.code ORDER BY i.code";
+            try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));Map<String,String> row=new LinkedHashMap<>();row.put("_lookup_code",c.getString(0));Iterator<String> keys=o.keys();while(keys.hasNext()){String key=keys.next();row.put(key,o.optString(key,""));}rows.add(row);}}
+            runOnUiThread(()->{if(!isDestroyed())success.accept(rows);});
+        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage()==null?"Lookup failed":e.getMessage());});}});
+    }
     private void barcode(){
         card("Barcode Master","Scan or type a barcode to view all item details.");
         add(body,secondary("▥  Scan Barcode",()->{new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setPrompt("Align the barcode inside the frame").setBeepEnabled(false).setOrientationLocked(true).initiateScan();}),8);
@@ -339,21 +403,22 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(recent.add(key))indexValue(stmt,group,value);
     }
     private boolean persistentIndexReady(){
-        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==3;}
+        try(Cursor c=db.rawQuery("SELECT version FROM sample_index_meta WHERE id=1",null)){return c.moveToFirst()&&c.getInt(0)==4;}
     }
     private void invalidateOptionCache(){synchronized(optionCache){itemGeneration.incrementAndGet();optionCache.clear();indexReady=true;}}
     // Called only inside a writer transaction; old data remains visible to readers until commit.
     private void rebuildPersistentIndex(int from,int to)throws Exception{
         db.delete("sample_options",null,null);
+        db.delete("barcode_search",null,null);
         long total=count("items"),done=0;int last=-1;Set<String> recent=new HashSet<>();
-        try(android.database.sqlite.SQLiteStatement stmt=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)");Cursor c=db.rawQuery("SELECT data FROM items",null)){
+        try(android.database.sqlite.SQLiteStatement stmt=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)");android.database.sqlite.SQLiteStatement search=db.compileStatement("INSERT OR REPLACE INTO barcode_search(code,dgn,brand,mrp,itemcode) VALUES(?,?,?,?,?)");Cursor c=db.rawQuery("SELECT code,data FROM items",null)){
             while(c.moveToNext()){
-                indexRow(stmt,new JSONObject(c.getString(0)),recent);done++;
+                JSONObject o=new JSONObject(c.getString(1));indexRow(stmt,o,recent);indexBarcode(search,c.getString(0),o);done++;
                 int pct=total==0?100:(int)(done*100/total);
                 if(pct!=last){last=pct;progress(Math.min(99,from+(to-from)*pct/100),"Preparing dropdown index · "+pct+"% ("+done+"/"+total+")",true,false);}
             }
         }
-        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,3)");
+        db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,4)");
     }
     private synchronized void ensureSampleIndex()throws Exception{
         if(indexReady)return;
@@ -619,7 +684,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
         com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
-        if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
+        if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scanResult!=null){scanResult.accept(scan.getContents()==null?"":scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
         if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}catch(Exception e){toast("Photo could not be opened");}return;}
         if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}return;}
@@ -682,7 +747,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             db.beginTransactionNonExclusive();
             try{
                 db.delete(table,null,null);
-                if(req==ITEM)db.delete("sample_options",null,null);
+                if(req==ITEM){db.delete("sample_options",null,null);db.delete("barcode_search",null,null);}
                 int[] fieldCols=new int[12];Arrays.fill(fieldCols,-1);
                 String[] aliases={"vendor","category2","dept","category1","category4","stringdesc5","category5","stringdesc1","stringdesc4","stringdesc3","division","section"};
                 for(int i=0;i<h.size();i++){
@@ -697,7 +762,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 Set<String> recent=new HashSet<>();
                 long lastReport=0;
                 try(android.database.sqlite.SQLiteStatement insert=db.compileStatement(req==ITEM?"INSERT INTO items(code,data) VALUES(?,?)":"INSERT INTO vendors(data) VALUES(?)");
-                    android.database.sqlite.SQLiteStatement idx=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)")){
+                    android.database.sqlite.SQLiteStatement idx=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)");android.database.sqlite.SQLiteStatement search=db.compileStatement("INSERT OR REPLACE INTO barcode_search(code,dgn,brand,mrp,itemcode) VALUES(?,?,?,?,?)")){
                     List<String> row;
                     while((row=csvRow(r,delimiter))!=null){
                         if(row.size()==1&&row.get(0).trim().isEmpty())continue;
@@ -707,6 +772,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         JSONObject o=new JSONObject();for(int i=0;i<h.size();i++)o.put(h.get(i),row.get(i));
                         insert.clearBindings();if(req==ITEM){insert.bindString(1,code);insert.bindString(2,o.toString());}else insert.bindString(1,o.toString());insert.executeInsert();
                         if(req==ITEM){
+                            indexBarcode(search,code,o);
                             String v=csvValue(row,fieldCols[0]),b=csvValue(row,fieldCols[1]),d=csvValue(row,fieldCols[2]);
                             String[] detail=new String[SAMPLE_FIELDS.length];for(int f=0;f<detail.length;f++)detail[f]=csvValue(row,fieldCols[f+3]);
                             entryIndex(idx,recent,csvValue(row,fieldCols[10]),csvValue(row,fieldCols[11]),v,d,detail);
@@ -723,7 +789,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     }
                 }
                 if(n==0)throw new IOException("No data rows");
-                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,3)");
+                if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,4)");
                 progress(Math.min(99,to),"Finalizing local master data · "+n+" records",true,false);
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}
@@ -842,5 +908,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();uploadIo.shutdown();pickerIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }

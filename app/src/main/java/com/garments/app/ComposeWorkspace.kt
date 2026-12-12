@@ -51,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -183,6 +184,12 @@ private val LocalLight=compositionLocalOf{false}
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState,ribbon:Boolean){
+    var displayName by remember{mutableStateOf(a.userName())}
+    var editName by remember{mutableStateOf(false)}
+    if(displayName.isBlank()||editName){
+        var draft by remember(editName){mutableStateOf(displayName)}
+        AlertDialog(onDismissRequest={if(displayName.isNotBlank())editName=false},title={Text(if(displayName.isBlank())"Welcome to Cloth ’O’ Fit" else "Edit your name")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Enter your name to personalize your workspace.");OutlinedTextField(value=draft,onValueChange={draft=it.take(80)},label={Text("Full name")},singleLine=true)}},confirmButton={TextButton(enabled=draft.isNotBlank(),onClick={if(a.saveUserName(draft)){displayName=a.userName();editName=false}}){Text("Continue")}},dismissButton={if(displayName.isNotBlank())TextButton(onClick={editName=false}){Text("Cancel")}})
+    }
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
             BackgroundPlate(light,false)
@@ -227,9 +234,10 @@ private val LocalLight=compositionLocalOf{false}
                     }
                     when(page){
                         "New Sample"->SampleForm(a,frame)
-                        "Barcode","Samples"->Column(frame.verticalScroll(rememberScrollState())){key(light){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}}
+                        "Barcode"->BarcodeWorkspace(a,frame,sync.active)
+                        "Samples"->Column(frame.verticalScroll(rememberScrollState())){key(light){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}}
                         else->Column(frame.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                            when(page){"Home"->Dashboard(a);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync)}
+                            when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync,displayName){editName=true}}
                         }
                     }
                 }
@@ -401,7 +409,140 @@ private val LocalLight=compositionLocalOf{false}
         }
     }
 }
-@Composable private fun Dashboard(a:MainActivity){
+
+// Animated aperture drawn with simple polygons; no camera preview or bitmap while idle.
+@Composable private fun ApertureArtwork(open:Float,modifier:Modifier=Modifier){
+    Canvas(modifier){
+        val r=size.minDimension*.43f;val c=center
+        drawCircle(Color(0xFF949CAC),r*1.12f)
+        drawCircle(Color(0xFFF2F4F8),r*1.08f,style=Stroke(1.5.dp.toPx()))
+        drawCircle(Color(0xFF161C29),r)
+        drawCircle(Color(0xFF354052),r*.91f,style=Stroke(2.dp.toPx()))
+        val blades=6
+        for(i in 0 until blades){
+            val a=i*2*kotlin.math.PI/blades+open*.72
+            fun p(radius:Float,angle:Double)=Offset(c.x+radius*kotlin.math.cos(angle).toFloat(),c.y+radius*kotlin.math.sin(angle).toFloat())
+            val outer=r*.87f
+            val inner=r*(.045f+.67f*open)
+            val points=listOf(p(inner,a),p(outer,a-.65),p(outer,a+.42),p(inner,a+1.047))
+            val blade=Path().apply{moveTo(points[0].x,points[0].y);for(v in points.drop(1))lineTo(v.x,v.y);close()}
+            drawPath(blade,if(i%2==0)Color(0xFF424B5B)else Color(0xFF343D4C))
+            drawPath(blade,Color(0xFF181F2D),style=Stroke(1.2.dp.toPx()))
+        }
+        if(open>.05f){
+            val half=r*.36f*open
+            drawLine(Color(0xFFFA5565).copy(alpha=open),Offset(c.x-half,c.y),Offset(c.x+half,c.y),1.5.dp.toPx())
+        }
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean){
+    val filters=remember{mutableStateMapOf<String,String>()}
+    val fieldNames=listOf("DGN No.","Brand","MRP","Barcode / Item Code")
+    var picker by remember{mutableStateOf<String?>(null)}
+    var rows by remember{mutableStateOf<List<Map<String,String>>>(emptyList())}
+    var selected by remember{mutableStateOf<Map<String,String>?>(null)}
+    var loading by remember{mutableStateOf(false)}
+    var error by remember{mutableStateOf("")}
+    var searched by remember{mutableStateOf(false)}
+    var sequence by remember{mutableStateOf(0)}
+    val aperture=remember{Animatable(0f)}
+    var scanning by remember{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    fun lookup(){
+        val token=++sequence;error="";selected=null;searched=true
+        if(filters.values.all{it.isBlank()}){loading=false;rows=emptyList();searched=false;return}
+        loading=true
+        a.searchBarcodes(filters.toMap(),{if(sequence==token){rows=it;loading=false;if(it.size==1)selected=it[0]}},{if(sequence==token){error=it;loading=false;rows=emptyList()}})
+    }
+    DisposableEffect(a){
+        a.watchBarcodeScan{code->
+            scope.launch{aperture.animateTo(0f,tween(220,easing=MotionEase));scanning=false}
+            if(code.isNotBlank()){filters.clear();filters["Barcode / Item Code"]=code;lookup()}
+        }
+        onDispose{a.watchBarcodeScan(null)}
+    }
+    LaunchedEffect(masterUpdating){if(!masterUpdating&&filters.isNotEmpty())lookup()}
+    LazyColumn(modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
+        item{
+            Panel{
+                Surface(onClick={if(!scanning){scanning=true;scope.launch{aperture.animateTo(1f,tween(240,easing=MotionEase));a.launchBarcodeScan()}}},enabled=!scanning,color=Color.Transparent,contentColor=BubbleInk,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.fillMaxWidth().padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                        ApertureArtwork(aperture.value,Modifier.size(124.dp))
+                        Text(if(scanning)"Opening scanner…" else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk)
+                        Text(if(scanning)"Camera shutter open" else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk)
+                    }
+                }
+            }
+        }
+        item{
+            Panel{
+                Section("Search Item Master")
+                fieldNames.chunked(2).forEach{pair->
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        pair.forEach{f->
+                            Surface(onClick={picker=f},shape=RoundedCornerShape(12.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,border=sampleBorder(),modifier=Modifier.weight(1f).bubbleFill(12)){
+                                Column(Modifier.padding(12.dp)){Text(f,fontSize=11.sp,fontWeight=FontWeight.Medium);Row(verticalAlignment=Alignment.CenterVertically){Text(filters[f].orEmpty().ifEmpty{"Select / search"},Modifier.weight(1f),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis);TactileGlyph(Icons.Default.ArrowDropDown,size=16)}}
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={filters.clear();sequence++;rows=emptyList();selected=null;error="";loading=false;searched=false}){Text("Clear filters")};Button(onClick={lookup()},enabled=filters.isNotEmpty(),colors=sampleButtonColors()){Text("Search")}}
+            }
+        }
+        if(loading)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
+        if(error.isNotBlank())item{Panel{Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={lookup()}){Text("Retry")}}}
+        if(searched&&!loading&&error.isBlank())item{Text(if(rows.size>200)"200+ matches · narrow filters to see more" else rows.size.toString()+" matching items",color=if(LocalLight.current)Navy else WhiteIce,fontWeight=FontWeight.Medium)}
+        if(searched&&!loading&&rows.isEmpty()&&error.isBlank())item{Panel{Text("No matching items in Item Master.")}}
+        selected?.let{detail->item{
+            Panel{
+                Row(verticalAlignment=Alignment.CenterVertically){Text("Item details",fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={selected=null}){Text("Close")}}
+                detail.forEach{(name,value)->if(name!="_lookup_code"){Row(Modifier.fillMaxWidth().padding(vertical=3.dp)){Text(name.replace('_',' '),Modifier.weight(1f),fontSize=12.sp);Text(value,Modifier.weight(1.2f),fontSize=13.sp,fontWeight=FontWeight.Medium)}}}
+            }
+        }}
+        if(selected==null)items(rows.take(200)){row->
+            Panel{
+                Surface(onClick={selected=row},color=Color.Transparent,contentColor=BubbleInk,modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(6.dp)){
+                        Text(row["_lookup_code"].orEmpty(),fontWeight=FontWeight.Bold)
+                        val description=row.entries.filter{it.key.lowercase().replace("_","") in listOf("category1","category2","mrp","itemname","description","itemdescription")}.map{it.value}.filter{it.isNotBlank()}.joinToString(" · ")
+                        if(description.isNotBlank())Text(description,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text("View full item details",fontSize=11.sp)
+                    }
+                }
+            }
+        }
+    }
+    picker?.let{field->
+        var query by remember(field){mutableStateOf("")}
+        var choices by remember(field){mutableStateOf<List<String>>(emptyList())}
+        var busy by remember(field){mutableStateOf(true)}
+        var failed by remember(field){mutableStateOf("")}
+        var request by remember(field){mutableStateOf(0)}
+        LaunchedEffect(field,query){
+            val token=++request
+            busy=true;failed=""
+            kotlinx.coroutines.delay(85)
+            a.barcodeOptions(field,filters.toMap(),query,{if(request==token){choices=it;busy=false}},{if(request==token){failed=it;busy=false}})
+        }
+        ModalBottomSheet(onDismissRequest={picker=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+            Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Select "+field,fontWeight=FontWeight.Bold,fontSize=19.sp)
+                OutlinedTextField(value=query,onValueChange={query=it},label={Text("Search master")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(failed.isNotBlank())Text(failed,color=MaterialTheme.colorScheme.error)
+                if(!busy&&choices.isEmpty()&&failed.isBlank())Text("No matching master values")
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=320.dp)){
+                    items(choices){value->TextButton(onClick={filters[field]=value;picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text(value,modifier=Modifier.weight(1f))}}
+                }
+                if(choices.size>=150)Text("Type more characters to narrow results",fontSize=11.sp)
+                TextButton(onClick={filters.remove(field);picker=null;lookup()}){Text("Clear "+field)}
+            }
+        }
+    }
+}
+
+@Composable private fun Dashboard(a:MainActivity,displayName:String){
     val light=LocalLight.current
     var metrics by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     LaunchedEffect(Unit){a.loadMetrics{metrics=it}}
@@ -409,7 +550,7 @@ private val LocalLight=compositionLocalOf{false}
     val hour=now.get(java.util.Calendar.HOUR_OF_DAY)
     val greeting=if(hour<12)"Good morning" else if(hour<17)"Good afternoon" else "Good evening"
     Text(greeting,color=if(light)Navy.copy(alpha=.75f)else WhiteIce.copy(alpha=.75f),style=MaterialTheme.typography.bodyLarge)
-    Text("Your workspace",color=if(light)Navy else WhiteIce,fontSize=30.sp,fontWeight=FontWeight.Bold)
+    Text(displayName.ifBlank{"Your workspace"},color=if(light)Navy else WhiteIce,fontSize=30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.SpaceBetween){
         Text(java.text.SimpleDateFormat("h:mm a",java.util.Locale.getDefault()).format(now.time),color=if(light)Navy else WhiteIce,fontSize=32.sp,fontWeight=FontWeight.Bold)
         Text(java.text.SimpleDateFormat("EEEE, d MMM",java.util.Locale.getDefault()).format(now.time),color=if(light)Navy.copy(alpha=.78f)else WhiteIce.copy(alpha=.78f),style=MaterialTheme.typography.bodySmall)
@@ -464,7 +605,8 @@ private val LocalLight=compositionLocalOf{false}
     Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("refresh")},modifier=Modifier.fillMaxWidth()){Text("Refresh master data")}
     OutlinedButton(onClick={a.action("sync")},modifier=Modifier.fillMaxWidth()){Text("Sync pending samples")}
 }
-@Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState){
+@Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState,displayName:String,onEditName:()->Unit){
+    Panel{Section("Profile");Text(displayName);TextButton(onClick=onEditName){Text("Edit name")}}
     if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
     SampleSyncPanel(a)
     Panel{Section("Appearance");Row(verticalAlignment=Alignment.CenterVertically){Text("Light theme",Modifier.weight(1f));Switch(checked=light,onCheckedChange={a.action("theme")})}
