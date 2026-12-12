@@ -8,7 +8,7 @@ function setup(){
   console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({ok:true,app:'Cloth O Fit',version:7,status:'API Connected'});}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:8,status:'API Connected'});}
 function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
 function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
 function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
@@ -84,7 +84,8 @@ function saveSample(p,q,ctx){
     let blob=null;
     if(bytes){
       const root=DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID'));
-      const photos=once(ctx,JSON.stringify(['photos',date,vendor]),()=>folder(folder(root,date),vendor));
+      const photoDate=once(ctx,JSON.stringify(['photoDate',date]),()=>folder(root,date));
+      const photos=once(ctx,JSON.stringify(['photos',date,division,vendor]),()=>folder(folder(photoDate,division),vendor));
       const prefix=dept.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80)||'product_'+hash(dept).slice(0,8);
       let photo=null,max=0;
       const inventory=once(ctx,'inventory:'+photos.getId(),()=>{
@@ -100,7 +101,21 @@ function saveSample(p,q,ctx){
       if(!photo){
         const legacy=root.getFilesByName(id+'.jpg');
         const name=prefix+' '+(max+1)+'.jpg';
-        if(legacy.hasNext()){photo=legacy.next();photo.setDescription('ClothOFit:'+id);photo.moveTo(photos);photo.setName(name);}
+        let existing=legacy.hasNext()?legacy.next():null;
+        // Recover only this sample's earlier photo on retry; leave unrelated historical files untouched.
+        if(!existing){
+          const oldFolders=photoDate.getFoldersByName(vendor);
+          while(oldFolders.hasNext()&&!existing){
+            const oldFolder=oldFolders.next();
+            if(oldFolder.getId()===photos.getId())continue;
+            const oldFiles=oldFolder.getFiles();
+            while(oldFiles.hasNext()){
+              const f=oldFiles.next();
+              if(f.getDescription()==='ClothOFit:'+id||f.getName()===id+'.jpg'){existing=f;break;}
+            }
+          }
+        }
+        if(existing){photo=existing;photo.setDescription('ClothOFit:'+id);photo.moveTo(photos);photo.setName(name);}
         else{photo=photos.createFile(Utilities.newBlob(bytes,'image/jpeg',id+'.jpg'));photo.setDescription('ClothOFit:'+id);photo.setName(name);}
       }
       if(photo.getName()===id+'.jpg')photo.setName(prefix+' '+(max+1)+'.jpg');
