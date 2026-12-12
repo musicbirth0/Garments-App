@@ -793,9 +793,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(opt.outWidth<=0||opt.outHeight<=0)throw new IOException("Invalid image");
                 opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>1600)opt.inSampleSize*=2;
                 opt.inJustDecodeBounds=false;
-                Bitmap result;try(InputStream in=getContentResolver().openInputStream(uri)){result=BitmapFactory.decodeStream(in,null,opt);}
-                if(result==null)throw new IOException("Invalid image");
-                runOnUiThread(()->{if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;photo=result;originalPhoto=result;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();});
+                Bitmap decodedPhoto;try(InputStream in=getContentResolver().openInputStream(uri)){decodedPhoto=BitmapFactory.decodeStream(in,null,opt);}
+                if(decodedPhoto==null)throw new IOException("Invalid image");
+                runOnUiThread(()->{if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;photo=decodedPhoto;originalPhoto=decodedPhoto;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();});
             }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&request==photoRequest)toast("Photo could not be opened");});}});
             return;
         }
