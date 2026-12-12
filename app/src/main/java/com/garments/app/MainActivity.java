@@ -828,9 +828,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private boolean matchesBg(int a,int[] colors){for(int b:colors){int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),bl=Color.blue(a)-Color.blue(b);if(r*r+g*g+bl*bl<3600)return true;}return false;}
     private class IconView extends View {
         final int kind,ink; final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-        IconView(int k,int c){super(MainActivity.this);kind=k;ink=c;setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        IconView(int k,int c){super(MainActivity.this);kind=k;ink=c;setLayerType(View.LAYER_TYPE_SOFTWARE,null);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
         private void line(Canvas c,float... a){Path p=new Path();p.moveTo(a[0],a[1]);for(int i=2;i<a.length;i+=2)p.lineTo(a[i],a[i+1]);c.drawPath(p,pen);}
-        @Override protected void onDraw(Canvas c){super.onDraw(c);c.save();c.scale(getWidth()/24f,getHeight()/24f);pen.setColor(ink);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(1.65f);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);
+        @Override protected void onDraw(Canvas c){super.onDraw(c);c.save();c.scale(getWidth()/24f,getHeight()/24f);pen.setColor(ink);pen.setShadowLayer(1.25f,.7f,1.4f,0x66303b50);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(1.65f);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);
             switch(kind){
             case 0:line(c,3,10,12,3,21,10);line(c,5,9,5,21,10,21,10,14,14,14,14,21,19,21,19,9);break;
             case 1:line(c,12,2,22,7,22,17,12,22,2,17,2,7,12,2,22,7);line(c,2,7,12,12,22,7);line(c,12,12,12,22);break;
