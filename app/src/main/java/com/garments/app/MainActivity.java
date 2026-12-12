@@ -23,6 +23,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final ExecutorService lookupIo=Executors.newSingleThreadExecutor();
     private final ExecutorService metricsIo=Executors.newSingleThreadExecutor();
+    private final ExecutorService sampleIo=Executors.newSingleThreadExecutor();
+    private final ExecutorService uploadIo=Executors.newSingleThreadExecutor();
+    private final ExecutorService pickerIo=Executors.newSingleThreadExecutor();
+    private volatile String sampleUploadStatus="Samples saved locally; ready to sync";
+    private final java.util.concurrent.atomic.AtomicLong preloadRevision=new java.util.concurrent.atomic.AtomicLong();
     private SQLiteDatabase db;
     private LinearLayout root, body;
     private TextView status;
@@ -153,8 +158,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         final double amount;
         try{amount=Double.parseDouble(price);if(!Double.isFinite(amount)||amount<0||selectedSizes.size()>50||selectedColours.size()>50||selectedSizes.size()*selectedColours.size()>200)throw new Exception();}
         catch(Exception e){toast("Enter a valid rate and maximum 200 combinations");done.accept(false);return;}
-        metricsIo.execute(()->{
-            boolean ok=false;String msg="Sample saved";
+        sampleIo.execute(()->{
+            boolean ok=false;String msg="Sample saved locally";
             File f=null;
             try{
                 JSONObject o=new JSONObject();String id=UUID.randomUUID().toString();
@@ -252,7 +257,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     // then serve all sample pickers without parsing rows or scanning the database.
     private static final String[] SAMPLE_FIELDS={"category1","category4","string_desc5","category5","string_desc1","string_desc4","string_desc3"};
     private final Map<String,List<String>> optionCache=new LinkedHashMap<String,List<String>>(32,.75f,true){
-        @Override protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>32;}
+        @Override protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>64;}
     };
     private final java.util.concurrent.atomic.AtomicLong itemGeneration=new java.util.concurrent.atomic.AtomicLong();
     private volatile boolean indexReady=false;
@@ -292,14 +297,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         synchronized(optionCache){if(generation==itemGeneration.get())optionCache.put(key,list);}return list;
     }
     public void loadEntryOptions(String f,String div,String sec,String dept,java.util.function.Consumer<List<String>> success,java.util.function.Consumer<String> failure){
-        lookupIo.execute(()->{try{List<String> list=entryOptions(f,div,sec,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->failure.accept(e.getMessage()));}});
+        List<String> ready=readyEntryOptions(f,div,sec,dept);if(ready!=null){success.accept(ready);return;}
+        pickerIo.execute(()->{try{List<String> list=entryOptions(f,div,sec,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->failure.accept(e.getMessage()));}});
     }
     public void preloadVendorSizes(String vendor){if(!vendor.isEmpty())lookupIo.execute(()->{try{entryOptions("vendor_size",vendor,"","");}catch(Exception ignored){}});}
-    public void preloadEntryOptions(String div,String sec,String dept){lookupIo.execute(()->{try{
+    public void preloadEntryOptions(String div,String sec,String dept){long rev=preloadRevision.incrementAndGet();lookupIo.execute(()->{try{
+        if(rev!=preloadRevision.get())return;
         entryOptions("division","","","");
         if(!div.isEmpty())entryOptions("section",div,"","");
         if(!sec.isEmpty()){entryOptions("vendor",div,sec,"");entryOptions("dept",div,sec,"");}
-        if(!dept.isEmpty())for(String f:new String[]{"category5","string_desc1","string_desc4","string_desc3"})entryOptions(f,div,sec,dept);
+        if(!dept.isEmpty())for(String f:new String[]{"category5","string_desc1","string_desc4","string_desc3"}){if(rev!=preloadRevision.get())return;entryOptions(f,div,sec,dept);}
     }catch(Exception ignored){}});}
     public Map<String,String> sampleDefaults(){Map<String,String> m=new HashMap<>();for(String f:new String[]{"division","section","vendor","dept"}){String v=sources.getString("entry_"+f,"");if(!v.isEmpty())m.put(f,v);}return m;}
     public void storeSampleDefaults(Map<String,String> m){android.content.SharedPreferences.Editor e=sources.edit();for(String f:new String[]{"division","section","vendor","dept"})e.putString("entry_"+f,m.getOrDefault(f,""));e.apply();}
@@ -341,7 +348,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
         db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,3)");
     }
-    private void ensureSampleIndex()throws Exception{
+    private synchronized void ensureSampleIndex()throws Exception{
         if(indexReady)return;
         if(persistentIndexReady()){indexReady=true;return;}
         db.beginTransactionNonExclusive();try{
@@ -554,16 +561,48 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         q.put("key",sources.getString("api_key",""));java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL(sources.getString("api_url","")).openConnection();
         conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json");byte[] data=q.toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(data.length);conn.setInstanceFollowRedirects(false);
         try{try(OutputStream out=conn.getOutputStream()){out.write(data);}int status=conn.getResponseCode();if(status==302||status==303){String loc=conn.getHeaderField("Location");java.net.URL target=new java.net.URL(loc);if(!target.getProtocol().equals("https")||!target.getHost().equals("script.googleusercontent.com"))throw new IOException("Unexpected redirect");conn.disconnect();conn=(java.net.HttpURLConnection)target.openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setInstanceFollowRedirects(false);}
-            try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1000000)throw new IOException("API response too large");}JSONObject r=new JSONObject(out.toString("UTF-8"));if(!r.optBoolean("ok"))throw new IOException(r.optString("error","API rejected request"));return r;}
+            int code=conn.getResponseCode();if(code<200||code>=300)throw new IOException("Backend HTTP "+code+" — check Apps Script deployment and permissions");try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1000000)throw new IOException("API response too large");}String response=out.toString("UTF-8").trim();if(!response.startsWith("{"))throw new IOException("Backend returned a webpage instead of JSON — check web app deployment");JSONObject r=new JSONObject(response);if(!r.optBoolean("ok"))throw new IOException(r.optString("error","API rejected request"));return r;}
         }finally{conn.disconnect();}
     }
+    public String sampleSyncStatus(){return sampleUploadStatus;}
+    public void retrySampleSync(){syncSamples();}
+    private boolean syncAgain=false;
+    private final Runnable retryUpload=()->syncSamples();
+    private int uploadFailures=0;
     private void syncSamples(){
-        if(syncing||!online()||sources.getString("api_url","").isEmpty())return;syncing=true;
-        io.execute(()->{String message="Samples synchronized";try{List<Long> ids=new ArrayList<>();List<JSONObject> entries=new ArrayList<>();try(Cursor c=db.rawQuery("SELECT id,data FROM samples ORDER BY id",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));if(!o.optBoolean("synced")&&o.has("id")){ids.add(c.getLong(0));entries.add(o);}}}
-            for(int i=0;i<ids.size();i++){JSONObject o=entries.get(i);File f=new File(o.getString("Photo"));byte[] bytes;try(InputStream in=new FileInputStream(f);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);bytes=out.toByteArray();}
-                JSONObject payload=new JSONObject(o.toString());payload.remove("Photo");payload.remove("synced");JSONObject q=new JSONObject().put("action","sample").put("sample",payload).put("photo",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP));JSONObject r=api(q);if(!o.getString("id").equals(r.optString("id"))||r.optInt("rows")!=o.getJSONArray("sizes").length()*o.getJSONArray("colors").length())throw new IOException("Incomplete upload");
-                o.put("synced",true);ContentValues cv=new ContentValues();cv.put("data",o.toString());db.update("samples",cv,"id=?",new String[]{String.valueOf(ids.get(i))});}
-        }catch(Exception e){message="Sync pending: "+e.getMessage();}final String msg=message;runOnUiThread(()->{syncing=false;if(isDestroyed())return;if(page.equals("Samples")||page.equals("Home")||page.equals("Masters"))show(page);if(!entriesQuiet(msg))toast(msg);});});
+        if(syncing){syncAgain=true;return;}
+        if(sources.getString("api_url","").isEmpty()){sampleUploadStatus="Pending — configure backend connection";return;}
+        if(!online()){sampleUploadStatus="Pending — waiting for network";return;}
+        syncing=true;syncAgain=false;refreshTimer.removeCallbacks(retryUpload);
+        uploadIo.execute(()->{
+            String firstError="";int uploaded=0,remaining=0;
+            try{
+                List<Long> ids=new ArrayList<>();List<JSONObject> entries=new ArrayList<>();
+                try(Cursor c=db.rawQuery("SELECT id,data FROM samples ORDER BY id",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));if(!o.optBoolean("synced")&&o.has("id")){ids.add(c.getLong(0));entries.add(o);}}}
+                remaining=ids.size();
+                for(int i=0;i<ids.size();i++){
+                    JSONObject o=entries.get(i);
+                    sampleUploadStatus="Uploading "+(i+1)+" of "+ids.size()+" · "+o.optString("Design");
+                    try{
+                        File f=new File(o.getString("Photo"));byte[] bytes;
+                        try(InputStream in=new FileInputStream(f);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[16384];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);bytes=out.toByteArray();}
+                        JSONObject payload=new JSONObject(o.toString());payload.remove("Photo");payload.remove("synced");
+                        JSONObject q=new JSONObject().put("action","sample").put("sample",payload).put("photo",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP));
+                        JSONObject r=api(q);
+                        if(!o.getString("id").equals(r.optString("id"))||r.optInt("rows")!=o.getJSONArray("sizes").length()*o.getJSONArray("colors").length())throw new IOException("Server did not confirm all sample rows");
+                        o.put("synced",true);ContentValues cv=new ContentValues();cv.put("data",o.toString());db.update("samples",cv,"id=?",new String[]{String.valueOf(ids.get(i))});
+                        uploaded++;remaining--;
+                    }catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
+                }
+            }catch(Exception e){firstError=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
+            final String error=firstError;final int count=uploaded,left=remaining;
+            runOnUiThread(()->{
+                syncing=false;if(isDestroyed())return;
+                if(error.isEmpty()){uploadFailures=0;sampleUploadStatus="All samples synced"+(count>0?" · "+count+" uploaded":"");}
+                else{sampleUploadStatus=left+" pending · "+error;uploadFailures=Math.min(6,uploadFailures+1);refreshTimer.postDelayed(retryUpload,Math.min(300000L,15000L*(1L<<uploadFailures)));}
+                if(syncAgain&&error.isEmpty()){syncAgain=false;syncSamples();}
+            });
+        });
     }
     private boolean entriesQuiet(String msg){return msg.equals("Samples synchronized");}
     private void samples(){
@@ -698,7 +737,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(cm==null)return false;
         android.net.Network n=cm.getActiveNetwork();
         android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
-        return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
     }
     private void refreshMasters(boolean manual){
         if(refreshing)return;
@@ -796,5 +835,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();uploadIo.shutdown();pickerIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }

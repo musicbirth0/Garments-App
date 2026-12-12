@@ -8,7 +8,7 @@ function setup(){
   console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({ok:true,app:'Cloth O Fit',version:3,status:'API Connected'});}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:4,status:'API Connected'});}
 function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
 function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
 function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
@@ -63,19 +63,31 @@ function saveSample(p,q){
     const photos=DriveApp.getFolderById(p.getProperty('PHOTO_FOLDER_ID')),found=photos.getFilesByName(id+'.jpg');
     const photo=found.hasNext()?found.next():photos.createFile(Utilities.newBlob(bytes,'image/jpeg',id+'.jpg'));
     const blob=photo.getBlob();let total=0;
+    const last=sh.getLastRow(),keys=last>=5?sh.getRange(5,1,last-4,1).getDisplayValues():[];
+    const lookup=new Map(keys.map((r,i)=>[r[0],i+5]));
+    const images=new Set(sh.getImages().filter(im=>im.getAnchorCell().getColumn()===2).map(im=>im.getAnchorCell().getRow()));
+    const additions=[],targets=[];let next=Math.max(5,last+1);
+    const hasContext=!!(s.Division||s.Section);
+    if(hasContext)sh.getRange('L4:M4').setValues([['Division','Section']]).setBackground('#7542a2').setFontColor('#ffffff').setFontWeight('bold');
     for(const colour of colors)for(const size of sizes){
       const key=id+'|'+hash(JSON.stringify([size,colour])).slice(0,24);
-      const hit=sh.getRange('A:A').createTextFinder(key).matchEntireCell(true).findNext();
-      const row=hit?hit.getRow():Math.max(5,sh.getLastRow()+1);
-      if(row>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),Math.max(50,row-sh.getMaxRows()));
-      if(!hit){
-        sh.getRange(row,1,1,11).setValues([[key,'',safe(dept),safe(s.category1??s.Cat1),safe(size),safe(colour),safe(s.category5??s.cat5),safe(s.string_desc1??s.Des2),safe(s.string_desc4??s.Des4),safe(s.string_desc3??s.des3),rate]]);
-        sh.getRange(row,3,1,8).setNumberFormat('@');
-        if(s.Division||s.Section){sh.getRange('L4:M4').setValues([['Division','Section']]).setBackground('#7542a2').setFontColor('#ffffff').setFontWeight('bold');sh.getRange(row,12,1,2).setNumberFormat('@').setValues([[safe(s.Division),safe(s.Section)]]);}
-      }
-      const existing=sh.getImages().some(im=>im.getAnchorCell().getRow()===row&&im.getAnchorCell().getColumn()===2);
-      if(!existing){const im=sh.insertImage(blob,2,row);const w=im.getWidth(),h=im.getHeight(),scale=Math.min(175/Math.max(1,w),155/Math.max(1,h));im.setWidth(Math.max(1,Math.round(w*scale))).setHeight(Math.max(1,Math.round(h*scale))).setAnchorCellXOffset(5).setAnchorCellYOffset(5);}
-      sh.setRowHeight(row,170);sh.getRange(row,2,1,10).setVerticalAlignment('middle').setWrap(true).setBorder(true,true,true,true,true,true,'#ddd1e8',SpreadsheetApp.BorderStyle.SOLID);sh.getRange(row,11).setNumberFormat('0.00');total++;
+      let row=lookup.get(key);
+      if(!row){row=next++;const data=[key,'',safe(dept),safe(s.category1??s.Cat1),safe(size),safe(colour),safe(s.category5??s.cat5),safe(s.string_desc1??s.Des2),safe(s.string_desc4??s.Des4),safe(s.string_desc3??s.des3),rate];if(hasContext)data.push(safe(s.Division),safe(s.Section));additions.push(data);}
+      targets.push(row);
+    }
+    if(next-1>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),Math.max(50,next-1-sh.getMaxRows()));
+    if(additions.length){
+      const first=next-additions.length;
+      sh.getRange(first,3,additions.length,8).setNumberFormat('@');
+      if(hasContext)sh.getRange(first,12,additions.length,2).setNumberFormat('@');
+      sh.getRange(first,1,additions.length,hasContext?13:11).setValues(additions);
+      sh.setRowHeights(first,additions.length,170);
+      sh.getRange(first,2,additions.length,hasContext?12:10).setVerticalAlignment('middle').setWrap(true).setBorder(true,true,true,true,true,true,'#ddd1e8',SpreadsheetApp.BorderStyle.SOLID);
+      sh.getRange(first,11,additions.length,1).setNumberFormat('0.00');
+    }
+    for(const row of targets){
+      if(!images.has(row)){const im=sh.insertImage(blob,2,row);const w=im.getWidth(),h=im.getHeight(),scale=Math.min(175/Math.max(1,w),155/Math.max(1,h));im.setWidth(Math.max(1,Math.round(w*scale))).setHeight(Math.max(1,Math.round(h*scale))).setAnchorCellXOffset(5).setAnchorCellYOffset(5);}
+      total++;
     }
     SpreadsheetApp.flush();return {ok:true,id:id,rows:total,workbook:ss.getId(),sheet:sh.getName()};
   }finally{lock.releaseLock();}
@@ -87,5 +99,5 @@ function doPost(e){
     if(q.action==='masters')return json({ok:true,masters:masters(p)});
     if(q.action==='sample')return json(saveSample(p,q));
     return json({ok:false,error:'Unknown action'});
-  }catch(err){console.error(String(err));return json({ok:false,error:'Request failed; check input, execution log and quotas'});}
+  }catch(err){console.error(String(err));const m=String(err);const reason=/permission|access|authoriz/i.test(m)?'Backend permission denied — check Drive and Sheets authorization':/quota|limit|too many|timeout|lock/i.test(m)?'Backend busy or quota exceeded — retry shortly':/Invalid |Select |Maximum |JPEG |Compressed /i.test(m)?'Sample validation failed — check fields and photo':/duplicate|identity conflict/i.test(m)?'Backend folder or sheet identity conflict — check duplicate names':'Backend save failed — inspect Apps Script Executions log';return json({ok:false,error:reason});}
 }

@@ -375,6 +375,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 @Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState){
     if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
+    SampleSyncPanel(a)
     Panel{Section("Appearance");Row(verticalAlignment=Alignment.CenterVertically){Text("Light theme",Modifier.weight(1f));Switch(checked=light,onCheckedChange={a.action("theme")})}
         Section("Navigation transition")
         var chosen by remember{mutableStateOf(a.transitionName())}
@@ -388,6 +389,11 @@ private val LocalLight=compositionLocalOf{false}
     }
     Panel{Section("Device setup");Action("Scan setup QR","Configure another device",Icons.Default.Add){a.action("setup")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
     Panel{Section("App updates");Text(a.versionLabel());Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")}}
+}
+@Composable private fun SampleSyncPanel(a:MainActivity){
+    var status by remember{mutableStateOf(a.sampleSyncStatus())}
+    LaunchedEffect(Unit){while(true){status=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
+    Panel{Section("Sample upload");Text(status,style=MaterialTheme.typography.bodySmall);OutlinedButton(onClick={a.retrySampleSync();status=a.sampleSyncStatus()},modifier=Modifier.fillMaxWidth()){Text("Sync pending samples")}}
 }
 private data class Field(val title:String,val key:String,val multi:Boolean=false,val custom:Boolean=false)
 private val fields=listOf(Field("Division","division"),Field("Section","section"),Field("Vendor","vendor",custom=true),Field("Product","dept"),Field("Size","category4",true,true),Field("Colour","string_desc5",true,true),Field("Style 1","category5",custom=true),Field("Style 2","string_desc1",custom=true),Field("Neck","string_desc4",custom=true),Field("Fabric","string_desc3",custom=true))
@@ -422,12 +428,15 @@ private fun sizeRank(x:String):Int{
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Text("Create sample",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=if(LocalLight.current)Navy else WhiteIce)
         Text("Selections retained for your next item",style=MaterialTheme.typography.bodySmall,color=if(LocalLight.current)Navy else WhiteIce)
+        var upload by remember{mutableStateOf(a.sampleSyncStatus())}
+        LaunchedEffect(Unit){while(true){upload=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
+        Text(upload,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
         Panel{
             Section("01 · Common selections")
             @Composable fun SelectBox(f:Field,m:Modifier=Modifier){
                 val selected=if(f.key=="category4")sizes else colours
                 val shown=if(f.multi)selected.joinToString(", ") else values[f.key].orEmpty()
-                Surface(modifier=m.tabShadow(12),shape=RoundedCornerShape(12.dp),color=sampleSurface(),contentColor=MaterialTheme.colorScheme.onSurface,border=sampleBorder(),onClick={picker=f},enabled=enabled(f)){
+                Surface(modifier=m,shape=RoundedCornerShape(12.dp),color=sampleSurface(),contentColor=MaterialTheme.colorScheme.onSurface,border=sampleBorder(),onClick={picker=f},enabled=enabled(f)){
                     Column(Modifier.padding(12.dp)){
                         Text(f.title,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                         Row(verticalAlignment=Alignment.CenterVertically){Text(shown.ifEmpty{"Select"},Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis);Icon(Icons.Default.ArrowDropDown,null)}
@@ -470,24 +479,26 @@ private fun sizeRank(x:String):Int{
     val cached=remember(f.key,division,section,dept,vendor){fixed?:a.readyEntryOptions(lookupField,lookupDiv,section,dept)}
     var options by remember{mutableStateOf<List<String>>(cached?:emptyList())}
     var loading by remember{mutableStateOf(cached==null)}
-    var error by remember{mutableStateOf("")};var query by remember{mutableStateOf("")};var adding by remember{mutableStateOf(false)};var newValue by remember{mutableStateOf("")}
+    var error by remember{mutableStateOf("")};var query by remember{mutableStateOf("")};var retry by remember{mutableStateOf(0)}
     val selected=remember{mutableStateListOf<String>().apply{addAll(initial)}}
-    LaunchedEffect(f.key,vendor){if(cached==null)a.loadEntryOptions(lookupField,lookupDiv,section,dept,{options=it;loading=false},{error=it;loading=false})}
-    val filtered=remember(options,query){val matches=options.filter{it.contains(query,true)};if(f.key=="category4")matches.sortedWith(compareBy<String>{sizeRank(it)}.thenBy{it.lowercase()})else matches}
+    LaunchedEffect(f.key,vendor,retry){if(cached==null||retry>0){loading=true;error="";a.loadEntryOptions(lookupField,lookupDiv,section,dept,{options=it;loading=false},{error=it;loading=false})}}
+    val ordered=remember(options){if(f.key=="category4")options.sortedWith(compareBy<String>{sizeRank(it)}.thenBy{it.lowercase()})else options}
+    val filtered=remember(ordered,query){if(query.isBlank())ordered else ordered.filter{it.contains(query,true)}}
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));if(f.custom)IconButton(onClick={adding=!adding;newValue=""}){Icon(Icons.Default.Add,"Add new "+f.title)}}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))}
             OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth())
-            if(adding){
-                OutlinedTextField(value=newValue,onValueChange={newValue=it},label={Text(if(f.key=="string_desc5")"Colour name or number of colours" else "New "+f.title)},singleLine=true,modifier=Modifier.fillMaxWidth())
-                Button(enabled=newValue.isNotBlank(),onClick={
-                    val raw=newValue.trim()
-                    val x=if(f.key=="category4")when(raw.uppercase()){"XXL","2XL"->"XXL/2XL";"XXXL","3XL"->"XXXL/3XL";else->raw}else raw
-                    if(f.multi){if(f.key=="string_desc5"&&x.all{it.isDigit()}){selected.clear();selected.add(x)}else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};if(selected.none{it.equals(x,true)})selected.add(x)};if(options.none{it.equals(x,true)})options=options+x;adding=false;newValue=""}
-                    else onSingle(x)
-                }){Text("Add")}
-            }
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error) else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Use + to add a size." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
+            val raw=query.trim()
+            val canAdd=f.custom&&!loading&&error.isEmpty()&&raw.isNotEmpty()&&raw.length<=200&&options.none{it.equals(raw,true)}&&selected.none{it.equals(raw,true)}&&(f.key!="string_desc5"||!raw.all{it.isDigit()}||(raw.toIntOrNull()?:0)>0)
+            if(canAdd)TextButton(onClick={
+                val x=raw
+                if(f.multi){
+                    if(f.key=="string_desc5"&&x.all{it.isDigit()}){selected.clear();selected.add(x)}
+                    else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}
+                    options=options+x;query=""
+                }else onSingle(x)
+            },modifier=Modifier.fillMaxWidth()){Text("Add new: "+raw,modifier=Modifier.weight(1f))}
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp)){
                 items(filtered){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
                     Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Text(x,Modifier.weight(1f));if(f.multi)Checkbox(checked=x in selected,onCheckedChange=null)else Icon(Icons.Default.KeyboardArrowRight,null)}
