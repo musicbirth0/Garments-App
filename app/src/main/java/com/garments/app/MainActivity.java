@@ -74,9 +74,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         GradientDrawable d=new GradientDrawable();if(!light&&fill==surface()){d.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);d.setColors(new int[]{0xffe0e4ee,0xffc8ceda});}else d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
     private android.graphics.drawable.Drawable glass(boolean accent){
-        if(accent||light)return accent?panel(TEAL,0,13):panel(surface(),outline(),16);
+        if(accent)return panel(TEAL,0,13);
         GradientDrawable base=panel(surface(),outline(),16);
-        GradientDrawable shine=new GradientDrawable();shine.setColor(0xd9ffffff);shine.setCornerRadius(dp(3));
+        GradientDrawable shine=new GradientDrawable();shine.setColor(light?0xffffffff:0xd9ffffff);shine.setCornerRadius(dp(3));
         android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{base,shine});
         layers.setLayerGravity(1,Gravity.TOP|Gravity.FILL_HORIZONTAL);layers.setLayerHeight(1,dp(3));layers.setLayerInset(1,dp(9),dp(4),dp(9),0);
         return layers;
@@ -92,7 +92,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
     private void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
     private Button button(String s,Runnable a){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(light?WHITE:0xff302c38);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(ripple(surface(),outline(),12));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setStateListAnimator(null);b.setElevation(dp(3));b.setOnTouchListener((v,event)->{int action=event.getActionMasked();if(action==android.view.MotionEvent.ACTION_DOWN||action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){float tapScale=action==android.view.MotionEvent.ACTION_DOWN?.97f:1f;v.animate().cancel();v.animate().scaleX(tapScale).scaleY(tapScale).setDuration(70).setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();}return false;});b.setOnClickListener(v->a.run());return b;}
-    private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.setElevation(dp(light?4:7));TextView cardTitle=heading(title,18);if(!light)cardTitle.setTextColor(0xff302c38);c.addView(cardTitle);TextView detail=label(subtitle,13,light?MUTED:0xff48424a);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
+    private LinearLayout card(String title,String subtitle){LinearLayout c=vertical();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(glass(false));c.setElevation(dp(light?5:7));TextView cardTitle=heading(title,18);if(!light)cardTitle.setTextColor(0xff302c38);c.addView(cardTitle);TextView detail=label(subtitle,13,light?MUTED:0xff48424a);detail.setLineSpacing(dp(3),1);add(c,detail,6);add(body,c,12);return c;}
     private void show(String p){
         dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;
         scanCode=null;scanLookup=null;status=null;

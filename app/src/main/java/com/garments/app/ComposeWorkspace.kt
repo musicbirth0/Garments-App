@@ -102,21 +102,25 @@ private val BubbleInk=Color(0xFF302C38)
 private val BubbleRim=Color(0xFFF0F3FA)
 private val BubbleGradient=Brush.verticalGradient(listOf(Color(0xFFE0E4EE),Color(0xFFC8CEDA)))
 @Composable private fun Modifier.bubble(radius:Int):Modifier{
-    if(LocalLight.current)return this
+    if(LocalLight.current)return this.tabShadow(radius)
     val shape=RoundedCornerShape(radius.dp)
     return this.shadow(7.dp,shape,clip=false,ambientColor=Color.Black,spotColor=Color.Black).pearlBubble(radius)
 }
-private fun Modifier.pearlBubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(BubbleGradient).drawWithCache{
-    val inset= minOf(8.dp.toPx(),size.width*.12f)
+private fun Modifier.topShine(radius:Int,light:Boolean):Modifier=this.drawWithCache{
+    val inset=minOf(10.dp.toPx(),size.width*.12f)
     val highlightHeight=minOf(3.dp.toPx(),size.height*.09f)
-    val top=minOf(4.dp.toPx(),size.height*.10f)
+    val top=minOf(5.dp.toPx(),size.height*.10f)
     val highlightWidth=(size.width-inset*2).coerceAtLeast(0f)
     onDrawWithContent{
         drawContent()
-        if(highlightWidth>0f)drawRoundRect(Color.White.copy(alpha=.82f),topLeft=Offset(inset,top),size=androidx.compose.ui.geometry.Size(highlightWidth,highlightHeight),cornerRadius=androidx.compose.ui.geometry.CornerRadius(highlightHeight/2))
+        if(highlightWidth>0f){
+            if(light)drawRoundRect(Color(0xFFAC9DB6).copy(alpha=.22f),topLeft=Offset(inset,top+1.dp.toPx()),size=androidx.compose.ui.geometry.Size(highlightWidth,highlightHeight),cornerRadius=androidx.compose.ui.geometry.CornerRadius(highlightHeight/2))
+            drawRoundRect(Color.White.copy(alpha=if(light).98f else .82f),topLeft=Offset(inset,top),size=androidx.compose.ui.geometry.Size(highlightWidth,highlightHeight),cornerRadius=androidx.compose.ui.geometry.CornerRadius(highlightHeight/2))
+        }
     }
 }
-@Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this else this.pearlBubble(radius)
+private fun Modifier.pearlBubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(BubbleGradient).topShine(radius,false)
+@Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this.topShine(radius,true) else this.pearlBubble(radius)
 @Composable private fun BubbleContent(content:@Composable ()->Unit){
     if(LocalLight.current)content()
     else MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF3B4962),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFB9C5D9),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))){
@@ -126,9 +130,9 @@ private fun Modifier.pearlBubble(radius:Int):Modifier=this.clip(RoundedCornerSha
 @Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFF8F2F4).copy(alpha=.90f)else Color(0xFFE7EBF3)
 @Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFDED5E3)else Color(0xFF9AA5B8))
 @Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=sampleSurface(),contentColor=if(LocalLight.current)MaterialTheme.colorScheme.onSurface else BubbleInk)
-@Composable private fun tabElevation()=if(LocalLight.current)3.dp else 5.dp
+@Composable private fun tabElevation()=if(LocalLight.current)5.dp else 5.dp
 @Composable private fun tabShadowColor()=if(LocalLight.current)Color(0xFF64596E).copy(alpha=.45f)else Color.Black.copy(alpha=.85f)
-@Composable private fun Modifier.tabShadow(radius:Int=14):Modifier=shadow(tabElevation(),RoundedCornerShape(radius.dp),clip=false,ambientColor=tabShadowColor(),spotColor=tabShadowColor())
+@Composable private fun Modifier.tabShadow(radius:Int=14):Modifier=shadow(tabElevation(),RoundedCornerShape(radius.dp),clip=false,ambientColor=tabShadowColor(),spotColor=tabShadowColor()).then(if(LocalLight.current)Modifier.topShine(radius,true)else Modifier)
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
 private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("Barcode","Scan",Icons.Default.Search),Nav("Samples","Samples",Icons.Default.List),Nav("Masters","Masters",Icons.Default.Refresh),Nav("More","More",Icons.Default.Settings))
 
@@ -325,7 +329,7 @@ private val LocalLight=compositionLocalOf{false}
         val cell=(maxWidth-8.dp)/5
         val popupWidth=76.dp
         val x=animateFloatAsState(preview.toFloat(),tween(85,easing=MotionEase),label="preview position")
-        Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.shadow(5.dp,RoundedCornerShape(17.dp))else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
+        Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.tabShadow(17)else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
             Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){NavArtwork(preview,if(light)accents[preview]else BubbleInk);Spacer(Modifier.height(4.dp));Text(navs[preview].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(light)accents[preview]else BubbleInk)}
         }
     }
