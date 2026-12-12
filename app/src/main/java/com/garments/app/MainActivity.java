@@ -24,6 +24,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private final ExecutorService lookupIo=Executors.newSingleThreadExecutor();
     private final ExecutorService metricsIo=Executors.newSingleThreadExecutor();
     private final ExecutorService sampleIo=Executors.newSingleThreadExecutor();
+    private final ExecutorService imageIo=Executors.newSingleThreadExecutor();
+    private int photoRequest=0;
     private final ExecutorService uploadIo=Executors.newSingleThreadExecutor();
     private final ExecutorService pickerIo=Executors.newSingleThreadExecutor();
     private volatile String sampleUploadStatus="Samples saved locally; ready to sync";
@@ -132,8 +134,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         scanCode=null;scanLookup=null;status=null;
         ComposeWorkspace.mount(this,p,light);
     }
-    public void navigate(String p){show(p);}
-    public void navigateFromRibbon(String p){dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
+    public void navigate(String p){if(!page.equals(p))show(p);}
+    public void navigateFromRibbon(String p){if(page.equals(p))return;dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
     public String metric(String table){return number(table.equals("pending")?pending():count(table));}
     public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){metricsIo.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
     public String masterStatus(int req){return refreshLabel(req);}
@@ -178,13 +180,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         lookupIo.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
     }
     public void beginComposeSample(){
-        formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();photo=null;originalPhoto=null;photoView=null;
+        photoRequest++;formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();photo=null;originalPhoto=null;photoView=null;
     }
     private Runnable composePhotoChanged;
     public void watchPhoto(Runnable callback){composePhotoChanged=callback;}
     public Bitmap currentPhoto(){return photo;}
-    public void removeComposePhoto(){photo=null;originalPhoto=null;if(composePhotoChanged!=null)composePhotoChanged.run();}
+    public void removeComposePhoto(){photoRequest++;photo=null;originalPhoto=null;if(composePhotoChanged!=null)composePhotoChanged.run();}
     public void captureComposePhoto(boolean gallery){
+        photoRequest++;
         if(gallery){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}
         else try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}
     }
@@ -753,6 +756,26 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });
     }
     private boolean entriesQuiet(String msg){return msg.equals("Samples synchronized");}
+    public void loadSamplePage(long before,java.util.function.Consumer<List<Map<String,String>>> done,java.util.function.Consumer<String> failed){
+        metricsIo.execute(()->{try{
+            List<Map<String,String>> list=new ArrayList<>();
+            String sql=before>0?"SELECT id,data FROM samples WHERE id<? ORDER BY id DESC LIMIT 30":"SELECT id,data FROM samples ORDER BY id DESC LIMIT 30";
+            try(Cursor c=db.rawQuery(sql,before>0?new String[]{Long.toString(before)}:null)){
+                while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));Map<String,String> row=new HashMap<>();
+                    row.put("localId",Long.toString(c.getLong(0)));for(String key:new String[]{"Design","Vendor","Brand","Category","Rate","Photo"})row.put(key,o.optString(key,""));
+                    row.put("status",o.optBoolean("synced")?"Synced":o.has("id")?"Pending":"Legacy local sample");list.add(row);
+                }
+            }
+            runOnUiThread(()->{if(!isDestroyed())done.accept(list);});
+        }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failed.accept("Could not load samples");});}});
+    }
+    public Bitmap libraryThumbnail(String path){
+        if(path==null||path.isEmpty())return null;
+        BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeFile(path,opt);
+        if(opt.outWidth<=0||opt.outHeight<=0)return null;
+        opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2;
+        opt.inJustDecodeBounds=false;return BitmapFactory.decodeFile(path,opt);
+    }
     private void samples(){
         add(body,secondary("+ Add New Sample",()->show("New Sample")),10);
         try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC LIMIT 200",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));LinearLayout v=card(o.optString("Design"),o.optString("Vendor")+" • "+o.optString("Category")+" • ₹"+o.optString("Rate")+" • "+(o.optBoolean("synced")?"Synced":o.has("id")?"Pending":"Legacy local sample"));if(!o.optString("Photo","").isEmpty()){ImageView im=new ImageView(this);im.setAdjustViewBounds(true);im.setMaxHeight(dp(150));im.setImageURI(Uri.fromFile(new File(o.optString("Photo"))));add(v,im,8);}}}catch(Exception e){toast(e.getMessage());}
@@ -762,7 +785,20 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         com.google.zxing.integration.android.IntentResult scan=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(req,result,data);
         if(scan!=null){if(setupScan){setupScan=false;if(scan.getContents()!=null)applySetup(scan.getContents());return;}if(scanResult!=null){scanResult.accept(scan.getContents()==null?"":scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
-        if(req==104&&data.getData()!=null){try(InputStream in=getContentResolver().openInputStream(data.getData())){photo=BitmapFactory.decodeStream(in);if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}catch(Exception e){toast("Photo could not be opened");}return;}
+        if(req==104&&data.getData()!=null){
+            Uri uri=data.getData();int request=++photoRequest,generation=formGeneration;
+            imageIo.execute(()->{try{
+                BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+                try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opt);}
+                if(opt.outWidth<=0||opt.outHeight<=0)throw new IOException("Invalid image");
+                opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>1600)opt.inSampleSize*=2;
+                opt.inJustDecodeBounds=false;
+                Bitmap result;try(InputStream in=getContentResolver().openInputStream(uri)){result=BitmapFactory.decodeStream(in,null,opt);}
+                if(result==null)throw new IOException("Invalid image");
+                runOnUiThread(()->{if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;photo=result;originalPhoto=result;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();});
+            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&request==photoRequest)toast("Photo could not be opened");});}});
+            return;
+        }
         if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}return;}
         if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
@@ -899,7 +935,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
         io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
     }
-    private void progress(int value,String message,boolean active,boolean failed){
+    private long lastProgressPost=0;
+    private synchronized void progress(int value,String message,boolean active,boolean failed){
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(active&&!failed&&value>0&&value<100&&now-lastProgressPost<180)return;
+        lastProgressPost=now;
         runOnUiThread(()->{if(!isDestroyed())ComposeWorkspace.syncProgress(this,value,message,active,failed);});
     }
     private void refreshRemote(boolean manual){
@@ -955,16 +995,20 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
-            if(w==0)photo=originalPhoto;
-            else if(w==3){Matrix m=new Matrix();m.postRotate(90);photo=Bitmap.createBitmap(photo,0,0,photo.getWidth(),photo.getHeight(),m,true);}
-            else photo=replaceEdgeBackground(originalPhoto,w==1?Color.WHITE:0xff231b2b);
-            if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();
+            final Bitmap original=originalPhoto,current=photo;final int request=++photoRequest,generation=formGeneration;
+            imageIo.execute(()->{try{
+                Bitmap result;
+                if(w==0)result=original;
+                else if(w==3){Matrix m=new Matrix();m.postRotate(90);result=Bitmap.createBitmap(current,0,0,current.getWidth(),current.getHeight(),m,true);}
+                else result=replaceEdgeBackground(original,w==1?Color.WHITE:0xff231b2b);
+                runOnUiThread(()->{if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;photo=result;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();});
+            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&request==photoRequest)toast("Could not edit photo");});}});
         }).show();
     }
     private Bitmap replaceEdgeBackground(Bitmap src,int bg){
         int w=src.getWidth(),h=src.getHeight(),n=w*h;int[] pix=new int[n];src.getPixels(pix,0,w,0,0,w,h);boolean[] seen=new boolean[n];int[] q=new int[n];int head=0,tail=0;int[] corners={pix[0],pix[w-1],pix[n-w],pix[n-1]};
         for(int i=0;i<n;i++){if(i<w||i>=n-w||i%w==0||i%w==w-1){if(matchesBg(pix[i],corners)){seen[i]=true;q[tail++]=i;}}}
-        while(head<tail){int i=q[head++];pix[i]=bg;int[] neighbors={i%w>0?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w};for(int j:neighbors)if(j>=0&&j<n&&!seen[j]&&matchesBg(pix[j],corners)){seen[j]=true;q[tail++]=j;}}
+        while(head<tail){int i=q[head++];pix[i]=bg;for(int d=0;d<4;d++){int j=d==0?(i%w>0?i-1:-1):d==1?(i%w<w-1?i+1:-1):d==2?i-w:i+w;if(j>=0&&j<n&&!seen[j]&&matchesBg(pix[j],corners)){seen[j]=true;q[tail++]=j;}}}
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);out.setPixels(pix,0,w,0,0,w,h);return out;
     }
     private boolean matchesBg(int a,int[] colors){for(int b:colors){int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),bl=Color.blue(a)-Color.blue(b);if(r*r+g*g+bl*bl<3600)return true;}return false;}
@@ -985,5 +1029,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);super.onPause();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }

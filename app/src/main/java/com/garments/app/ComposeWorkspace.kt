@@ -335,7 +335,7 @@ private val LocalLight=compositionLocalOf{false}
                     when(page){
                         "New Sample"->SampleForm(a,frame)
                         "Barcode"->BarcodeWorkspace(a,frame,sync.active)
-                        "Samples"->Column(frame.verticalScroll(rememberScrollState())){key(light){AndroidView(factory={a.legacyContent(page)},modifier=Modifier.fillMaxWidth())}}
+                        "Samples"->SampleLibrary(a,frame)
                         else->Column(frame.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                             when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync,displayName){editName=true}}
                         }
@@ -511,8 +511,9 @@ private val LocalLight=compositionLocalOf{false}
 }
 
 // Animated aperture drawn with simple polygons; no camera preview or bitmap while idle.
-@Composable private fun ApertureArtwork(open:Float,modifier:Modifier=Modifier){
+@Composable private fun ApertureArtwork(openState:()->Float,modifier:Modifier=Modifier){
     Canvas(modifier){
+        val open=openState()
         val r=size.minDimension*.43f;val c=center
         drawCircle(Color(0xFF949CAC),r*1.12f)
         drawCircle(Color(0xFFF2F4F8),r*1.08f,style=Stroke(1.5.dp.toPx()))
@@ -647,7 +648,7 @@ private val LocalLight=compositionLocalOf{false}
                         }
                     }else{
                         Column(Modifier.fillMaxSize().clickable(enabled=!scanning){requestScanner()}.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                            ApertureArtwork(aperture.value,Modifier.size(140.dp).graphicsLayer{val scale=1f+lensZoom.value*(maxOf(this@BoxWithConstraints.maxWidth.value,218f)/140f*1.8f-1f);scaleX=scale;scaleY=scale;translationY=lensZoom.value*15.dp.toPx()})
+                            ApertureArtwork({aperture.value},Modifier.size(140.dp).graphicsLayer{val scale=1f+lensZoom.value*(maxOf(this@BoxWithConstraints.maxWidth.value,218f)/140f*1.8f-1f);scaleX=scale;scaleY=scale;translationY=lensZoom.value*15.dp.toPx()})
                             Text(if(scanning) " " else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk,modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
                             Text(if(scanning)" " else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk,modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
                         }
@@ -681,7 +682,7 @@ private val LocalLight=compositionLocalOf{false}
                 detail.forEach{(name,value)->if(name!="_lookup_code"){Row(Modifier.fillMaxWidth().padding(vertical=3.dp)){Text(name.replace('_',' '),Modifier.weight(1f),fontSize=12.sp);Text(value,Modifier.weight(1.2f),fontSize=13.sp,fontWeight=FontWeight.Medium)}}}
             }
         }}
-        if(selected==null)items(rows.take(200)){row->
+        if(selected==null)items(rows.take(200),key={it["_lookup_code"].orEmpty()}){row->
             Panel{
                 Surface(onClick={selected=row},color=Color.Transparent,contentColor=BubbleInk,modifier=Modifier.fillMaxWidth()){
                     Column(Modifier.padding(6.dp)){
@@ -816,6 +817,57 @@ private val LocalLight=compositionLocalOf{false}
     Panel{Section("Device setup");Action("Scan setup QR","Configure another device",Icons.Default.Add){a.action("setup")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
     Panel{Section("App updates");Text(a.versionLabel());Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")}}
 }
+
+@Composable private fun InlineUploadStatus(a:MainActivity){
+    var status by remember{mutableStateOf(a.sampleSyncStatus())}
+    LaunchedEffect(Unit){while(true){status=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
+    Text(status,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+}
+@Composable private fun LibraryPhoto(a:MainActivity,path:String){
+    val bitmap by produceState<Bitmap?>(null,path){value=if(path.isBlank())null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){a.libraryThumbnail(path)}}
+    val image=remember(bitmap){bitmap?.asImageBitmap()}
+    if(image!=null)Image(image,"Sample photo",Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
+    else Box(Modifier.size(76.dp).background(Color(0xFFCACFDB),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
+}
+@Composable private fun SampleLibrary(a:MainActivity,modifier:Modifier){
+    val rows=remember{mutableStateListOf<Map<String,String>>()}
+    var busy by remember{mutableStateOf(false)}
+    var more by remember{mutableStateOf(true)}
+    var error by remember{mutableStateOf("")}
+    var generation by remember{mutableStateOf(0)}
+    fun load(reset:Boolean){
+        if(busy)return
+        val token=++generation
+        busy=true;error=""
+        val before=if(reset)0L else rows.lastOrNull()?.get("localId")?.toLongOrNull()?:0L
+        a.loadSamplePage(before,{data->if(generation==token){if(reset)rows.clear();rows.addAll(data);more=data.size==30;busy=false}},{message->if(generation==token){busy=false;error=message}})
+    }
+    LaunchedEffect(Unit){load(true)}
+    LazyColumn(modifier.padding(horizontal=16.dp),contentPadding=PaddingValues(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{
+            Button(onClick={a.navigate("New Sample")},colors=sampleButtonColors(),border=sampleBorder(),modifier=Modifier.fillMaxWidth()){Text("+ Add New Sample")}
+            Row(verticalAlignment=Alignment.CenterVertically){Text("Sample library",color=if(LocalLight.current)Navy else WhiteIce,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={load(true)},enabled=!busy){Text("Refresh")}}
+            InlineUploadStatus(a)
+        }
+        items(rows,key={it["localId"].orEmpty()}){row->
+            Panel{
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    if(row["Photo"].orEmpty().isNotBlank())LibraryPhoto(a,row["Photo"].orEmpty())
+                    Column(Modifier.weight(1f)){
+                        Text(row["Design"].orEmpty(),fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(listOf(row["Vendor"],row["Brand"],row["Category"]).filter{!it.isNullOrBlank()}.joinToString(" · "),fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text("₹"+row["Rate"].orEmpty()+" · "+row["status"].orEmpty(),fontSize=12.sp)
+                    }
+                }
+            }
+        }
+        if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
+        if(error.isNotBlank())item{Panel{Text(error);TextButton(onClick={load(rows.isEmpty())}){Text("Retry")}}}
+        if(!busy&&more&&rows.isNotEmpty()&&error.isBlank())item{OutlinedButton(onClick={load(false)},modifier=Modifier.fillMaxWidth()){Text("Load more samples")}}
+        if(!busy&&rows.isEmpty()&&error.isBlank())item{Panel{Text("No samples yet")}}
+    }
+}
+
 @Composable private fun SampleSyncPanel(a:MainActivity){
     var status by remember{mutableStateOf(a.sampleSyncStatus())}
     LaunchedEffect(Unit){while(true){status=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
@@ -847,7 +899,7 @@ private fun sizeRank(x:String):Int{
             values[f.key]=x
             if(f.key in listOf("division","section","vendor"))sizes.clear()
             if(f.key=="vendor"){values.remove("category2");a.preloadVendorSizes(x);a.preloadVendorBrands(x)}
-            when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept");values.remove("category2");values.remove("category2")};"section"->{values.remove("vendor");values.remove("dept")}}
+            when(f.key){"division"->{values.remove("section");values.remove("vendor");values.remove("dept");values.remove("category2")};"section"->{values.remove("vendor");values.remove("dept")}}
             if(f.key in sticky){a.storeSampleDefaults(values.filterKeys{it in sticky});a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty())}
         }
     }
@@ -860,7 +912,7 @@ private fun sizeRank(x:String):Int{
             }
             Box{
                 Surface(onClick={photoMenu=true},enabled=!saving,modifier=Modifier.size(76.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
-                    if(photo!=null)Image(photo!!.asImageBitmap(),"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
                     else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TactileGlyph(Icons.Default.Add,"Add garment photo",tint=BubbleInk,size=24);Text("Photo (optional)",fontSize=9.sp)}
                 }
                 DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
@@ -870,9 +922,7 @@ private fun sizeRank(x:String):Int{
                 }
             }
         }
-        var upload by remember{mutableStateOf(a.sampleSyncStatus())}
-        LaunchedEffect(Unit){while(true){upload=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
-        Text(upload,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+        InlineUploadStatus(a)
         Panel{
             Section("01 · Common selections")
             @Composable fun SelectBox(f:Field,m:Modifier=Modifier){
@@ -917,14 +967,25 @@ private fun sizeRank(x:String):Int{
     var error by remember{mutableStateOf("")};var query by remember{mutableStateOf("")};var retry by remember{mutableStateOf(0)}
     val selected=remember{mutableStateListOf<String>().apply{addAll(initial)}}
     LaunchedEffect(f.key,vendor,retry){if(cached==null||retry>0){loading=true;error="";a.loadEntryOptions(lookupField,lookupDiv,section,dept,{options=it;loading=false},{error=it;loading=false})}}
-    val ordered=remember(options){if(f.key=="category4")options.sortedWith(compareBy<String>{sizeRank(it)}.thenBy{it.lowercase()})else options}
-    val filtered=remember(ordered,query){if(query.isBlank())ordered else ordered.filter{it.contains(query,true)}}
+    var filtered by remember{mutableStateOf<List<String>>(emptyList())}
+    var exactMatch by remember{mutableStateOf(false)}
+    var filtering by remember{mutableStateOf(true)}
+    LaunchedEffect(options,query){
+        filtering=true
+        val needle=query.trim()
+        if(needle.isNotEmpty())kotlinx.coroutines.delay(45)
+        val match=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
+            val ordered=if(f.key=="category4")options.sortedWith(compareBy<String>{sizeRank(it)}.thenBy{it.lowercase()})else options
+            Pair(if(needle.isEmpty())ordered else ordered.filter{it.contains(needle,true)},options.any{it.equals(needle,true)})
+        }
+        filtered=match.first;exactMatch=match.second;filtering=false
+    }
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))}
             OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={TactileGlyph(Icons.Default.Search,size=18)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth())
             val raw=query.trim()
-            val canAdd=f.custom&&!loading&&error.isEmpty()&&raw.isNotEmpty()&&raw.length<=200&&options.none{it.equals(raw,true)}&&selected.none{it.equals(raw,true)}&&(f.key!="string_desc5"||!raw.all{it.isDigit()}||(raw.toIntOrNull()?:0)>0)
+            val canAdd=f.custom&&!loading&&!filtering&&error.isEmpty()&&raw.isNotEmpty()&&raw.length<=200&&!exactMatch&&selected.none{it.equals(raw,true)}&&(f.key!="string_desc5"||!raw.all{it.isDigit()}||(raw.toIntOrNull()?:0)>0)
             if(canAdd)TextButton(onClick={
                 val x=raw
                 if(f.multi){
@@ -933,9 +994,9 @@ private fun sizeRank(x:String):Int{
                     options=options+x;query=""
                 }else {if(f.key=="category2")a.rememberVendorBrand(vendor,x);onSingle(x)}
             },modifier=Modifier.fillMaxWidth()){Text("Add new: "+raw,modifier=Modifier.weight(1f))}
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
+            if(loading||filtering)LinearProgressIndicator(Modifier.fillMaxWidth()) else if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp)){
-                items(filtered){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
+                items(filtered,key={it}){x->Surface(onClick={if(f.multi){if(x in selected)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(10.dp),color=if(x in selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
                     Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Text(x,Modifier.weight(1f));if(f.multi)Checkbox(checked=x in selected,onCheckedChange=null)else TactileGlyph(Icons.Default.KeyboardArrowRight,size=16)}
                 }}
             }
