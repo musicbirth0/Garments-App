@@ -66,7 +66,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         db.execSQL("CREATE INDEX IF NOT EXISTS bs_mrp ON barcode_search(mrp)");
         db.execSQL("CREATE INDEX IF NOT EXISTS bs_itemcode ON barcode_search(itemcode)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
-        light=sources.getBoolean("light_theme",false);
+        light=resolveTheme(themeMode());
         applySystemBars();
         show("Home");
         warmVendorOptions();
@@ -75,6 +75,25 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     public String userName(){return sources.getString("user_display_name","");}
     public boolean saveUserName(String raw){String n=raw.trim();if(n.isEmpty()||n.length()>80)return false;sources.edit().putString("user_display_name",n).apply();return true;}
+    public String themeMode(){return sources.getString("theme_mode",sources.getBoolean("light_theme",false)?"Light":"Dark");}
+    private boolean resolveTheme(String mode){
+        if("Adaptive".equals(mode)){int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);return hour>=6&&hour<18;}
+        return "Light".equals(mode);
+    }
+    public void setThemeMode(String mode){
+        if(!Arrays.asList("Light","Dark","Adaptive").contains(mode))return;
+        sources.edit().putString("theme_mode",mode).apply();applyPreferredTheme();
+    }
+    private void applyPreferredTheme(){
+        light=resolveTheme(themeMode());
+        WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;
+        sources.edit().putBoolean("light_theme",light).apply();
+        applySystemBars();ComposeWorkspace.changeTheme(this,light);
+    }
+    private final Runnable themeTick=new Runnable(){public void run(){
+        if(sources!=null&&"Adaptive".equals(themeMode())&&resolveTheme("Adaptive")!=light)applyPreferredTheme();
+        refreshTimer.postDelayed(this,60000L);
+    }};
     private void applySystemBars(){
         getWindow().setStatusBarColor(light?0xfff1edf3:0xff150c30);
         getWindow().setNavigationBarColor(light?0xfff1edf3:0xff150c30);
@@ -136,7 +155,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     public void action(String name){
         switch(name){
-            case "theme":light=!light;sources.edit().putBoolean("light_theme",light).apply();WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;applySystemBars();ComposeWorkspace.changeTheme(this,light);break;
+            case "theme":setThemeMode(light?"Dark":"Light");break;
             case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
@@ -875,7 +894,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});
         });
     }
-    @Override protected void onResume(){super.onResume();if(sources!=null){refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
+    @Override protected void onResume(){super.onResume();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
@@ -908,5 +927,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);super.onPause();}
+    @Override protected void onDestroy(){ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();updateIo.shutdownNow();super.onDestroy();}
 }

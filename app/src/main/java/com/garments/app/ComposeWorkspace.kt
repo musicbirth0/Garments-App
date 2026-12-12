@@ -283,6 +283,7 @@ private val LocalLight=compositionLocalOf{false}
         var draft by remember(editName){mutableStateOf(displayName)}
         AlertDialog(onDismissRequest={if(displayName.isNotBlank())editName=false},title={Text(if(displayName.isBlank())"Welcome to Cloth ’O’ Fit" else "Edit your name")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Enter your name to personalize your workspace.");OutlinedTextField(value=draft,onValueChange={draft=it.take(80)},label={Text("Full name")},singleLine=true)}},confirmButton={TextButton(enabled=draft.isNotBlank(),onClick={if(a.saveUserName(draft)){displayName=a.userName();editName=false}}){Text("Continue")}},dismissButton={if(displayName.isNotBlank())TextButton(onClick={editName=false}){Text("Cancel")}})
     }
+    if(displayName.isBlank()){Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background));return}
     if(!startupFinished&&displayName.isNotBlank()){
         CompositionLocalProvider(LocalLight provides light){
             FabricStartup(displayName,light){startupFinished=true}
@@ -557,6 +558,14 @@ private val LocalLight=compositionLocalOf{false}
             override fun barcodeResult(result:com.journeyapps.barcodescanner.BarcodeResult){val value=result.text.orEmpty();if(value.isNotBlank())codeCallback(value)}
             override fun possibleResultPoints(points:MutableList<com.google.zxing.ResultPoint>?){}
         })
+        val stateListener=object:com.journeyapps.barcodescanner.CameraPreview.StateListener{
+            override fun previewSized(){}
+            override fun previewStarted(){}
+            override fun previewStopped(){}
+            override fun cameraClosed(){}
+            override fun cameraError(error:Exception){errorCallback("Camera unavailable: "+(error.message?:"Camera error"))}
+        }
+        camera.barcodeView.addStateListener(stateListener)
         a.lifecycle.addObserver(observer)
         onDispose{a.lifecycle.removeObserver(observer);camera.pause()}
     }
@@ -594,8 +603,8 @@ private val LocalLight=compositionLocalOf{false}
         closing=true;transitionJob?.cancel()
         cameraVisible=false
         transitionJob=scope.launch{
-            lensZoom.animateTo(0f,tween(200,easing=MotionEase))
-            aperture.animateTo(0f,tween(220,easing=MotionEase))
+            lensZoom.animateTo(0f,tween(280,easing=MotionEase))
+            aperture.animateTo(0f,tween(300,easing=MotionEase))
             scanning=false;closing=false
         }
         if(code.isNotBlank()){
@@ -607,8 +616,9 @@ private val LocalLight=compositionLocalOf{false}
         scanning=true;closing=false;lastDecoded=false;cameraError=""
         transitionJob=scope.launch{
             lensZoom.snapTo(0f)
-            aperture.animateTo(1f,tween(240,easing=MotionEase))
-            lensZoom.animateTo(1f,tween(230,easing=MotionEase))
+            aperture.animateTo(1f,tween(320,easing=MotionEase))
+            kotlinx.coroutines.delay(80)
+            lensZoom.animateTo(1f,tween(300,easing=MotionEase))
             cameraVisible=true
         }
     }
@@ -781,7 +791,18 @@ private val LocalLight=compositionLocalOf{false}
     Panel{Section("Profile");Text(displayName);TextButton(onClick=onEditName){Text("Edit name")}}
     if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
     SampleSyncPanel(a)
-    Panel{Section("Appearance");Row(verticalAlignment=Alignment.CenterVertically){Text("Light theme",Modifier.weight(1f));Switch(checked=light,onCheckedChange={a.action("theme")})}
+    Panel{Section("Appearance")
+        var themeMode by remember{mutableStateOf(a.themeMode())}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            listOf("Light" to "☀","Dark" to "☾","Adaptive" to "◐").forEach{(mode,symbol)->
+                val active=themeMode==mode
+                Surface(onClick={themeMode=mode;a.setThemeMode(mode)},modifier=Modifier.weight(1f).tabShadow(13),shape=RoundedCornerShape(13.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else sampleSurface(),contentColor=BubbleInk,border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else Color(0xFF9AA5B8))){
+                    Column(Modifier.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(symbol,fontSize=24.sp);Text(mode,fontSize=12.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal);if(active)Text("Selected",fontSize=9.sp)}
+                }
+            }
+        }
+        if(themeMode=="Adaptive")Text("Light: 6 AM–6 PM · Dark: 6 PM–6 AM · Device local time",style=MaterialTheme.typography.bodySmall)
+
         Section("Navigation transition")
         var chosen by remember{mutableStateOf(a.transitionName())}
         val effects=listOf("Silk Glide" to "→","Soft Fade" to "◐","Float Up" to "↑","Cross Fade" to "◫","Ribbon Sweep" to "↗","Soft Drop" to "↓")
