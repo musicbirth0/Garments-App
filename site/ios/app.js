@@ -36,11 +36,65 @@ function updateLists(){for(const [label,k] of [...fields,...detailFields]){const
 function applyField(k,x){$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists()}
 function clearDetails(){photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
 $('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';clearDetails();updateLists()};
-function csvRows(text){const first=text.split(/\r?\n/).slice(0,20);const candidates=[',',';','\t','|'];let delimiter=',',best=-1;for(const line of first){if(!/barcode|item[ _-]*code/i.test(line))continue;for(const d of candidates){let n=line.split(d).length;if(n>best){best=n;delimiter=d}}}let rows=[],row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++}else quoted=!quoted}else if(!quoted&&c===delimiter){row.push(cell);cell=''}else if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell=''}else cell+=c}if(quoted)throw Error('Unclosed CSV quote');if(cell||row.length){row.push(cell);rows.push(row)}let h=rows.findIndex(r=>r.some(x=>['barcode','itembarcode','itemcode'].includes(norm(x))));if(h<0)throw Error('CSV requires Barcode or Item Code');let keys=rows[h].map(norm),map=new Map;for(const r of rows.slice(h+1)){let o={};keys.forEach((k,i)=>{if(k)o[k]=r[i]||''});let code=val(o,'code');if(code){o.code=code;map.set(code,o)}}if(!map.size)throw Error('Master is empty');return Array.from(map.values())}
-function indexRows(rows){const g={divisions:new Set,sections:Object.create(null),vendor:Object.create(null),dept:Object.create(null),category2:Object.create(null),category4:Object.create(null),category5:Object.create(null),stringdesc1:Object.create(null),stringdesc4:Object.create(null),stringdesc3:Object.create(null)};const add=(o,k,v)=>{if(v)(o[k]||(o[k]=new Set)).add(v)};for(const r of rows){let d=val(r,'division'),s=val(r,'section'),v=val(r,'vendor'),p=val(r,'dept');if(d)g.divisions.add(d);add(g.sections,d,s);add(g.vendor,JSON.stringify([d,s]),v);add(g.dept,JSON.stringify([d,s]),p);for(const k of ['category2','category4'])add(g[k],v,val(r,k));for(const [,k] of detailFields)add(g[k],JSON.stringify([d,s,p]),val(r,k))}const sorted=set=>Array.from(set).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));g.divisions=sorted(g.divisions);for(const k of Object.keys(g))if(k!=='divisions')for(const x of Object.keys(g[k]))g[k][x]=sorted(g[k][x]);return g}
-async function importText(text,meta){$('progress').textContent='Indexing master…';await new Promise(r=>setTimeout(r,30));const rows=csvRows(text),idx=indexRows(rows);await store('master','item',{rows,groups:idx,meta});master=rows;groups=idx;masterMeta=meta;updateLists();await status();$('progress').textContent=rows.length.toLocaleString()+' items cached';notice('Master ready')}
-$('csv').onchange=async()=>{try{const f=$('csv').files[0];if(f)await importText(await f.text(),null)}catch(e){notice(e.message)}};
-$('refresh').onclick=async()=>{if(busy)return;busy=true;$('refresh').disabled=true;try{let m=(await api({action:'masters'})).masters.item;if(!m)throw Error('No Item Master CSV found');if(masterMeta?.id===m.id&&masterMeta?.modified===m.modified&&master.length){notice('Master is current');return}if(m.size>80*1024*1024)throw Error('Master too large for this web edition; use a smaller CSV');let chunks=[],offset=0;while(offset<m.size){$('progress').textContent='Downloading '+Math.floor(offset/m.size*100)+'%';let r=await api({action:'web_master',kind:'item',id:m.id,modified:m.modified,offset});if(r.offset!==offset||r.next<=offset||r.next>m.size)throw Error('Invalid master response');chunks.push(Uint8Array.from(atob(r.data),c=>c.charCodeAt(0)));offset=r.next}await importText(await new Blob(chunks).text(),m)}catch(e){$('progress').textContent='Refresh failed; existing master retained.';notice(e.message+' — try CSV import if backend download is unavailable.')}finally{busy=false;$('refresh').disabled=false}};
+
+async function importBlob(blob,meta){
+ if(!blob.size)throw Error('Master file is empty');
+ $('progress').textContent='Importing CSV…';
+ const worker=new Worker('./master-worker.js?v=5');
+ try{
+ const result=await new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(Error('Master indexing timed out')),240000);
+  worker.onmessage=e=>{let d=e.data;if(d.stage){$('progress').textContent=d.stage+'…';return}clearTimeout(timeout);d.error?reject(Error(d.error)):resolve(d)};
+  worker.onerror=e=>{clearTimeout(timeout);reject(Error(e.message||'Could not start master importer'))};
+  worker.postMessage(blob);
+ });
+ $('progress').textContent='Saving offline master…';
+ await store('master','item',{rows:result.rows,groups:result.groups,meta});
+ master=result.rows;groups=result.groups;masterMeta=meta;
+ updateLists();await status();
+ $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+groups.divisions.length+' divisions';
+ notice('Master loaded successfully');
+ }finally{worker.terminate()}
+}
+async function refreshMaster(manual=true){
+ if(busy)return;
+ if(!db){notice('Local storage is not ready');return}
+ if(!validConfig(cfg.url,cfg.key)){if(manual)notice('Configure backend first');return}
+ if(!navigator.onLine){if(manual)notice('Offline — using cached master');return}
+ busy=true;$('refresh').disabled=true;
+ let stage='Checking master';
+ try{
+ $('progress').textContent=stage+'…';
+ const m=(await api({action:'masters'})).masters.item;
+ if(!m||!m.size)throw Error('No Item Master CSV found');
+ if(masterMeta?.id===m.id&&masterMeta?.modified===m.modified&&master.length&&groups.divisions?.length){
+ $('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(manual)notice('Master is current');return;
+ }
+ if(m.size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB); use smaller CSV');
+ let chunks=[],offset=0,block=262144;
+ // V10 supports larger range requests; V9 remains a compatible fallback.
+ try{const info=await api({action:'web_master_info'});if(info.chunkSize===2097152)block=info.chunkSize}catch(e){}
+ stage='Downloading';
+ while(offset<m.size){
+ $('progress').textContent='Downloading '+Math.floor(offset/m.size*100)+'% · '+(offset/1048576).toFixed(1)+' / '+(m.size/1048576).toFixed(1)+' MB';
+ let r=await api({action:'web_master',kind:'item',id:m.id,modified:m.modified,offset,limit:block});
+ if(r.offset!==offset||r.next<=offset||r.next>m.size||r.size!==m.size)throw Error('Invalid master response');
+ const decoded=atob(r.data),bytes=new Uint8Array(decoded.length);
+ for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);
+ if(bytes.length!==r.next-offset)throw Error('Incomplete download chunk');
+ chunks.push(bytes);offset=r.next;
+ }
+ stage='Importing / indexing';
+ const blob=new Blob(chunks);chunks=[];
+ if(blob.size!==m.size)throw Error('Incomplete master download');
+ await importBlob(blob,m);
+ }catch(e){
+ $('progress').textContent=stage+' failed: '+e.message+' · '+(master.length?'Existing master retained.':'No cached master. Import CSV manually.');
+ notice(stage+' failed: '+e.message);
+ }finally{busy=false;$('refresh').disabled=false}
+}
+$('csv').onchange=async()=>{if(busy)return;const f=$('csv').files[0];if(!f)return;busy=true;$('refresh').disabled=true;try{await importBlob(f,null)}catch(e){$('progress').textContent='Import failed: '+e.message;notice(e.message)}finally{busy=false;$('refresh').disabled=false;$('csv').value=''}};
+$('refresh').onclick=()=>refreshMaster(true);
 function photoJPEG(image,max,q){const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(image,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 $('photo').onchange=async()=>{const token=++photoToken,f=$('photo').files[0];photo=thumb='';$('preview').hidden=true;if(!f)return;$('save').disabled=true;let u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();if(token!==photoToken)return;let a=photoJPEG(i,1400,.82);if(a.length>2400000)a=photoJPEG(i,1200,.55);if(a.length>2400000)throw Error('Photo too large');photo=a.split(',')[1];thumb=photoJPEG(i,360,.60).split(',')[1];$('preview').src=a;$('preview').hidden=false}catch(e){notice(e.message);$('photo').value=''}finally{URL.revokeObjectURL(u);$('save').disabled=false}};
 const split=s=>[...new Set(s.split(',').map(trim).filter(Boolean))];
@@ -50,7 +104,7 @@ $('sync').onclick=sync;window.addEventListener('online',sync);
 async function renderSamples(){let list=(await all('samples')).sort((a,b)=>b.sample.capturedAt.localeCompare(a.sample.capturedAt)),frag=document.createDocumentFragment();for(const r of list.slice(0,pageSize)){const a=el('article');a.append(el('h3',r.sample.Design),el('p',[r.sample.Division,r.sample.Vendor,r.sample.Dept].join(' · ')),el('p','₹'+r.sample.Rate+' · '+(r.synced?'Synced':'Pending'+(r.error?' — '+r.error:''))));frag.append(a)}if(!list.length){const a=el('article');a.append(el('h3','No samples yet'),el('p','Create your first garment sample.'));frag.append(a)}$('samples').replaceChildren(frag);$('more').hidden=list.length<=pageSize}
 $('more').onclick=()=>{pageSize+=30;renderSamples()};
 function renderSearch(){const token=++searchToken;setTimeout(()=>{if(token!==searchToken)return;if(!Object.keys(barcodeFilters).length){$('results').replaceChildren();$('resultCount').textContent='Select a master filter';return}let matches=[];for(const r of master){if(matchFilters(r,'')){matches.push(r);if(matches.length>200)break}}let frag=document.createDocumentFragment();for(const r of matches.slice(0,200)){const a=el('article'),d=el('details'),sum=el('summary',r.code+' · '+val(r,'category2'));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('resultCount').textContent=matches.length>200?'200+ matches · narrow filters':matches.length+' matching items'},60)}
-$('connect').onclick=async()=>{const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync()};
+$('connect').onclick=async()=>{const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync();refreshMaster(false)};
 $('qr').onchange=async()=>{try{const f=$('qr').files[0];if(!f)return;if(!('BarcodeDetector'in window))throw Error('QR image recognition is not supported here; enter URL and key manually');const bm=await createImageBitmap(f);let results;try{results=await new BarcodeDetector({formats:['qr_code']}).detect(bm)}finally{bm.close()}const q=JSON.parse(results[0]?.rawValue||'{}');if(q.type!=='cloth-o-fit-setup'||q.version!==1||!validConfig(q.url,q.key))throw Error('Invalid setup QR');$('url').value=q.url;$('key').value=q.key;notice('QR imported. Confirm Save connection.')}catch(e){notice(e.message)}};
 
 const barcodeFilters={};let pickerState=null;
@@ -74,4 +128,4 @@ const ribbon=$('ribbon');let drag=false,startX=0,hover=null;function ribbonAt(x)
 function welcome(){if(!cfg.name||matchMedia('(prefers-reduced-motion: reduce)').matches)return;$('welcomeName').textContent=cfg.name;$('startup').hidden=false;setTimeout(()=>$('startup').hidden=true,2200)}
 
 go("home");updateLists();theme();
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();go('home');welcome();sync();setInterval(()=>{theme();sync()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();go('home');welcome();sync();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(!master.length||!masterMeta?.modified||Date.now()-Number((await get('settings','masterCheck'))||0)>86400000){refreshMaster(false).then(()=>{if(master.length)store('settings','masterCheck',Date.now()).catch(()=>{})})}setInterval(()=>{theme();sync()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();
