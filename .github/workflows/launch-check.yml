@@ -8,6 +8,9 @@ permissions:
 jobs:
   launch:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      ANDROID_USER_HOME: /home/runner/.android
     timeout-minutes: 20
     steps:
       - name: Collect previous signed build
@@ -18,9 +21,12 @@ jobs:
           echo '9ed01b50287815f2a8feb5573596bb0bffb1192100e4dc4b904b51cd26c67fb9  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           sudo setfacl -m u:"$USER":rw /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /tmp/install.log
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone -d pixel_5 -k "system-images;android-34;google_apis;x86_64"
+          find /home/runner -iname 'phone.ini' 2>/dev/null || true
+          "$ANDROID_HOME/emulator/emulator" -list-avds
       - name: Boot test device
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
