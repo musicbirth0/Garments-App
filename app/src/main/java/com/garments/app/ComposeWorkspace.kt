@@ -76,8 +76,8 @@ private val MotionEase=CubicBezierEasing(.2f,0f,0f,1f)
 private data class SyncState(val percent:Int,val message:String,val active:Boolean,val failed:Boolean)
 private data class ScreenState(val page:String,val light:Boolean,val revision:Int,val ribbon:Boolean=false)
 object ComposeWorkspace {
-    private class Session(initial:ScreenState){var screen by mutableStateOf(initial);var sync by mutableStateOf(SyncState(0,"",false,false));val notices=kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity=8,onBufferOverflow=kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)}
-    @JvmStatic fun syncProgress(activity:MainActivity,percent:Int,message:String,active:Boolean,failed:Boolean){sessions[activity]?.sync=SyncState(percent,message,active,failed)}
+    private class Session(initial:ScreenState){var screen by mutableStateOf(initial);val sync=mutableStateOf(SyncState(0,"",false,false));val notices=kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity=8,onBufferOverflow=kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)}
+    @JvmStatic fun syncProgress(activity:MainActivity,percent:Int,message:String,active:Boolean,failed:Boolean){sessions[activity]?.sync?.value=SyncState(percent,message,active,failed)}
     private val sessions=java.util.WeakHashMap<MainActivity,Session>()
     @JvmStatic fun notice(activity:MainActivity,message:String):Boolean{val session=sessions[activity]?:return false;return session.notices.tryEmit(message)}
     @JvmStatic fun unmount(activity:MainActivity){sessions.remove(activity)}
@@ -91,9 +91,9 @@ object ComposeWorkspace {
         activity.setContent {
             val screen=session.screen
             MaterialTheme(colorScheme = if(screen.light) lightColorScheme(
-                primary=Color(0xFF80602D), onPrimary=Color.White, background=Color(0xFFF7F2E9), surface=Color(0xFFFFFBF4), onSurface=Color(0xFF302A25), surfaceVariant=Color(0xFFF0E8DA),secondaryContainer=Color(0xFFE8D8BC)
+                primary=Color(0xFF845215), onPrimary=Color.White, background=Color(0xFFF8F2EA), surface=Color(0xFFFFFAF4), onSurface=Color(0xFF30261F), surfaceVariant=Color(0xFFF1E6D8),secondaryContainer=Color(0xFFF4DFC1)
             ) else darkColorScheme(
-                primary=Color(0xFFE6C98F), onPrimary=Color(0xFF2E2115), background=Color(0xFF151220), surface=Color(0xFF282335), onSurface=Color(0xFFF4FAFF), surfaceVariant=Color(0xFF3A3146),secondaryContainer=Color(0xFF514138)
+                primary=Color(0xFFF3C57B), onPrimary=Color(0xFF271B0B), background=Color(0xFF191817), surface=Color(0xFF262423), onSurface=Color(0xFFFFF8EC), surfaceVariant=Color(0xFF36312D),secondaryContainer=Color(0xFF594328)
             )) {
                 Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon,session.notices)
             }
@@ -107,9 +107,9 @@ object ComposeWorkspace {
 }
 private val Champagne=Color(0xFFE3C99B)
 private val Pearl=Color(0xFFE8E5E3)
-private val BubbleInk=Color(0xFF332B27)
-private val BubbleRim=Color(0xFFFFF4DD)
-private val BubbleGradient=Brush.horizontalGradient(listOf(Champagne,Pearl))
+private val BubbleInk=Color(0xFF30261F)
+private val BubbleRim=Color(0xFFF7EDDD)
+private val BubbleGradient=Brush.horizontalGradient(listOf(Champagne,Color(0xFFF7EAD7),Pearl))
 @Composable private fun Modifier.bubble(radius:Int):Modifier{
     if(LocalLight.current)return this.tabShadow(radius)
     val shape=RoundedCornerShape(radius.dp)
@@ -132,48 +132,48 @@ private fun Modifier.pearlBubble(radius:Int):Modifier=this.clip(RoundedCornerSha
 @Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this.topShine(radius,true) else this.pearlBubble(radius)
 @Composable private fun BubbleContent(content:@Composable ()->Unit){
     if(LocalLight.current)content()
-    else MaterialTheme(colorScheme=remember{lightColorScheme(primary=Color(0xFF76572A),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFE2D4BF),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))}){
+    else MaterialTheme(colorScheme=remember{lightColorScheme(primary=Color(0xFF774C16),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFE2D4BF),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))}){
         CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
     }
 }
 @Composable private fun Modifier.raisedIcon(radius:Int=10):Modifier{
-    val ink=if(LocalLight.current)Color(0xFF79694D)else Color(0xFF4A392A)
-    return this.shadow(2.dp,RoundedCornerShape(radius.dp),clip=false,ambientColor=ink.copy(alpha=.46f),spotColor=ink.copy(alpha=.7f))
+    val ink=if(LocalLight.current)Color(0xFF745431)else Color(0xFF273346)
+    return this.shadow(4.dp,RoundedCornerShape(radius.dp),clip=false,ambientColor=ink.copy(alpha=.46f),spotColor=ink.copy(alpha=.7f))
 }
 @Composable private fun TactileGlyph(icon:ImageVector,description:String?=null,tint:Color=MaterialTheme.colorScheme.primary,size:Int=20){
-    val shade=if(LocalLight.current)Color(0xFF79694D)else Color(0xFF4A392A)
+    val shade=if(LocalLight.current)Color(0xFF62596D)else Color(0xFF293447)
     Box(Modifier.size((size+8).dp),contentAlignment=Alignment.Center){
         Icon(icon,null,tint=shade.copy(alpha=.28f),modifier=Modifier.size(size.dp).offset(y=2.dp,x=1.dp))
         Icon(icon,description,tint=tint,modifier=Modifier.size(size.dp))
     }
 }
-@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFFFFAF0).copy(alpha=.90f)else Color(0xFFF0E7D7)
-@Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFE2D4BF)else Color(0xFFC1AE92))
+@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFFFFAF5).copy(alpha=.90f)else Color(0xFFF6EDE0)
+@Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFE6D7C3)else Color(0xFF9AA5B8))
 @Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=sampleSurface(),contentColor=if(LocalLight.current)MaterialTheme.colorScheme.onSurface else BubbleInk)
-@Composable private fun tabElevation()=if(LocalLight.current)2.dp else 2.dp
-@Composable private fun tabShadowColor()=if(LocalLight.current)Color(0xFF79694D).copy(alpha=.45f)else Color.Black.copy(alpha=.85f)
+@Composable private fun tabElevation()=2.dp
+@Composable private fun tabShadowColor()=if(LocalLight.current)Color(0xFF745431).copy(alpha=.45f)else Color.Black.copy(alpha=.85f)
 @Composable private fun Modifier.tabShadow(radius:Int=14):Modifier=shadow(tabElevation(),RoundedCornerShape(radius.dp),clip=false,ambientColor=tabShadowColor(),spotColor=tabShadowColor()).then(if(LocalLight.current)Modifier.topShine(radius,true)else Modifier)
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
-private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("Barcode","Scan",Icons.Default.Search),Nav("Samples","Samples",Icons.Default.List),Nav("Masters","Masters",Icons.Default.Refresh),Nav("More","More",Icons.Default.Settings))
+private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("New Sample","Create",Icons.Default.Add),Nav("Scan","Scan",Icons.Default.Search),Nav("Barcode","Barcode",Icons.Default.Search),Nav("More","Settings",Icons.Default.Settings))
 
 private val WhiteIce=Color(0xFFF2FAFF)
-private val Mint=Color(0xFF66E3D5)
-private val Navy=Color(0xFF302A25)
+private val Mint=Color(0xFFEAC07B)
+private val Navy=Color(0xFF29231F)
 private val LocalLight=compositionLocalOf{false}
 
 @Composable private fun BackgroundPlate(light:Boolean,home:Boolean){
     Box(Modifier.fillMaxSize().drawWithCache {
         val w=size.width;val h=size.height
-        val baseBrush=Brush.linearGradient(if(light)listOf(Color(0xFFFFFAF0),Color(0xFFF2E7D7),Color(0xFFE8E4E0))else listOf(Color(0xFF151220),Color(0xFF292235),Color(0xFF100E17)),end=Offset(w,h))
+        val baseBrush=Brush.linearGradient(if(light)listOf(Color(0xFFFFFAF5),Color(0xFFF0DECA),Color(0xFFF8F4F0))else listOf(Color(0xFF151515),Color(0xFF302A25),Color(0xFF191818)),end=Offset(w,h))
         val paths=(0..12).map{i->
             val t=i/12f
             val path=Path().apply{moveTo(-w*.4f,h*(t*.95f-.28f));cubicTo(w*.20f,h*(t*.72f-.12f),w*.04f,h*(t*.68f+.31f),w*.58f,h*(t*.62f+.35f));cubicTo(w*.85f,h*(t*.65f+.36f),w*.91f,h*(t*.86f+.08f),w*1.25f,h*(t*.75f+.44f))}
             path
         }
-        val colors=if(light)listOf(Color(0xFFB8A28A),Color(0xFFFDF4E1),Color(0xFF7591AB),Color(0xFFF5E5D8),Color(0xFFC9B0B8))else listOf(Color(0xFF433447),Color(0xFF67513F),Color(0xFF9C8052),Color(0xFF665A6C),Color(0xFF332A3E))
+        val colors=if(light)listOf(Color(0xFFB8A28A),Color(0xFFFDF4E1),Color(0xFFDDB881),Color(0xFFF5E5D8),Color(0xFFD3AB79))else listOf(Color(0xFF493724),Color(0xFF967446),Color(0xFFD9AD69),Color(0xFF785330),Color(0xFF433627))
         val waveBrush=Brush.horizontalGradient(colors)
         val waveStroke=Stroke(width=if(light)w*.075f else 2.4.dp.toPx())
-        onDrawBehind { drawRect(baseBrush); paths.forEach{drawPath(it,waveBrush,alpha=if(light).18f else .27f,style=waveStroke)}; drawRect(if(light)Color.White.copy(alpha=.18f)else Color(0xFF08051B).copy(alpha=.18f)) }
+        onDrawBehind { drawRect(baseBrush); paths.forEach{drawPath(it,waveBrush,alpha=.18f,style=waveStroke)}; drawRect(if(light)Color.White.copy(alpha=.18f)else Color(0xFF08051B).copy(alpha=.18f)) }
     })
 }
 
@@ -185,9 +185,9 @@ private val LocalLight=compositionLocalOf{false}
             drawContext.transform.translate(0f,2.dp.toPx());drawPath(p,Color(0xFF283447).copy(alpha=.23f));drawContext.transform.translate(0f,-2.dp.toPx());drawPath(p,fill);drawPath(p,edge,style=Stroke(1.dp.toPx()))
             drawLine(edge,Offset(w*.20f,y+h*.25f),Offset(w*.80f,y+h*.30f),1.dp.toPx())
         }
-        shirt(h*.55f,Color(0xFF80C5B1),Color(0xFF397F74));shirt(h*.38f,Color(0xFFE4A9C5),Color(0xFFA46D96));shirt(h*.20f,Color(0xFF83B7F5),Color(0xFF356CA8))
+        shirt(h*.55f,Color(0xFFC2AD90),Color(0xFF796049));shirt(h*.38f,Color(0xFFE1BE90),Color(0xFFA27648));shirt(h*.20f,Color(0xFFE4B575),Color(0xFF356CA8))
         val collar=Path().apply{moveTo(w*.36f,h*.20f);lineTo(w*.44f,h*.12f);lineTo(w*.62f,h*.14f);lineTo(w*.68f,h*.24f);lineTo(w*.53f,h*.34f);close()}
-        drawPath(collar,Color(0xFF315F9E));drawLine(Color(0xFFD9E9FF),Offset(w*.53f,h*.34f),Offset(w*.55f,h*.46f),2.dp.toPx())
+        drawPath(collar,Color(0xFF956A39));drawLine(Color(0xFFD9E9FF),Offset(w*.53f,h*.34f),Offset(w*.55f,h*.46f),2.dp.toPx())
     }
 }
 
@@ -196,10 +196,10 @@ private val LocalLight=compositionLocalOf{false}
     val timeline=remember{Animatable(0f)}
     val complete by rememberUpdatedState(onDone)
     LaunchedEffect(Unit){
-        timeline.animateTo(1f,tween(2200,easing=androidx.compose.animation.core.LinearEasing))
+        timeline.animateTo(1f,tween(110,easing=androidx.compose.animation.core.LinearEasing))
         complete()
     }
-    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFF1EAF0)else Color(0xFF151220))){
+    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFFBF3E7)else Color(0xFF191817))){
         BackgroundPlate(light,false)
         Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
             Text("CLOTH ‘O’ FIT",fontSize=13.sp,fontWeight=FontWeight.SemiBold,letterSpacing=3.sp,color=if(light)Navy else WhiteIce)
@@ -229,7 +229,7 @@ private val LocalLight=compositionLocalOf{false}
                         cubicTo(x+hw*.22f,y+hh+wrinkle,x-hw*.34f,y+hh-wrinkle,x-hw*.88f,y+hh*.75f)
                         quadraticBezierTo(x-hw-wrinkle,y,x-hw,y-hh*.75f);close()
                     }
-                    drawPath(cloth,Brush.linearGradient(listOf(Champagne,Pearl,Color(0xFFB69769)),start=Offset(x-hw,y-hh),end=Offset(x+hw,y+hh)))
+                    drawPath(cloth,Brush.linearGradient(listOf(Color(0xFFC99855),Color(0xFFF9E5BE),Color(0xFF9A6B30)),start=Offset(x-hw,y-hh),end=Offset(x+hw,y+hh)))
                     drawPath(cloth,Color(0xFFECE0F3).copy(alpha=.7f),style=Stroke(1.2.dp.toPx()))
                     for(i in 0..5){
                         val q=i/5f
@@ -279,7 +279,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:SyncState,ribbon:Boolean,notices:kotlinx.coroutines.flow.Flow<String>){
+@Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:androidx.compose.runtime.State<SyncState>,ribbon:Boolean,notices:kotlinx.coroutines.flow.Flow<String>){
     val snackbar=remember{SnackbarHostState()}
     val pageScroll=remember{mutableMapOf<String,androidx.compose.foundation.ScrollState>()}
     val libraryScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
@@ -312,35 +312,36 @@ private val LocalLight=compositionLocalOf{false}
                             Spacer(Modifier.width(6.dp))
                         }
                         Column(Modifier.weight(1f)){
-                            Text(if(page=="Home")"Cloth ’O’ Fit" else if(page=="Masters")"Masters & sync" else if(page=="Barcode")"Barcode master" else page,fontSize=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(if(page=="Home")"Cloth ’O’ Fit" else if(page=="Masters")"Masters & sync" else if(page=="Barcode")"Barcode master" else if(page=="More")"Settings" else if(page=="New Sample")"Create Sample" else page,fontSize=17.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                             if(page=="Home")Text("PREMIUM GARMENT WORKSPACE",fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(light)Navy.copy(alpha=.75f)else WhiteIce.copy(alpha=.7f))
                         }
                     }},
                     navigationIcon={if(page!="Home")IconButton(onClick={a.navigate("Home")},modifier=Modifier.size(40.dp)){Icon(Icons.Default.ArrowBack,"Back",modifier=Modifier.size(20.dp))}},
                     actions={
                         if(page!="More")CompactHeaderButton(light,if(light)"Switch to dark mode" else "Switch to light mode",{a.action("theme")}){ThemeGlyph(light)}
-                        NotificationDropdown(a,light,sync)
+                        NotificationDropdown(a,light,sync.value)
                         CompactHeaderButton(light,"Refresh masters",{a.action("refresh")}){Icon(Icons.Default.Refresh,null,modifier=Modifier.size(18.dp),tint=if(light)Navy else Mint)}
                         Spacer(Modifier.width(4.dp))
-                    });Box(Modifier.fillMaxWidth().height(3.dp)){if(sync.active)LinearProgressIndicator(progress={sync.percent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxSize())}}},
+                    });Box(Modifier.fillMaxWidth().height(3.dp)){if(sync.value.active)LinearProgressIndicator(progress={sync.value.percent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxSize())}}},
                 bottomBar={ColourGlideBar(a,page,light)},
                 containerColor=Color.Transparent,
                 contentColor=if(light)Navy else WhiteIce
             ){padding->
                 // Keep the scaffold mounted; only the inner destination changes.
                 // One consistent page entrance. Draw-phase animation only; no outgoing page composition.
-                val motion=remember{Animatable(1f)}
-                LaunchedEffect(page){motion.snapTo(0f);motion.animateTo(1f,tween(110,easing=CubicBezierEasing(.2f,0f,0f,1f)))}
+                val motion=remember(page){Animatable(0f)}
+                LaunchedEffect(page){motion.animateTo(1f,tween(110,easing=CubicBezierEasing(.2f,0f,0f,1f)))}
                 key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
+                        translationY=(1f-motion.value)*3.dp.toPx()
                         alpha=.88f+.12f*motion.value
                     }
                     when(page){
                         "New Sample"->SampleForm(a,frame)
-                        "Barcode"->BarcodeWorkspace(a,frame,sync.active,barcodeScroll)
+                        "Barcode","Scan"->BarcodeWorkspace(a,frame,sync.value.active,barcodeScroll,page=="Scan")
                         "Samples"->SampleLibrary(a,frame,libraryScroll)
                         else->Column(frame.verticalScroll(pageScroll.getOrPut(page){androidx.compose.foundation.ScrollState(0)}).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                            when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync,displayName){editName=true}}
+                            when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync.value,displayName){editName=true}}
                         }
                     }
                 }
@@ -352,7 +353,7 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun CompactHeaderButton(light:Boolean,description:String,onClick:()->Unit,content:@Composable ()->Unit){
     // 44dp touch region with a smaller visual button.
     IconButton(onClick=onClick,modifier=Modifier.size(44.dp).semantics{contentDescription=description}){
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if(light)Color.White.copy(alpha=.82f)else Color(0xFF3A3040)),contentAlignment=Alignment.Center){content()}
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if(light)Color.White.copy(alpha=.82f)else Color(0xFF383028)),contentAlignment=Alignment.Center){content()}
     }
 }
 @Composable private fun ThemeGlyph(light:Boolean){
@@ -391,12 +392,12 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @Composable private fun ColourGlideBar(a:MainActivity,page:String,light:Boolean){
-    val accents=if(light)listOf(Color(0xFF087EAB),Color(0xFF16835C),Color(0xFF7653C9),Color(0xFF986809),Color(0xFFBC487C))else listOf(Color(0xFF57D8F2),Color(0xFF73E1BA),Color(0xFFB4A0FF),Color(0xFFF6CB72),Color(0xFFF6A6C5))
-    val selectedIndex=navs.indexOfFirst{it.page==page||(page=="New Sample"&&it.page=="Samples")}.coerceAtLeast(0)
+    val accents=remember(light){List(5){if(light)Color(0xFF865317)else Color(0xFFF6CE8D)}}
+    val selectedIndex=navs.indexOfFirst{it.page==page}.coerceAtLeast(0)
     var hover by remember{mutableStateOf(-1)}
     val currentPage by rememberUpdatedState(page)
     BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth()){
-    Surface(modifier=Modifier.fillMaxWidth().shadow(6.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color(0xFFFDFBFF).copy(alpha=.94f)else Color(0xFF252130).copy(alpha=.94f),border=BorderStroke(1.dp,if(light)Color.White else Color(0xFF786BA6).copy(alpha=.65f))){
+    Surface(modifier=Modifier.fillMaxWidth().shadow(6.dp,RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=if(light)Color(0xFFFFFAF4).copy(alpha=.94f)else Color(0xFF211F1D).copy(alpha=.94f),border=BorderStroke(1.dp,if(light)Color.White else Color(0xFFB08D5E).copy(alpha=.65f))){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
             awaitEachGesture{
@@ -427,8 +428,8 @@ private val LocalLight=compositionLocalOf{false}
         }){
             val cell=maxWidth/5
             val target=if(hover>=0)hover else selectedIndex
-            val indicator=animateFloatAsState(target.toFloat(),tween(110,easing=MotionEase),label="glide indicator")
-            Box(Modifier.width(cell).height(58.dp).graphicsLayer{translationX=indicator.value*cell.toPx()}.padding(horizontal=2.dp).background(if(light)Color(0xFF8A9ACB).copy(alpha=.13f)else Color(0xFFA99BEB).copy(alpha=.11f),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){}
+            val indicator=animateFloatAsState(target.toFloat(),tween(if(hover>=0)100 else 110,easing=MotionEase),label="glide indicator")
+            Box(Modifier.width(cell).height(58.dp).graphicsLayer{translationX=indicator.value*cell.toPx()}.padding(horizontal=2.dp).background(if(light)Color(0xFFC58B34).copy(alpha=.13f)else Color(0xFFE4AC5D).copy(alpha=.11f),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){}
             // A non-window overlay is drawn in the parent layout; no popup window steals the gesture.
             Row(Modifier.fillMaxWidth()){
                 navs.forEachIndexed{index,n->
@@ -437,10 +438,10 @@ private val LocalLight=compositionLocalOf{false}
                     val lift=animateFloatAsState(if(lifted)-8f else 0f,tween(110,easing=MotionEase),label="lift")
                     val zoom=animateFloatAsState(if(lifted)1.05f else 1f,tween(110,easing=MotionEase),label="icon lift")
                     Column(Modifier.weight(1f).semantics{selected=active;onClick{if(currentPage!=n.page)a.navigate(n.page);true}}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.size(width=44.dp,height=34.dp).clip(RoundedCornerShape(13.dp)).background(accents[index].copy(alpha=if(active||lifted).24f else .12f)),contentAlignment=Alignment.Center){
-                            NavArtwork(index,accents[index])
+                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.size(width=44.dp,height=34.dp).clip(RoundedCornerShape(13.dp)).background(if(index==2)Color(0xFFAA701D)else accents[index].copy(alpha=if(active||lifted).24f else .12f)),contentAlignment=Alignment.Center){
+                            NavArtwork(index,if(index==2)Color.White else accents[index])
                         }
-                        Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(active)accents[index]else if(light)Color(0xFF374358)else Color(0xFFD0C9E8),fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
+                        Text(n.title,style=MaterialTheme.typography.labelSmall,color=if(active)accents[index]else if(light)Color(0xFF554637)else Color(0xFFE1D8CC),fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
                     }
                 }
             }
@@ -463,15 +464,15 @@ private val LocalLight=compositionLocalOf{false}
         fun line(vararg coords:Float){val p=Path();p.moveTo(coords[0]*s,coords[1]*s);for(i in 2 until coords.size step 2)p.lineTo(coords[i]*s,coords[i+1]*s);drawPath(p,tint,style=Stroke(1.8f*s,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))}
         when(index){
             0->line(3f,11f,12f,3f,21f,11f,21f,21f,15f,21f,15f,14f,9f,14f,9f,21f,3f,21f,3f,11f)
-            1->{line(3f,7f,3f,3f,7f,3f);line(17f,3f,21f,3f,21f,7f);line(21f,17f,21f,21f,17f,21f);line(7f,21f,3f,21f,3f,17f);for(x in listOf(7f,10f,14f,17f))line(x,7f,x,17f)}
-            2->line(8f,3f,2f,7f,5f,12f,8f,10f,8f,21f,16f,21f,16f,10f,19f,12f,22f,7f,16f,3f,12f,6f,8f,3f)
-            3->{line(12f,3f,22f,8f,12f,13f,2f,8f,12f,3f);line(2f,12f,12f,17f,22f,12f);line(2f,16f,12f,21f,22f,16f)}
+            1->{drawCircle(tint,9f*s,style=Stroke(1.7f*s));line(7f,12f,17f,12f);line(12f,7f,12f,17f)}
+            2->{line(3f,7f,3f,3f,7f,3f);line(17f,3f,21f,3f,21f,7f);line(21f,17f,21f,21f,17f,21f);line(7f,21f,3f,21f,3f,17f);line(3f,12f,21f,12f)}
+            3->for(x in listOf(3f,6f,10f,12f,16f,21f))line(x,4f,x,20f)
             else->for(x in listOf(5f,19f))for(y in listOf(5f,19f))drawCircle(tint,2f*s,Offset(x*s,y*s),style=Stroke(1.6f*s))
         }
     }
 }
 @Composable private fun SyncProgressPanel(sync:SyncState,light:Boolean){
-    val tint=if(sync.failed)MaterialTheme.colorScheme.error else if(light)Color(0xFF80602D)else Color(0xFF59462E)
+    val tint=if(sync.failed)MaterialTheme.colorScheme.error else if(light)Color(0xFF845215)else Color(0xFF59462E)
     Surface(modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp).bubble(16),shape=RoundedCornerShape(16.dp),color=if(light)Color.White.copy(alpha=.88f)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)tint.copy(alpha=.35f)else BubbleRim)){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){Text(sync.message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,maxLines=2);Text(sync.percent.toString()+"%",fontWeight=FontWeight.Bold,color=tint)}
@@ -483,14 +484,14 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun Section(text:String){Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current
-    Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=if(light)Color(0xFF302A25) else BubbleInk),border=BorderStroke(1.dp,if(light)Color(0xFFE2D4BF) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
+    Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=if(light)Color(0xFF30261F) else BubbleInk),border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
         BubbleContent{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)}
     }
 }
 @Composable private fun FastListCard(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current
     val shape=remember{RoundedCornerShape(18.dp)}
-    Column(Modifier.fillMaxWidth().clip(shape).then(if(light)Modifier.background(Color(0xFFFFFBF4))else Modifier.background(BubbleGradient)).topShine(18,light).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().clip(shape).then(if(light)Modifier.background(Color(0xFFFFFBF7))else Modifier.background(BubbleGradient)).topShine(18,light).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
     }
 }
@@ -526,10 +527,10 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun QuickTile(text:String,icon:ImageVector,tint:Color,modifier:Modifier,onClick:()->Unit){
     val light=LocalLight.current
     val interaction=remember{MutableInteractionSource()}
-    Surface(onClick=onClick,interactionSource=interaction,modifier=modifier.tapMotion(interaction).then(if(light)Modifier.tabShadow(18)else Modifier.bubble(18)),shape=RoundedCornerShape(18.dp),color=if(light)Color.White.copy(alpha=.80f)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFE2D4BF)else BubbleRim)){
-        Column(Modifier.padding(10.dp).height(84.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    Surface(onClick=onClick,interactionSource=interaction,modifier=modifier.tapMotion(interaction).then(if(light)Modifier.tabShadow(18)else Modifier.bubble(18)),shape=RoundedCornerShape(18.dp),color=if(light)Color.White.copy(alpha=.80f)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFD9E5EF)else BubbleRim)){
+        Column(Modifier.padding(14.dp).heightIn(min=78.dp),horizontalAlignment=Alignment.Start,verticalArrangement=Arrangement.Center){
             Box(Modifier.size(38.dp).raisedIcon(13).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(tint,tint.copy(alpha=.75f)))).topShine(13,LocalLight.current),contentAlignment=Alignment.Center){Icon(icon,null,tint=Color.White,modifier=Modifier.size(22.dp))}
-            Spacer(Modifier.height(7.dp));Text(text,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,maxLines=2)
+            Spacer(Modifier.height(7.dp));Text(text,fontWeight=FontWeight.Bold,fontSize=14.sp,maxLines=2);Text(when(text){"Create Sample"->"Add new garment";"Barcode Master"->"View & manage";"Scan Barcode"->"Quick scan";else->"Drive & offline"},fontSize=11.sp)
         }
     }
 }
@@ -598,7 +599,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean,listState:androidx.compose.foundation.lazy.LazyListState){
+@Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean,listState:androidx.compose.foundation.lazy.LazyListState,autoScan:Boolean){
     val filters=remember{mutableStateMapOf<String,String>()}
     val fieldNames=listOf("DGN No.","Brand","MRP","Barcode / Item Code")
     var picker by remember{mutableStateOf<String?>(null)}
@@ -653,13 +654,14 @@ private val LocalLight=compositionLocalOf{false}
         if(androidx.core.content.ContextCompat.checkSelfPermission(a,android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)openScanner()
         else permission.launch(android.Manifest.permission.CAMERA)
     }
+    LaunchedEffect(Unit){if(autoScan){listState.scrollToItem(0);requestScanner()}}
     androidx.activity.compose.BackHandler(enabled=scanning){closeScanner()}
     LaunchedEffect(masterUpdating){if(!masterUpdating&&filters.isNotEmpty())lookup()}
     LazyColumn(modifier.padding(horizontal=16.dp),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
         item{
             val light=LocalLight.current
             val shape=RoundedCornerShape(22.dp)
-            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFE2D4BF)else BubbleRim)){
+            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9)else BubbleRim)){
                 BoxWithConstraints(Modifier.fillMaxWidth().height(218.dp).clip(shape)){
                     if(cameraVisible){
                         EmbeddedBarcodeCamera(a,Modifier.fillMaxSize(),onCode={code->
@@ -758,45 +760,45 @@ private val LocalLight=compositionLocalOf{false}
     val now=remember{java.util.Calendar.getInstance()}
     val hour=now.get(java.util.Calendar.HOUR_OF_DAY)
     val greeting=if(hour<12)"Good morning" else if(hour<17)"Good afternoon" else "Good evening"
-    Text(greeting,color=if(light)Navy.copy(alpha=.75f)else WhiteIce.copy(alpha=.75f),style=MaterialTheme.typography.bodyLarge)
-    Text(displayName.ifBlank{"Your workspace"},color=if(light)Navy else WhiteIce,fontSize=30.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.SpaceBetween){
-        Text(java.text.SimpleDateFormat("h:mm a",java.util.Locale.getDefault()).format(now.time),color=if(light)Navy else WhiteIce,fontSize=32.sp,fontWeight=FontWeight.Bold)
-        Text(java.text.SimpleDateFormat("EEEE, d MMM",java.util.Locale.getDefault()).format(now.time),color=if(light)Navy.copy(alpha=.78f)else WhiteIce.copy(alpha=.78f),style=MaterialTheme.typography.bodySmall)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Text(greeting,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+            Text(displayName,fontSize=24.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(java.text.SimpleDateFormat("EEE, d MMM  ·  h:mm a",java.util.Locale.getDefault()).format(now.time),style=MaterialTheme.typography.bodySmall)
+        }
+        ShirtStack()
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        QuickTile("Create Sample",Icons.Default.Add,Color(0xFFAB7224),Modifier.weight(1f)){a.navigate("New Sample")}
+        QuickTile("Barcode Master",Icons.Default.Search,Color(0xFF865B27),Modifier.weight(1f)){a.navigate("Barcode")}
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        QuickTile("Scan Barcode",Icons.Default.Search,Color(0xFF896236),Modifier.weight(1f)){a.navigate("Scan")}
+        QuickTile("Sync Data",Icons.Default.Refresh,Color(0xFF946622),Modifier.weight(1f)){a.navigate("Masters")}
+    }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+        Section("At a glance")
+        TextButton(onClick={a.navigate("Samples")}){Text("Sample library")}
     }
     Surface(modifier=Modifier.bubble(18),shape=RoundedCornerShape(18.dp),color=if(light)Color.White.copy(alpha=.68f)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)WhiteIce.copy(alpha=.17f)else BubbleRim)){
-        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){TactileGlyph(Icons.Default.Refresh,tint=if(light)Color(0xFF80602D)else Color(0xFF17604C),size=19);Spacer(Modifier.width(8.dp));Text("Master sync",Modifier.weight(1f),fontWeight=FontWeight.Medium);Text(if(a.configured())"Configured" else "Setup required",color=if(light)Color(0xFF80602D)else Color(0xFF17604C),style=MaterialTheme.typography.labelMedium)}
+        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){TactileGlyph(Icons.Default.Refresh,tint=if(light)Color(0xFF845215)else Color(0xFF17604C),size=19);Spacer(Modifier.width(8.dp));Text("Master sync",Modifier.weight(1f),fontWeight=FontWeight.Medium);Text(if(a.configured())"Configured" else "Setup required",color=if(light)Color(0xFF845215)else Color(0xFF17604C),style=MaterialTheme.typography.labelMedium)}
     }
     Surface(shape=RoundedCornerShape(24.dp),color=if(light)Color.White.copy(alpha=.72f)else Color.Transparent,border=BorderStroke(1.dp,if(light)WhiteIce.copy(alpha=.25f)else Color.Transparent)){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                Tile("Total samples",metrics["samples"]?:"—",Icons.Default.List,Color(0xFF238BDB),Modifier.weight(1f)){a.navigate("Samples")}
-                Tile("Vendors",metrics["vendors"]?:"—",Icons.Default.Person,Color(0xFF18B698),Modifier.weight(1f)){a.navigate("Masters")}
+                Tile("Total samples",metrics["samples"]?:"—",Icons.Default.List,Color(0xFFA27231),Modifier.weight(1f)){a.navigate("Samples")}
+                Tile("Vendors",metrics["vendors"]?:"—",Icons.Default.Person,Color(0xFF90724B),Modifier.weight(1f)){a.navigate("Masters")}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                Tile("Item master",metrics["items"]?:"—",Icons.Default.Search,Color(0xFF9479C9),Modifier.weight(1f)){a.navigate("Barcode")}
+                Tile("Item master",metrics["items"]?:"—",Icons.Default.Search,Color(0xFF966332),Modifier.weight(1f)){a.navigate("Barcode")}
                 Tile("Pending sync",metrics["pending"]?:"—",Icons.Default.Refresh,Color(0xFFB69A42),Modifier.weight(1f)){a.navigate("Masters")}
             }
         }
     }
-    val sampleInteraction=remember{MutableInteractionSource()}
-    Surface(onClick={a.navigate("New Sample")},interactionSource=sampleInteraction,modifier=Modifier.tapMotion(sampleInteraction).then(if(light)Modifier.tabShadow(24)else Modifier.bubble(24)),shape=RoundedCornerShape(24.dp),color=if(light)Color.White.copy(alpha=.95f)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFE2D4BF)else BubbleRim)){
-        Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-            ShirtStack()
-            Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Create new sample",fontSize=19.sp,fontWeight=FontWeight.Bold);Text("Add product, size, colour and more",style=MaterialTheme.typography.bodySmall)}
-            TactileGlyph(Icons.Default.ArrowForward,tint=if(light)Color(0xFF80602D)else Color(0xFF76572A))
-        }
-    }
-    Text("Quick access",fontSize=20.sp,fontWeight=FontWeight.Bold,color=if(light)Navy else WhiteIce)
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        QuickTile("Scan barcode",Icons.Default.Search,Color(0xFF18A99C),Modifier.weight(1f)){a.navigate("Barcode")}
-        QuickTile("Sample library",Icons.Default.List,Color(0xFF258BCF),Modifier.weight(1f)){a.navigate("Samples")}
-        QuickTile("Masters & sync",Icons.Default.Refresh,Color(0xFFB69A42),Modifier.weight(1f)){a.navigate("Masters")}
-    }
     Panel{
         Text("APP VERSION · "+a.versionLabel(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
         Text("What's new",fontWeight=FontWeight.Bold,fontSize=19.sp)
-        Text("Champagne Luxe · Fluid OS · 110 ms navigation",style=MaterialTheme.typography.bodySmall)
+        Text("Champagne Luxe · Fluid OS · Adaptive scrolling",style=MaterialTheme.typography.bodySmall)
         TextButton(onClick={a.action("update")}){Text("Check for updates")}
     }
 }
@@ -815,8 +817,9 @@ private val LocalLight=compositionLocalOf{false}
     OutlinedButton(onClick={a.action("sync")},modifier=Modifier.fillMaxWidth()){Text("Sync pending samples")}
 }
 @Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState,displayName:String,onEditName:()->Unit){
-    Panel{Section("Profile");Text(displayName);TextButton(onClick=onEditName){Text("Edit name")}}
+    Panel{Section("Cloth O Fit");Text(displayName);TextButton(onClick=onEditName){Text("Edit name")}}
     if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
+    Panel{Section("Account & sync");Action("Masters & sync","Google Drive and offline data",Icons.Default.Refresh){a.navigate("Masters")};Action("Sample library","Saved garments",Icons.Default.List){a.navigate("Samples")}}
     SampleSyncPanel(a)
     Panel{Section("Appearance")
         var smoothDisplay by remember{mutableStateOf(a.smoothDisplayEnabled())}
@@ -825,7 +828,7 @@ private val LocalLight=compositionLocalOf{false}
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             listOf("Light" to "☀","Dark" to "☾","Adaptive" to "◐").forEach{(mode,symbol)->
                 val active=themeMode==mode
-                Surface(onClick={themeMode=mode;a.setThemeMode(mode)},modifier=Modifier.weight(1f).tabShadow(13),shape=RoundedCornerShape(13.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else sampleSurface(),contentColor=BubbleInk,border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else Color(0xFFC1AE92))){
+                Surface(onClick={themeMode=mode;a.setThemeMode(mode)},modifier=Modifier.weight(1f).tabShadow(13),shape=RoundedCornerShape(13.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else sampleSurface(),contentColor=BubbleInk,border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else Color(0xFF9AA5B8))){
                     Column(Modifier.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(symbol,fontSize=24.sp);Text(mode,fontSize=12.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal);if(active)Text("Selected",fontSize=9.sp)}
                 }
             }

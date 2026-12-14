@@ -78,7 +78,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     public String userName(){return sources.getString("user_display_name","");}
     public boolean saveUserName(String raw){String n=raw.trim();if(n.isEmpty()||n.length()>80)return false;sources.edit().putString("user_display_name",n).apply();return true;}
-    public String themeMode(){return sources.getString("theme_mode",sources.getBoolean("light_theme",false)?"Light":"Dark");}
+    public String themeMode(){return sources.getString("theme_mode",sources.getBoolean("light_theme",true)?"Light":"Dark");}
     private boolean resolveTheme(String mode){
         if("Adaptive".equals(mode)){int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);return hour>=6&&hour<18;}
         return "Light".equals(mode);
@@ -98,17 +98,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshTimer.postDelayed(this,60000L);
     }};
     private void applySystemBars(){
-        getWindow().setStatusBarColor(light?0xfff1edf3:0xff150c30);
-        getWindow().setNavigationBarColor(light?0xfff1edf3:0xff150c30);
+        getWindow().setStatusBarColor(light?0xfffaf5ee:0xff1b1918);
+        getWindow().setNavigationBarColor(light?0xfffaf5ee:0xff1b1918);
         if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
         androidx.core.view.WindowInsetsControllerCompat controller=androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
         controller.setAppearanceLightStatusBars(light);controller.setAppearanceLightNavigationBars(light);
     }
-    private static final int TEAL=0xff087ea0;
-    private int surface(){return light?0xfffcf7fa:0xffdce1eb;}
-    private int outline(){return light?0xffe3dce7:0xfff0f3fa;}
+    private static final int TEAL=0xff865417;
+    private int surface(){return light?0xfffffbf6:0xffdce1eb;}
+    private int outline(){return light?0xffe4d7c5:0xfff0f3fa;}
     private GradientDrawable panel(int fill,int edge,int radius){
-        GradientDrawable d=new GradientDrawable();if(!light&&fill==surface()){d.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);d.setColors(new int[]{0xffe0e4ee,0xffc8ceda});}else d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
+        GradientDrawable d=new GradientDrawable();if(!light&&fill==surface()){d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);d.setColors(new int[]{0xffead7b7,0xffdde3ed});}else d.setColor(fill);d.setCornerRadius(dp(radius));if(edge!=0)d.setStroke(dp(1),edge);return d;
     }
     private android.graphics.drawable.Drawable glass(boolean accent){
         if(accent)return panel(TEAL,0,13);
@@ -1102,16 +1102,38 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     public boolean smoothDisplayEnabled(){return sources.getBoolean("smooth_display",true);}
     public void setSmoothDisplay(boolean enabled){sources.edit().putBoolean("smooth_display",enabled).apply();applyDisplayPreference();}
-    private void applyDisplayPreference(){
-        if(android.os.Build.VERSION.SDK_INT<30)return;
+    // Return refresh control to the system after touch and fling activity.
+    private float motionRate;
+    private final Runnable releaseRate=()->requestRate(0f);
+    private void requestRate(float hz){
         android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
+        if(lp.preferredRefreshRate!=hz){lp.preferredRefreshRate=hz;getWindow().setAttributes(lp);}
+    }
+    private void applyDisplayPreference(){
         android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
-        android.view.Display display=getDisplay();float rate=0;
+        android.view.Display display=getWindowManager().getDefaultDisplay();
+        motionRate=0;
         if(display!=null&&smoothDisplayEnabled()&&(power==null||!power.isPowerSaveMode())){
             android.view.Display.Mode current=display.getMode();
-            for(android.view.Display.Mode mode:display.getSupportedModes())if(mode.getPhysicalWidth()==current.getPhysicalWidth()&&mode.getPhysicalHeight()==current.getPhysicalHeight()&&mode.getRefreshRate()>=59.0f&&mode.getRefreshRate()<=120.5f)rate=Math.max(rate,mode.getRefreshRate());
+            for(android.view.Display.Mode mode:display.getSupportedModes()){
+                float hz=mode.getRefreshRate();
+                if(mode.getPhysicalWidth()==current.getPhysicalWidth()&&mode.getPhysicalHeight()==current.getPhysicalHeight()
+                   &&hz>=59f&&hz<=120.5f)motionRate=Math.max(motionRate,hz);
+            }
         }
-        if(lp.preferredRefreshRate!=rate){lp.preferredRefreshRate=rate;getWindow().setAttributes(lp);}
+        requestRate(motionRate);
+        refreshTimer.removeCallbacks(releaseRate);
+        refreshTimer.postDelayed(releaseRate,1800);
+    }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==android.view.MotionEvent.ACTION_DOWN){
+            refreshTimer.removeCallbacks(releaseRate);
+            requestRate(motionRate);
+        }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
+            refreshTimer.postDelayed(releaseRate,1800);
+        }
+        return super.dispatchTouchEvent(event);
     }
     @Override protected void onResume(){super.onResume();workspaceForeground=true;if(sources!=null)applyDisplayPreference();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
@@ -1150,6 +1172,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){if(isDestroyed())return;runOnUiThread(()->{if(!isDestroyed()&&!ComposeWorkspace.notice(this,s))Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
-    @Override protected void onPause(){workspaceForeground=false;queueStorageMaintenance();refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
+    @Override protected void onPause(){refreshTimer.removeCallbacks(releaseRate);requestRate(0f);workspaceForeground=false;queueStorageMaintenance();refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
     @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();barcodeOptionIo.shutdownNow();thumbnailCache.evictAll();updateIo.shutdownNow();super.onDestroy();}
 }
