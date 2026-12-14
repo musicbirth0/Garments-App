@@ -109,7 +109,24 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 body[data-screen=sample] main{padding-bottom:0}
 body[data-screen=sample] .sticky{bottom:0}
 @media(max-width:360px){.quick{padding:12px}.metric{padding-inline:7px}.quick strong{font-size:13px}.hero>div{max-width:57%}}
-</style><title>Cloth ‘O’ Fit — iOS</title></head><body><header><button id="back" class="headIcon" aria-label="Back home" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12 15 20"/></svg></button><div id="logo"><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg></div><div class="headTitle"><h1 id="pageTitle">Cloth ‘O’ Fit</h1><small id="subtitle">GARMENT WORKSPACE</small></div><button id="bell" class="headIcon" aria-label="Notifications"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H19L17 13V9A5 5 0 0 0 7 9V13ZM10 20H14"/></svg></button><button data-go="scan" class="headIcon" id="openCamera" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></button><aside id="notifications" class="pearl" hidden><h3>Notifications</h3><p id="noticeSync">No recent updates</p><button data-go="library">View sample sync</button><button id="theme" class="headIcon" aria-label="Change theme">◐</button><button id="headerRefresh" class="headIcon" aria-label="Refresh master"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7A9 9 0 1 0 21 15M20 2V8H14"/></svg></button></aside></header><main><section id="home" class="screen"><div class="hero"><div><p class="salute" id="salute">Good morning</p><h2 id="greeting">Your workspace</h2><div hidden><strong id="clock"></strong><span id="today"></span></div></div></div><div class="quickGrid"><button class="quick pearl" data-go="sample"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><strong>Create Sample</strong><small>Add new garment</small></button><button class="quick pearl" data-go="barcode"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><strong>Barcode Master</strong><small>View & manage</small></button><button class="quick pearl" data-go="scan"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><strong>Scan Barcode</strong><small>Quick scan</small></button><button class="quick pearl" data-go="masters"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><strong>Sync Data</strong><small>Drive & offline</small></button></div><div class="summary"><h2>At a Glance</h2><select id="period" aria-label="Sample period"><option>This Month</option><option>All Time</option></select></div><div class="metricGrid"><button class="metric pearl" data-go="library"><span class="tileIcon" style="--tile:#238bdb"><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg></span><span><small>Total Samples</small><strong id="totalSamples">—</strong></span></button><button class="metric pearl" data-go="barcode"><span class="tileIcon" style="--tile:#9479c9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><span><small>Barcoded</small><strong id="masterStatus">—</strong></span></button><button class="metric pearl" data-go="library"><span class="tileIcon" style="--tile:#b69a42"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><span><small>Pending Sync</small><strong id="pending">—</strong></span></button></div><button class="libraryLink" data-go="library">Sample library <span>›</span></button></section><section id="sample" class="screen" hidden><form id="form"><div class="sampleHeading"><h2>Create Sample</h2><small>Add a new garment sample</small></div><details class="fold" open><summary><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg><span>Basic Details</span></summary><div><label>Style No. / DGN *<input id="dgn" required maxlength="200"></label><div id="fields"></div></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>Specifications</span></summary><div><label>Colours (comma separated)<input id="colors" required placeholder="Blue, White or 3"></label><div id="details"></div></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg><span>Pricing &amp; Size</span></summary><div><label>Sizes (comma separated)<input id="sizes" required placeholder="S, M, L" list="sizeList"><datalist id="sizeList"></datalist></label><label>Rate (INR)<input id="rate" type="number" min="0" step="0.01" required inputmode="decimal"></label></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg><span>Images &amp; Notes</span></summary><div><button type="button" id="photoTile" class="pearl" aria-label="Add optional garment photo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H8L10 4H14L16 7H21V20H3ZM12 16A4 4 0 1 0 12 8A4 4 0 1 0 12 16"/></svg><small>Photo (optional)</small><img id="preview" hidden alt="Selected garment"></button><input id="photo" type="file" accept="image/*" hidden><label>Notes<textarea id="notes" maxlength="500"></textarea></label></div></details><div class="clearRow"><button type="button" id="clear" class="outline">Clear all</button></div><p class="inlineStatus" id="sampleStatus">Offline ready</p><div class="sticky"><button id="save" type="submit">✓ &nbsp; Save Sample</button></div></form></section><section id="barcode" class="screen" hidden><button id="scanner" hidden></button><input id="scanImage" type="file" accept="image/*" capture="environment" hidden><div class="searchBar"><input type="search" id="find" placeholder="⌕  Search style, barcode or description" aria-label="Search master"><button id="refine" aria-label="Filters">☷</button></div><div class="chips"><button data-dept="All">All</button><button data-dept="Shirt">Shirt</button><button data-dept="Trousers">Trousers</button><button data-dept="Jacket">Jacket</button></div><article hidden id="refinements"><div class="filterGrid"><button class="filter" data-filter="category1"><small>DGN No.</small><span id="filter_category1">Select / search</span></button><button class="filter" data-filter="category2"><small>Brand</small><span id="filter_category2">Select / search</span></button><button class="filter" data-filter="mrp"><small>MRP</small><span id="filter_mrp">Select / search</span></button><button class="filter" data-filter="code"><small>Barcode / Item Code</small><span id="filter_code">Select / search</span></button></div><div class="row sectionGap"><button id="clearFilters" class="secondary">Clear filters</button><button id="lookup">Search</button></div><input id="query" hidden><select id="searchField" hidden><option value="code">Code</option><option value="category1">DGN</option><option value="category2">Brand</option><option value="mrp">MRP</option></select></article><p id="resultCount"></p><div id="results"></div></section><section id="library" class="screen" hidden><div class="row"><h2>Saved samples</h2><button id="sync">Sync now</button></div><div id="samples"></div><button id="more" hidden>Load more</button></section><section id="masters" class="screen" hidden><h2>Masters &amp; sync</h2><article><h3>Backend connection</h3><p id="masterConnection">Setup required</p><button data-go="settings">Manage connection</button></article><article><h3>Master data</h3><button id="refresh">Refresh master</button><p id="progress"></p><label>Import Item Master CSV manually<input id="csv" type="file" accept=".csv,text/csv"></label></article><article><h3>Sample upload</h3><p id="masterPending"></p><button id="masterSync">Sync pending samples</button></article></section><section id="settings" class="screen" hidden><button class="brand" id="profile"><span class="badge"><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg></span><span><strong>Cloth O Fit</strong><small id="profileName"></small></span></button><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg><span>Account &amp; Sync<small>Google Drive, backup &amp; offline</small></span></summary><div><p id="connection"></p><label>Your name<input id="name" maxlength="80"></label><label>Apps Script deployment URL<input id="url" type="url" autocomplete="off" spellcheck="false"></label><label>Private access key<input id="key" type="password" autocomplete="off" spellcheck="false"></label><button id="connect">Save connection</button><p>Use only your authorized setup credentials. Credentials stay in this browser.</p></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>Appearance<small>Light, dark theme &amp; colors</small></span></summary><div><label>Appearance<select id="mode"><option>Light</option><option>Dark</option><option>Adaptive</option></select></label></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg><span>Scanner<small>Barcode, QR &amp; camera</small></span></summary><div><button data-go="scan">Scan barcode</button><label>Import setup QR image<input id="qr" type="file" accept="image/*"></label><p id="qrHelp">If QR recognition is unavailable, enter the URL and key manually.</p></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg><span>Data &amp; Storage<small>Manage local data</small></span></summary><div><p>Vendors · <span id="vendorCount"></span></p><button data-go="masters">Masters &amp; sync</button> <button data-go="library">Sample library</button></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v5M12 8h.1"/></svg><span>About<small>Version, updates &amp; support</small></span></summary><div><p>Cloth O Fit · 3.4.1</p><button id="checkWebUpdate">Check for updates</button></div></details></section></main><nav id="ribbon"><button data-go="home" aria-label="Home"><span class="navIcon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg></span><span>Home</span></button><button data-go="sample" aria-label="Create"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><span>Create</span></button><button data-go="scan" aria-label="Scan"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><span>Scan</span></button><button data-go="barcode" aria-label="Barcode"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><span>Barcode</span></button><button data-go="settings" aria-label="Settings"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></span><span>Settings</span></button></nav><div id="picker" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="row"><h2 id="pickerTitle"></h2><button id="pickerClose" class="secondary">Close</button></div><input id="pickerQuery" placeholder="Search" autocomplete="off"><div id="pickerAdd"></div><p id="pickerCount"></p><div id="pickerList"></div><button id="pickerApply" hidden>Apply</button></div></div><div id="startup" hidden><small>CLOTH ‘O’ FIT</small><div class="fabric"><span>WELCOME</span><strong id="welcomeName"></strong><div class="stitch"></div></div><p>Preparing your workspace</p></div><div id="notice" role="status" aria-live="polite"></div><script>'use strict';
+
+#dailyCard{width:calc(100% - 6px);margin:10px 3px 0;display:grid;gap:4px;padding:12px 15px}
+#dailyDetail{font-size:12px;color:var(--sub);font-weight:400}
+#draftFlag,#duplicate,#comparison,.catalogue{background:var(--panel);color:var(--ink);padding:11px;border-radius:12px;font-size:13px;margin:8px 0}
+#duplicate,#delta{color:var(--accent);font-weight:650}
+#comparison button,#discardDraft,.catalogue button,#fromFile,#stopLive{font-size:12px;padding:9px 12px}
+#paid{margin-bottom:6px}.catalogue label,#liveCamera label{display:flex;align-items:center;gap:6px;margin:0}
+input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
+#pdfLink{display:block;color:var(--accent);padding:10px}
+#liveCamera{margin-bottom:8px}
+.lens{position:relative;overflow:hidden;border-radius:16px}
+.lens:after{content:'';position:absolute;top:50%;left:10%;right:10%;border-top:2px solid #ffda8a}
+#liveVideo{width:100%;height:190px;object-fit:cover;display:block;background:#171515}
+#lastRead{overflow-wrap:anywhere}
+#scanHistory:empty{display:none}
+#scanHistory button{max-width:none}
+#exportPdf{background:var(--gold);color:#291d0d}
+</style><title>Cloth ‘O’ Fit — iOS</title></head><body><header><button id="back" class="headIcon" aria-label="Back home" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12 15 20"/></svg></button><div id="logo"><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg></div><div class="headTitle"><h1 id="pageTitle">Cloth ‘O’ Fit</h1><small id="subtitle">GARMENT WORKSPACE</small></div><button id="bell" class="headIcon" aria-label="Notifications"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H19L17 13V9A5 5 0 0 0 7 9V13ZM10 20H14"/></svg></button><button data-go="scan" class="headIcon" id="openCamera" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></button><aside id="notifications" class="pearl" hidden><h3>Notifications</h3><p id="noticeSync">No recent updates</p><button data-go="library">View sample sync</button><button id="theme" class="headIcon" aria-label="Change theme">◐</button><button id="headerRefresh" class="headIcon" aria-label="Refresh master"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7A9 9 0 1 0 21 15M20 2V8H14"/></svg></button></aside></header><main><section id="home" class="screen"><div class="hero"><div><p class="salute" id="salute">Good morning</p><h2 id="greeting">Your workspace</h2><div hidden><strong id="clock"></strong><span id="today"></span></div></div></div><div class="quickGrid"><button class="quick pearl" data-go="sample"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><strong>Create Sample</strong><small>Add new garment</small></button><button class="quick pearl" data-go="barcode"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><strong>Barcode Master</strong><small>View & manage</small></button><button class="quick pearl" data-go="scan"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><strong>Scan Barcode</strong><small>Quick scan</small></button><button class="quick pearl" data-go="masters"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><strong>Sync Data</strong><small>Drive & offline</small></button></div><div class="summary"><h2>At a Glance</h2><select id="period" aria-label="Sample period"><option>This Month</option><option>All Time</option></select></div><div class="metricGrid"><button class="metric pearl" data-go="library"><span class="tileIcon" style="--tile:#238bdb"><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg></span><span><small>Total Samples</small><strong id="totalSamples">—</strong></span></button><button class="metric pearl" data-go="barcode"><span class="tileIcon" style="--tile:#9479c9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><span><small>Barcoded</small><strong id="masterStatus">—</strong></span></button><button class="metric pearl" data-go="library"><span class="tileIcon" style="--tile:#b69a42"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><span><small>Pending Sync</small><strong id="pending">—</strong></span></button></div><button data-go="library" class="libraryLink" id="dailyCard"><strong id="daily">Today</strong><span id="dailyDetail"></span></button><button class="libraryLink" data-go="library">Sample library <span>›</span></button></section><section id="sample" class="screen" hidden><form id="form"><div hidden id="draftFlag">Draft restored <button id="discardDraft" type="button">Discard</button></div><div id="duplicate" hidden></div><div class="sampleHeading"><h2>Create Sample</h2><small>Add a new garment sample</small></div><details class="fold" open><summary><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg><span>Basic Details</span></summary><div><label>Style No. / DGN *<input id="dgn" required maxlength="200"></label><div id="fields"></div></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>Specifications</span></summary><div><label>Colours (comma separated)<input id="colors" required placeholder="Blue, White or 3"></label><div id="details"></div></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg><span>Pricing &amp; Size</span></summary><div><label>Sizes (comma separated)<input id="sizes" required placeholder="S, M, L" list="sizeList"><datalist id="sizeList"></datalist></label><div id="comparison" hidden><p id="paidStatus"></p><p id="delta"></p><label>Previous purchase ₹ (optional)<input type="number" step="any" inputmode="decimal" id="paid"></label><button type="button" id="storePaid">Save locally</button> <button type="button" id="useMaster" hidden>Use master</button></div><label>Rate (INR)<input id="rate" type="number" min="0" step="0.01" required inputmode="decimal"></label></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg><span>Images &amp; Notes</span></summary><div><button type="button" id="photoTile" class="pearl" aria-label="Add optional garment photo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H8L10 4H14L16 7H21V20H3ZM12 16A4 4 0 1 0 12 8A4 4 0 1 0 12 16"/></svg><small>Photo (optional)</small><img id="preview" hidden alt="Selected garment"></button><input id="photo" type="file" accept="image/*" hidden><label>Notes<textarea id="notes" maxlength="500"></textarea></label></div></details><div class="clearRow"><button type="button" id="clear" class="outline">Clear all</button></div><p class="inlineStatus" id="sampleStatus">Offline ready</p><div class="sticky"><button id="save" type="submit">✓ &nbsp; Save Sample</button></div></form></section><section id="barcode" class="screen" hidden><button id="scanner" hidden></button><input id="scanImage" type="file" accept="image/*" hidden><div id="liveCamera" hidden><div class="lens"><video id="liveVideo" muted autoplay playsinline></video></div><p id="lastRead"></p><div class="row"><label><input type="checkbox" id="multiScan" checked>Continuous scanning</label><button id="stopLive">Stop camera</button></div></div><div class="chips" id="scanHistory"></div><div class="searchBar"><input type="search" id="find" placeholder="⌕  Search style, barcode or description" aria-label="Search master"><button id="refine" aria-label="Filters">☷</button></div><div class="chips"><button data-dept="All">All</button><button data-dept="Shirt">Shirt</button><button data-dept="Trousers">Trousers</button><button data-dept="Jacket">Jacket</button></div><article hidden id="refinements"><div class="filterGrid"><button class="filter" data-filter="category1"><small>DGN No.</small><span id="filter_category1">Select / search</span></button><button class="filter" data-filter="category2"><small>Brand</small><span id="filter_category2">Select / search</span></button><button class="filter" data-filter="mrp"><small>MRP</small><span id="filter_mrp">Select / search</span></button><button class="filter" data-filter="code"><small>Barcode / Item Code</small><span id="filter_code">Select / search</span></button></div><div class="row sectionGap"><button id="clearFilters" class="secondary">Clear filters</button><button id="lookup">Search</button></div><input id="query" hidden><select id="searchField" hidden><option value="code">Code</option><option value="category1">DGN</option><option value="category2">Brand</option><option value="mrp">MRP</option></select></article><p id="resultCount"></p><button id="fromFile">Scan an image</button><div id="results"></div></section><section id="library" class="screen" hidden><div class="row"><h2>Saved samples</h2><button id="sync">Sync now</button></div><div class="catalogue"><div class="row"><label><input type="checkbox" id="todayOnly">Today only</label><button id="exportPdf">Photo PDF</button></div><a id="pdfLink" hidden target="_blank" rel="noopener">Open last catalogue</a></div><div id="samples"></div><button id="more" hidden>Load more</button></section><section id="masters" class="screen" hidden><h2>Masters &amp; sync</h2><article><h3>Backend connection</h3><p id="masterConnection">Setup required</p><button data-go="settings">Manage connection</button></article><article><h3>Master data</h3><button id="refresh">Refresh master</button><p id="progress"></p><label>Import Item Master CSV manually<input id="csv" type="file" accept=".csv,text/csv"></label></article><article><h3>Sample upload</h3><p id="masterPending"></p><button id="masterSync">Sync pending samples</button></article></section><section id="settings" class="screen" hidden><button class="brand" id="profile"><span class="badge"><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg></span><span><strong>Cloth O Fit</strong><small id="profileName"></small></span></button><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg><span>Account &amp; Sync<small>Google Drive, backup &amp; offline</small></span></summary><div><p id="connection"></p><label>Your name<input id="name" maxlength="80"></label><label>Apps Script deployment URL<input id="url" type="url" autocomplete="off" spellcheck="false"></label><label>Private access key<input id="key" type="password" autocomplete="off" spellcheck="false"></label><button id="connect">Save connection</button><p>Use only your authorized setup credentials. Credentials stay in this browser.</p></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>Appearance<small>Light, dark theme &amp; colors</small></span></summary><div><label>Appearance<select id="mode"><option>Light</option><option>Dark</option><option>Adaptive</option></select></label></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg><span>Scanner<small>Barcode, QR &amp; camera</small></span></summary><div><button data-go="scan">Scan barcode</button><label>Import setup QR image<input id="qr" type="file" accept="image/*"></label><p id="qrHelp">If QR recognition is unavailable, enter the URL and key manually.</p></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg><span>Data &amp; Storage<small>Manage local data</small></span></summary><div><p>Vendors · <span id="vendorCount"></span></p><button data-go="masters">Masters &amp; sync</button> <button data-go="library">Sample library</button></div></details><details class="fold"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v5M12 8h.1"/></svg><span>About<small>Version, updates &amp; support</small></span></summary><div><p>Cloth O Fit · 3.5.0</p><button id="checkWebUpdate">Check for updates</button></div></details></section></main><nav id="ribbon"><button data-go="home" aria-label="Home"><span class="navIcon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg></span><span>Home</span></button><button data-go="sample" aria-label="Create"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><span>Create</span></button><button data-go="scan" aria-label="Scan"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><span>Scan</span></button><button data-go="barcode" aria-label="Barcode"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><span>Barcode</span></button><button data-go="settings" aria-label="Settings"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></span><span>Settings</span></button></nav><div id="picker" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="row"><h2 id="pickerTitle"></h2><button id="pickerClose" class="secondary">Close</button></div><input id="pickerQuery" placeholder="Search" autocomplete="off"><div id="pickerAdd"></div><p id="pickerCount"></p><div id="pickerList"></div><button id="pickerApply" hidden>Apply</button></div></div><div id="startup" hidden><small>CLOTH ‘O’ FIT</small><div class="fabric"><span>WELCOME</span><strong id="welcomeName"></strong><div class="stitch"></div></div><p>Preparing your workspace</p></div><div id="notice" role="status" aria-live="polite"></div><script>'use strict';
 const $=id=>document.getElementById(id), cfg={url:'',key:'',name:'',mode:'Light'};
 let db,master=[],groups={},photo='',thumb='',busy=false,syncing=false,pageSize=30,searchToken=0,photoToken=0,masterMeta=null;
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''), trim=s=>String(s||'').trim();
@@ -129,13 +146,13 @@ const settingsIcon=$('ribbon').querySelector('[data-go="settings"] .navIcon').in
 $('period').onchange=()=>status();
 $('profile').onclick=()=>{$('settings').querySelector('details').open=true;$('name').focus()};
 $('form').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);
-let currentPage='home',scrollPositions={};function go(id){++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
+let currentPage='home',scrollPositions={};function go(id){if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918'}
 $('theme').onclick=async()=>{cfg.mode=document.body.classList.contains('light')?'Dark':'Light';$('mode').value=cfg.mode;theme();await store('settings','config',cfg)};
 $('mode').onchange=async()=>{cfg.mode=$('mode').value;theme();await store('settings','config',cfg)};
 let countedMaster,vendorCount=0;
-async function status(){if(!db)return;let allRows=await all('samples'),now=new Date(),rows=$('period').selectedIndex===0?allRows.filter(r=>new Date(r.sample.capturedAt)>=new Date(now.getFullYear(),now.getMonth(),1)):allRows,pending=allRows.filter(r=>!r.synced).length,connected=validConfig(cfg.url,cfg.key),vendors=countedMaster===master?vendorCount:new Set(master.map(r=>val(r,'vendor')).filter(Boolean)).size;countedMaster=master;vendorCount=vendors;$('profileName').textContent=$('greeting').textContent=cfg.name||'Your workspace';$('connection').textContent=connected?'Configured':'Setup required';$('masterStatus').textContent=master.length.toLocaleString();$('totalSamples').textContent=rows.length;$('vendorCount').textContent=vendors;$('pending').textContent=rows.filter(r=>!r.synced).length;$('sampleStatus').textContent=pending?pending+' samples pending sync':'All samples synced';$('masterConnection').textContent=connected?'Connection configured':'Setup required';$('masterPending').textContent=pending+' pending samples';$('noticeSync').textContent=pending?pending+' samples pending sync':'No pending samples'}
+async function status(){if(!db)return;let allRows=await all('samples'),now=new Date(),rows=$('period').selectedIndex===0?allRows.filter(r=>new Date(r.sample.capturedAt)>=new Date(now.getFullYear(),now.getMonth(),1)):allRows,pending=allRows.filter(r=>!r.synced).length,connected=validConfig(cfg.url,cfg.key),vendors=countedMaster===master?vendorCount:new Set(master.map(r=>val(r,'vendor')).filter(Boolean)).size;daily(allRows);countedMaster=master;vendorCount=vendors;$('profileName').textContent=$('greeting').textContent=cfg.name||'Your workspace';$('connection').textContent=connected?'Configured':'Setup required';$('masterStatus').textContent=master.length.toLocaleString();$('totalSamples').textContent=rows.length;$('vendorCount').textContent=vendors;$('pending').textContent=rows.filter(r=>!r.synced).length;$('sampleStatus').textContent=pending?pending+' samples pending sync':'All samples synced';$('masterConnection').textContent=connected?'Connection configured':'Setup required';$('masterPending').textContent=pending+' pending samples';$('noticeSync').textContent=pending?pending+' samples pending sync':'No pending samples'}
 function makeField(label,key){const l=el('div',undefined,'field'),i=el('input'),d=el('datalist'),b=el('button',undefined,'field');i.id='f_'+key;i.type='hidden';d.id='l_'+key;b.type='button';b.id='b_'+key;b.append(el('small',label),el('span','Select'));b.onclick=()=>openFieldPicker(label,key);l.style.display='contents';l.append(i,d,b);return l}
 for(const [label,key] of fields)$('fields').append(makeField(label,key));
 for(const [label,key] of detailFields)$('details').append(makeField(label,key));
@@ -149,9 +166,9 @@ else arr=groups[k]?.[JSON.stringify([div,sec,dept])]||[];
 return arr}
 function options(k,target,query=''){const a=valuesFor(k),q=query.toLowerCase();const frag=document.createDocumentFragment();let n=0;for(const x of a){if(!q||x.toLowerCase().includes(q)){const o=el('option');o.value=x;frag.append(o);if(++n>=200)break}}$(target).replaceChildren(frag)}
 function updateLists(){for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select sizes';$('colors').placeholder='Select colours'}
-function applyField(k,x){$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists()}
-function clearDetails(){$('notes').value='';photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
-$('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';clearDetails();updateLists()};
+function applyField(k,x){editDraft();$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists();queueHistory()}
+function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;$("paid").value="";$('notes').value='';photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
+$('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';forgetDraft();clearDetails();updateLists()};
 
 async function importBlob(blob,meta){
  if(!blob.size)throw Error('Master file is empty');
@@ -217,9 +234,11 @@ async function refreshMaster(manual=true){
 $('csv').onchange=async()=>{if(busy)return;const f=$('csv').files[0];if(!f)return;busy=true;$('refresh').disabled=true;try{await importBlob(f,null)}catch(e){$('progress').textContent='Import failed: '+e.message;notice(e.message)}finally{busy=false;$('refresh').disabled=false;$('csv').value=''}};
 $('refresh').onclick=()=>refreshMaster(true);
 function photoJPEG(image,max,q){const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(image,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
-$('photo').onchange=async()=>{const token=++photoToken,f=$('photo').files[0];photo=thumb='';$('preview').hidden=true;if(!f)return;$('save').disabled=true;let u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();if(token!==photoToken)return;let a=photoJPEG(i,1400,.82);if(a.length>2400000)a=photoJPEG(i,1200,.55);if(a.length>2400000)throw Error('Photo too large');photo=a.split(',')[1];thumb=photoJPEG(i,360,.60).split(',')[1];$('preview').src=a;$('preview').hidden=false}catch(e){notice(e.message);$('photo').value=''}finally{URL.revokeObjectURL(u);$('save').disabled=false}};
+$('photo').onchange=async()=>{const token=++photoToken,f=$('photo').files[0];photo=thumb='';$('preview').hidden=true;if(!f)return;$('save').disabled=true;let u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();if(token!==photoToken)return;let a=photoJPEG(i,1400,.82);if(a.length>2400000)a=photoJPEG(i,1200,.55);if(a.length>2400000)throw Error('Photo too large');photo=a.split(',')[1];thumb=photoJPEG(i,360,.60).split(',')[1];$('preview').src=a;$('preview').hidden=false}catch(e){notice(e.message);$('photo').value=''}finally{URL.revokeObjectURL(u);editDraft();$('save').disabled=false}};
 const split=s=>[...new Set(s.split(',').map(trim).filter(Boolean))];
-$('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled)return;$('save').disabled=true;try{const [division,section,vendor,brand,dept]=fields.map(([,k])=>selected(k)),dgn=trim($('dgn').value),sizes=split($('sizes').value),colors=split($('colors').value),rate=Number($('rate').value);if(![division,section,vendor,brand,dept,dgn].every(Boolean)||!sizes.length||!colors.length||sizes.length>50||colors.length>50||sizes.length*colors.length>200||!$('rate').value||!Number.isFinite(rate)||rate<0)throw Error('Complete required fields and valid rate (max 200 combinations)');if(master.length){for(const k of ['division','section','dept'])if(!valuesFor(k).includes(selected(k)))throw Error('Select '+k+' from Item Master')}const sample={notes:trim($('notes').value),id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await store('samples',sample.id,record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{$('save').disabled=false}};
+$('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled||!draftReady)return;$('save').disabled=true;await flushDraft();committing=true;$('form').inert=true;try{const [division,section,vendor,brand,dept]=fields.map(([,k])=>selected(k)),dgn=trim($('dgn').value),sizes=split($('sizes').value),colors=split($('colors').value),rate=Number($('rate').value);if(![division,section,vendor,brand,dept,dgn].every(Boolean)||!sizes.length||!colors.length||sizes.length>50||colors.length>50||sizes.length*colors.length>200||!$('rate').value||!Number.isFinite(rate)||rate<0)throw Error('Complete required fields and valid rate (max 200 combinations)');if(master.length){for(const k of ['division','section','dept'])if(!valuesFor(k).includes(selected(k)))throw Error('Select '+k+' from Item Master')}const prior=latestQuote(await all('samples'),vendor,dgn);
+if(prior&&!confirm(vendor+' · '+dgn+' is already saved at ₹'+prior.Rate+'. Save another sample?'))return;
+const sample={notes:trim($('notes').value),id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await saveRecord(record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{committing=false;$('form').inert=false;$('save').disabled=false}};
 async function sync(){if(syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';await store('samples',r.sample.id,r)}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
 $('sync').onclick=sync;window.addEventListener('online',sync);
 async function renderSamples(){let list=(await all('samples')).sort((a,b)=>b.sample.capturedAt.localeCompare(a.sample.capturedAt)),frag=document.createDocumentFragment();for(const r of list.slice(0,pageSize)){const a=el('article');a.append(el('h3',r.sample.Design),el('p',[r.sample.Division,r.sample.Vendor,r.sample.Dept].join(' · ')),el('p','₹'+r.sample.Rate+' · '+(r.synced?'Synced':'Pending'+(r.error?' — '+r.error:''))));frag.append(a)}if(!list.length){const a=el('article');a.append(el('h3','No samples yet'),el('p','Create your first garment sample.'));frag.append(a)}$('samples').replaceChildren(frag);$('more').hidden=list.length<=pageSize}
@@ -237,7 +256,7 @@ async function countChips(rows){
  document.querySelectorAll('[data-dept]').forEach(b=>{const x=b.dataset.dept;b.textContent=x+' ('+counts[x].toLocaleString()+')'});
 }
 $('refine').onclick=()=>{$('refinements').hidden=!$('refinements').hidden};
-$('find').oninput=()=>renderSearch();
+$('find').oninput=()=>{if(recentCodes.includes(barcodeFilters.code)){delete barcodeFilters.code;paintFilters()}renderSearch()};
 document.querySelectorAll('[data-dept]').forEach(b=>b.onclick=()=>{deptFilter=b.dataset.dept;renderSearch()});
 function renderSearch(){
 countChips(master);
@@ -257,9 +276,9 @@ function closePicker(){$('picker').hidden=true;document.body.style.overflow='';d
 function renderPicker(){let p=pickerState;if(!p)return;const raw=trim($('pickerQuery').value),q=raw.toLowerCase(),matches=q?p.values.filter(x=>x.toLowerCase().includes(q)):p.values;$('pickerCount').textContent=matches.length.toLocaleString()+' options';let f=document.createDocumentFragment();for(const x of matches.slice(0,250)){const b=el('button',x);b.type='button';if(p.multi)b.append(el('span',p.chosen.has(x)?'✓':'○'));b.onclick=()=>{if(p.multi){p.chosen.has(x)?p.chosen.delete(x):p.chosen.add(x);b.lastElementChild.textContent=p.chosen.has(x)?'✓':'○';$('pickerApply').textContent='Apply ('+p.chosen.size+')'}else{p.apply(x);closePicker()}};f.append(b)}$('pickerList').replaceChildren(f);$('pickerAdd').replaceChildren();if(p.custom&&raw&&raw.length<=200&&!p.values.some(x=>x.toLowerCase()===q)){const b=el('button','Add new: '+raw);b.type='button';b.onclick=()=>{if(p.multi){p.values.push(raw);p.chosen.add(raw);$('pickerQuery').value='';renderPicker()}else{p.apply(raw);closePicker()}};$('pickerAdd').append(b)}$('pickerApply').textContent='Apply ('+p.chosen.size+')'}
 let pickerFrame=0; $('pickerQuery').oninput=()=>{cancelAnimationFrame(pickerFrame);pickerFrame=requestAnimationFrame(renderPicker)};$('pickerClose').onclick=closePicker;$('picker').onclick=e=>{if(e.target===$('picker'))closePicker()};$('pickerApply').onclick=()=>{if(pickerState){pickerState.apply([...pickerState.chosen]);closePicker()}};
 function openFieldPicker(label,k){const custom=!['division','section','dept'].includes(k);openPicker(label,valuesFor(k),[selected(k)],false,custom,x=>applyField(k,x))}
-$('sizes').readOnly=true;$('sizes').onclick=()=>openPicker('Size',valuesFor('category4'),split($('sizes').value),true,true,v=>$('sizes').value=v.join(', '));
-$('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>$('colors').value=v.join(', '));
-$('photoTile').onclick=()=>{if(photo&&confirm('Remove current photo?')){photoToken++;photo=thumb='';$('photo').value='';$('preview').hidden=true}else $('photo').click()};
+$('sizes').readOnly=true;$('sizes').onclick=()=>openPicker('Size',valuesFor('category4'),split($('sizes').value),true,true,v=>{$('sizes').value=v.join(', ');editDraft()});
+$('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>{$('colors').value=v.join(', ');editDraft()});
+$('photoTile').onclick=()=>{if(photo&&confirm('Remove current photo?')){photoToken++;photo=thumb='';$('photo').value='';$('preview').hidden=true;editDraft()}else $('photo').click()};
 function matchFilters(r,except){return Object.entries(barcodeFilters).every(([k,v])=>k===except||val(r,k).toLowerCase()===v.toLowerCase()||k==='code'&&trim(r.itemcode)===v)}
 function paintFilters(){for(const k of ['code','category1','category2','mrp'])$('filter_'+k).textContent=barcodeFilters[k]||'Select / search'}
 let filterRequest=0;
@@ -269,9 +288,133 @@ let n=0;for(const r of rows){
 if(++n%1000===0){await new Promise(done=>setTimeout(done,0));if(token!==filterRequest||rows!==master)return}
 if(matchFilters(r,k)){let v=val(r,k);if(v)values.add(v);if(k==='code'&&r.itemcode)values.add(r.itemcode)}}openPicker(b.querySelector('small').textContent,[...values].sort(collator.compare),[barcodeFilters[k]],false,k==='code',x=>{barcodeFilters[k]=x;paintFilters();renderSearch()})});
 $('clearFilters').onclick=()=>{$('find').value='';deptFilter='All';++filterRequest;for(const k of Object.keys(barcodeFilters))delete barcodeFilters[k];paintFilters();renderSearch()};$('lookup').onclick=renderSearch;
-$('scanner').onclick=()=>{if(!('BarcodeDetector'in window)){notice('Camera recognition is unavailable on this Safari version. Use Barcode / Item Code search.');return}$('scanner').classList.add('open');$('scanImage').click()};
-$('scanImage').onchange=async()=>{try{const f=$('scanImage').files[0];if(!f)return;const image=await createImageBitmap(f);let result;try{result=await new BarcodeDetector().detect(image)}finally{image.close()}if(!result.length)throw Error('No barcode found');for(const k of Object.keys(barcodeFilters))delete barcodeFilters[k];$('find').value='';deptFilter='All';barcodeFilters.code=result[0].rawValue;paintFilters();renderSearch()}catch(e){notice(e.message)}finally{$('scanner').classList.remove('open');$('scanImage').value=''}};
-$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>50){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 3.4.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
+// Standards-based scan lines for browsers without native barcode detection.
+const bars128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+const digitL='3211 2221 2122 1411 1132 1231 1114 1312 1213 3112'.split(' ');
+const parity13=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+function widths(run,i,count,modules){
+ if(i+count>run.length)return '';
+ let sum=0;for(let j=0;j<count;j++)sum+=run[i+j];
+ const scale=sum/modules;if(scale<.85)return '';
+ let word='',n=0;
+ for(let j=0;j<count;j++){const x=run[i+j]/scale,a=Math.round(x);if(a<1||a>4||Math.abs(a-x)>.48)return '';word+=a;n+=a}
+ return n===modules?word:'';
+}
+function linear128(run,i){
+ const first=bars128.indexOf(widths(run,i,6,11));if(first<103||first>105)return '';
+ let data=[],sum=first;
+ for(i+=6;i+6<run.length&&data.length<100;i+=6){
+  const code=bars128.indexOf(widths(run,i,6,11));
+  if(code<0){
+   if(widths(run,i,7,13)!==bars128[106]||data.length<2)return '';
+   const check=data.pop();data.forEach((n,j)=>sum+=(j+1)*n);if(sum%103!==check)return '';
+   let set=first-103,text='';
+   for(const n of data){
+    if(set===2&&n<100)text+=String(n).padStart(2,'0');
+    else if(n<96)text+=String.fromCharCode(set===0&&n>=64?n-64:n+32);
+    else if(n===99)set=2;else if(n===100)set=1;else if(n===101)set=0;else if(n!==102)return '';
+   }
+   return text;
+  }
+  data.push(code);
+ }
+ return '';
+}
+function linearEAN(run,i,half){
+ if(widths(run,i,3,3)!=='111')return '';
+ i+=3;let digits='',parity='';
+ for(let j=0;j<2*half;j++){
+  if(j===half){if(widths(run,i,5,5)!=='11111')return '';i+=5}
+  const word=widths(run,i,4,7);i+=4;let d=digitL.indexOf(word);
+  if(d<0&&j<half&&half===6){d=digitL.indexOf([...word].reverse().join(''));parity+='G'}else if(j<half)parity+='L';
+  if(d<0)return '';digits+=d;
+ }
+ if(widths(run,i,3,3)!=='111')return '';
+ if(half===6){const leading=parity13.indexOf(parity);if(leading<0)return '';digits=leading+digits}
+ return [...digits].reverse().reduce((s,x,n)=>s+Number(x)*(n%2?3:1),0)%10===0?digits:'';
+}
+function decodeBars(run){
+ for(let i=0;i+18<run.length;i+=2){
+  if(i&&run[i-1]<5)continue;
+  const code=linear128(run,i)||linearEAN(run,i,6)||linearEAN(run,i,4);
+  if(code)return code;
+ }
+ return '';
+}
+function readLine(p){
+ let lo=255,hi=0;
+ for(let i=0;i<p.length;i+=4){lo=Math.min(lo,p[i+1]);hi=Math.max(hi,p[i+1])}
+ if(hi-lo<48)return '';
+ const t=(hi+lo)/2,r=[];let black=false;
+ for(let i=0;i<p.length;i+=4){const b=p[i+1]<t;if(black!==b){r.push(1);black=b}else if(r.length)r[r.length-1]++}
+ if(!black)r.pop();
+ return decodeBars(r)||decodeBars(r.reverse());
+}
+const scanCanvas=document.createElement('canvas');
+function fallbackRead(src){
+ const w=src.videoWidth||src.width,h=src.videoHeight||src.height;if(!w||!h)return '';
+ const width=Math.min(w,1600);if(scanCanvas.width!==width){scanCanvas.width=width;scanCanvas.height=1}
+ const c=scanCanvas.getContext('2d',{willReadFrequently:true});
+ for(const at of [.5,.43,.57,.35,.65]){
+  c.drawImage(src,0,Math.floor(h*at),w,1,0,0,width,1);
+  const code=readLine(c.getImageData(0,0,width,1).data);if(code)return code;
+ }
+ return '';
+}
+let stream=null,scanSession=0,scanTimer,detector=null,lastSeen=0,lastCode='',recentCodes=[];
+function stopLive(){
+ ++scanSession;clearTimeout(scanTimer);
+ stream?.getTracks().forEach(track=>track.stop());stream=null;
+ $('liveVideo').srcObject=null;$('liveCamera').hidden=true;
+}
+function useCode(code){
+ for(const key of Object.keys(barcodeFilters))delete barcodeFilters[key];
+ $('find').value='';deptFilter='All';barcodeFilters.code=code;paintFilters();renderSearch();
+ $('lastRead').textContent=code;
+ recentCodes=[code,...recentCodes.filter(v=>v!==code)].slice(0,30);
+ $('scanHistory').replaceChildren(...recentCodes.map(v=>{const b=el('button',v);b.onclick=()=>useCode(v);return b}));
+}
+async function readCode(src){
+ if(detector){try{const result=await detector.detect(src);if(result.length)return result[0].rawValue}catch{detector=null}}
+ return fallbackRead(src);
+}
+async function startLive(){
+ stopLive();const id=scanSession;lastCode='';$('lastRead').textContent='Center the barcode across the line';
+ try{detector=new BarcodeDetector()}catch{detector=null}
+ try{
+  const feed=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+  if(id!==scanSession){feed.getTracks().forEach(track=>track.stop());return}
+  stream=feed;const video=$('liveVideo');$('liveCamera').hidden=false;video.srcObject=stream;await video.play();
+  async function step(){
+   if(id!==scanSession)return;
+   let code='';try{if(video.readyState>=2)code=await readCode(video)}catch{}
+   if(id!==scanSession)return;
+   if(code){
+    const now=Date.now();
+    if(code!==lastCode||now-lastSeen>1800){
+     lastCode=code;useCode(code);
+     if(!$('multiScan').checked){stopLive();return}
+    }
+    lastSeen=now;
+   }
+   scanTimer=setTimeout(step,180);
+  }
+  step()
+ }catch{if(id===scanSession){stopLive();notice('Live camera unavailable. Choose an image or type the barcode.')}}
+}
+$('scanner').onclick=startLive;
+$('stopLive').onclick=stopLive;
+$('fromFile').onclick=()=>{stopLive();$('scanImage').click()};
+$('scanImage').onchange=async()=>{
+ const f=$('scanImage').files[0];if(!f)return;
+ const url=URL.createObjectURL(f);
+ try{
+  const img=new Image;img.src=url;await img.decode();
+  try{detector=new BarcodeDetector()}catch{detector=null}
+  const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
+ }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
+};
+$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>51){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 3.5.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good Morning':h<17?'Good Afternoon':'Good Evening'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -285,5 +428,162 @@ ribbon.addEventListener('pointerup',e=>finishRibbon(e,false));ribbon.addEventLis
 ribbon.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false}},true);
 function welcome(){if(!cfg.name||matchMedia('(prefers-reduced-motion: reduce)').matches)return;$('welcomeName').textContent=cfg.name;$('startup').hidden=false;setTimeout(()=>$('startup').hidden=true,110)}
 
+// Local draft, purchase references and sample history
+const clean=v=>trim(v).replace(/\s+/g,' ').toLowerCase();
+const pairKey=(vendor,design)=>JSON.stringify([clean(vendor),clean(design)]);
+const paidKey=()=> 'paid.v1.'+pairKey(selected('vendor'),$('dgn').value);
+const todayRow=r=>new Date(r.sample.capturedAt).toDateString()===new Date().toDateString();
+const formKeys=[...fields,...detailFields].map(([,k])=>'f_'+k).concat(['dgn','sizes','colors','rate','notes']);
+let draftTimer,historyTimer,historyRev=0,draftReady=false,changed=false,committing=false;
+function editDraft(){
+ if(!draftReady||committing)return;
+ changed=true;clearTimeout(draftTimer);draftTimer=setTimeout(flushDraft,240);
+}
+async function flushDraft(){
+ if(!changed||!draftReady||committing)return;
+ changed=false;
+ const values=Object.fromEntries(formKeys.map(k=>[k,$(k).value]));
+ try{await store('settings','form35',{values,photo,thumb})}catch(e){changed=true;notice('Draft not saved. Check available storage.')}
+}
+async function loadDraft(){
+ const d=await get('settings','form35');
+ if(d?.values){
+  for(const k of formKeys)$(k).value=d.values[k]||'';
+  photo=d.photo||'';thumb=d.thumb||'';
+  if(photo){$('preview').src='data:image/jpeg;base64,'+photo;$('preview').hidden=false}
+  $('draftFlag').hidden=false;updateLists();queueHistory();
+ }
+ draftReady=true;
+}
+function forgetDraft(){
+ changed=false;clearTimeout(draftTimer);$('draftFlag').hidden=true;
+ if(db)store('settings','form35',null).catch(()=>notice('Unable to clear local draft'));
+}
+function saveRecord(record){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['samples','settings'],'readwrite');
+  tx.objectStore('samples').add(record,record.sample.id);
+  tx.objectStore('settings').delete('form35');
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Storage unavailable'));
+ });
+}
+function latestQuote(rows,v,d){
+ const target=pairKey(v,d);let last=null;
+ for(const {sample:s} of rows)if(pairKey(s.Vendor,s.Design)===target&&(!last||s.capturedAt>last.capturedAt))last=s;
+ return last;
+}
+async function previousPaid(v,d,rev){
+ const fixed=await get('settings','paid.v1.'+pairKey(v,d));
+ if(fixed)return {rate:Number(fixed),source:'entered locally'};
+ const rates=new Set();let i=0;
+ for(const r of master){
+  if(++i%1800===0){await new Promise(resolve=>setTimeout(resolve,0));if(rev!==historyRev)return {}}
+  if(clean(r.category1||r.dgnno||r.designno||r.design)!==clean(d)||clean(val(r,'vendor'))!==clean(v))continue;
+  const raw=trim(r.lastpurchaserate||r.previouspurchaserate||r.purchaserate||r.lastpurchaseprice).replace(/[,₹]/g,'').trim();
+  if(/^\d+(\.\d+)?$/.test(raw))rates.add(Number(raw));
+ }
+ return rates.size===1?{rate:[...rates][0],source:'Item Master'}:{multiple:rates.size>1};
+}
+let reference={},historyKey='';
+function updateDelta(){
+ const price=$('rate').value,base=reference.rate;
+ $('delta').textContent='';
+ if(!price||!Number.isFinite(base))return;
+ const diff=Number(price)-base,sign=diff>0?'+':'';
+ $('delta').textContent='Difference  '+sign+diff.toFixed(2)+' INR'+(base>0?'  ('+sign+(100*diff/base).toFixed(1)+'%)':'');
+}
+function queueHistory(){
+ clearTimeout(historyTimer);const rev=++historyRev,v=selected('vendor'),d=trim($('dgn').value);
+ $('duplicate').hidden=true;$('comparison').hidden=!v||!d;reference={};updateDelta();
+ if(historyKey!==paidKey())$('paid').value='';
+ historyKey=paidKey();$('paidStatus').textContent='Checking history…';
+ if(!v||!d||!db)return;
+ historyTimer=setTimeout(async()=>{
+  try{
+   const prev=latestQuote(await all('samples'),v,d);
+   if(rev!==historyRev)return;
+   if(prev){$('duplicate').textContent='Already sampled · '+new Date(prev.capturedAt).toLocaleDateString()+' · Last quote ₹'+prev.Rate;$('duplicate').hidden=false}
+   const ref=await previousPaid(v,d,rev);if(rev!==historyRev)return;
+   reference=ref;$('paidStatus').textContent=ref.source?'Previous purchase ₹'+ref.rate+' · '+ref.source:ref.multiple?'Multiple purchase rates in master':'No verified purchase rate';
+   $('useMaster').hidden=ref.source!=='entered locally';updateDelta();
+  }catch(e){notice('Unable to read rate history')}
+ },300);
+}
+$('form').addEventListener('input',e=>{
+ if(e.target.id==='paid')return;
+ if(e.target.id==='dgn')queueHistory();
+ if(e.target.id==='rate')updateDelta();
+ editDraft();
+});
+$('storePaid').onclick=async()=>{
+ const value=$('paid').value;
+ if(!value||!Number.isFinite(Number(value))||Number(value)<0)return notice('Enter a valid purchase rate');
+ try{await store('settings',paidKey(),value);$('paid').value='';queueHistory()}catch(e){notice('Unable to store rate')}
+};
+$('useMaster').onclick=async()=>{await store('settings',paidKey(),null);queueHistory()};
+$('discardDraft').onclick=()=>$('clear').click();
+window.addEventListener('pagehide',()=>{flushDraft();stopLive()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flushDraft();stopLive()}});
+function daily(rows){
+ const list=rows.filter(todayRow),v=new Set(list.map(r=>clean(r.sample.Vendor)).filter(Boolean));
+ const variants=list.reduce((n,r)=>n+(r.sample.sizes?.length||1)*(r.sample.colors?.length||1),0);
+ $('daily').textContent='Today · '+list.length+' samples';
+ $('dailyDetail').textContent=v.size+' vendors · '+variants+' variants · '+list.filter(r=>!r.synced).length+' pending';
+}
+
+// JPEG page wrapper keeps the catalogue offline and preserves device fonts.
+function pdfFile(pages,w,h){
+ let chunks=[],length=0,offsets=[0];const encoder=new TextEncoder();
+ function put(x){const b=typeof x==='string'?encoder.encode(x):x;chunks.push(b);length+=b.length}
+ function obj(id,data){offsets[id]=length;put(id+' 0 obj\n'+data+'\nendobj\n')}
+ put('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
+ pages.forEach((jpg,i)=>{
+  const id=3+i*3,cmd='q 595 0 0 842 0 0 cm /Photo Do Q\n';
+  obj(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Photo '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>');
+  offsets[id+1]=length;put((id+1)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');put(jpg);put('\nendstream\nendobj\n');
+  obj(id+2,'<< /Length '+cmd.length+' >>\nstream\n'+cmd+'endstream');
+ });
+ const start=length;put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+ offsets.slice(1).forEach(x=>put(String(x).padStart(10,'0')+' 00000 n \n'));
+ put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF');
+ return new Blob(chunks,{type:'application/pdf'});
+}
+let catalogueUrl='';
+$('exportPdf').onclick=async()=>{
+ const button=$('exportPdf');button.disabled=true;
+ try{
+  const rows=(await all('samples')).filter(r=>!$('todayOnly').checked||todayRow(r)).sort((a,b)=>b.sample.capturedAt.localeCompare(a.sample.capturedAt));
+  if(!rows.length)return notice('No samples for this period');
+  const pages=[],canvas=document.createElement('canvas');canvas.width=1190;canvas.height=1684;
+  const c=canvas.getContext('2d');c.scale(2,2);
+  function line(t,x,y,size=12,bold=false,max=342){
+   c.fillStyle='#332820';c.font=(bold?'bold ':'')+size+'px sans-serif';let v=String(t||'').slice(0,160);
+   while(v.length>1&&c.measureText(v).width>max-10)v=v.slice(0,-1);
+   c.fillText(v+(v.length<String(t||'').length?'…':''),x,y);
+  }
+  for(let i=0;i<rows.length;i+=4){
+   button.textContent='Page '+(1+i/4)+' / '+Math.ceil(rows.length/4);
+   c.fillStyle='#fffbf5';c.fillRect(0,0,595,842);
+   line('Cloth O Fit',30,40,22,true);line('SAMPLE CATALOGUE    /    '+new Date().toLocaleDateString(),30,62,11);line('Page '+(1+i/4),510,40,11);
+   for(let j=0;j<4&&i+j<rows.length;j++){
+    const r=rows[i+j],s=r.sample,y=83+184*j;
+    c.fillStyle='white';c.fillRect(28,y,539,170);c.strokeStyle='#efe1cd';c.strokeRect(28,y,539,170);
+    try{
+     if(!r.thumbnail&&!r.photo)throw Error('no photo');
+     const img=new Image();img.src='data:image/jpeg;base64,'+(r.thumbnail||r.photo);await img.decode();
+     const zoom=Math.min(139/img.width,146/img.height),w=img.width*zoom,h=img.height*zoom;
+     c.drawImage(img,110-w/2,y+85-h/2,w,h);
+    }catch{line('No photo',80,y+85,11)}
+    [s.Design,[s.Vendor,s.Brand].join(' · '),[s.Dept,s.Division].join(' · '),'Sizes   '+(s.sizes||[]).join(', '),'Colours   '+(s.colors||[]).join(', '),'Sample rate   ₹'+s.Rate+'   /   '+new Date(s.capturedAt).toLocaleDateString()].forEach((v,k)=>line(v,198,y+30+23*k,k?12:17,k===0||k===5));
+   }
+   const jpg=await new Promise(done=>canvas.toBlob(done,'image/jpeg',.88));pages.push(new Uint8Array(await jpg.arrayBuffer()));
+  }
+  if(catalogueUrl)URL.revokeObjectURL(catalogueUrl);
+  catalogueUrl=URL.createObjectURL(pdfFile(pages,canvas.width,canvas.height));
+  const link=$('pdfLink');link.href=catalogueUrl;link.download='Cloth-O-Fit-'+Date.now()+'.pdf';link.hidden=false;link.click()
+ }catch(e){notice('PDF creation failed. Try today only.')}finally{button.disabled=false;button.textContent='Photo PDF'}
+};
+
 go("home");try{updateLists();theme()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(!master.length||!masterMeta?.modified||Date.now()-Number((await get('settings','masterCheck'))||0)>86400000){refreshMaster(false).then(()=>{if(master.length)store('settings','masterCheck',Date.now()).catch(()=>{})})}setInterval(()=>{theme();sync()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();</script></body></html>
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(!master.length||!masterMeta?.modified||Date.now()-Number((await get('settings','masterCheck'))||0)>86400000){refreshMaster(false).then(()=>{if(master.length)store('settings','masterCheck',Date.now()).catch(()=>{})})}setInterval(()=>{theme();sync();if(currentPage==='home'&&!document.hidden)status()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();</script></body></html>

@@ -57,6 +57,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         getWindow().setNavigationBarColor(0xff191a29);
         db=openOrCreateDatabase("cloth_fit_v1.db",MODE_PRIVATE,null);
         db.enableWriteAheadLogging();
+        db.execSQL("CREATE TABLE IF NOT EXISTS studio_draft(id INTEGER PRIMARY KEY,data TEXT NOT NULL,photo BLOB)");
         db.execSQL("CREATE TABLE IF NOT EXISTS items (code TEXT PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS vendors (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
@@ -142,16 +143,25 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void studioMetrics(boolean month,java.util.function.Consumer<Map<String,String>> done){
         metricsIo.execute(()->{
             java.time.Instant start=java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+            java.time.LocalDate today=java.time.LocalDate.now();
+            Set<String> dailyVendors=new HashSet<>();long daily=0,unsent=0,variants=0;
             long total=0,waiting=0;
             try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){
                 while(c.moveToNext())try{
                     JSONObject row=new JSONObject(c.getString(0));
+                    if(isToday(row,today)){
+                        daily++;if(!row.optBoolean("synced"))unsent++;
+                        String name=cleanKey(row.optString("Vendor"));if(!name.isEmpty())dailyVendors.add(name);
+                        JSONArray sz=row.optJSONArray("sizes"),cl=row.optJSONArray("colors");
+                        variants+=Math.max(1,sz==null?1:sz.length())*Math.max(1,cl==null?1:cl.length());
+                    }
                     if(month&&java.time.Instant.parse(row.optString("capturedAt")).isBefore(start))continue;
                     total++;
                     if(!row.optBoolean("synced"))waiting++;
                 }catch(Exception ignored){}
             }
             Map<String,String> m=new HashMap<>();
+            m.put("today",number(daily));m.put("vendorsToday",number(dailyVendors.size()));m.put("pendingToday",number(unsent));m.put("variants",number(variants));
             m.put("range",Boolean.toString(month));m.put("samples",number(total));m.put("pending",number(waiting));m.put("items",metric("items"));
             runOnUiThread(()->{if(!isDestroyed())done.accept(m);});
         });
@@ -214,7 +224,162 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         selectedVendor=vendor;selectedBrand=brand;selectedDept=dept;attributes.clear();attributes.putAll(values);sizes.clear();sizes.addAll(selectedSizes);colours.clear();colours.addAll(selectedColours);
         rate=new EditText(this);rate.setText(price);saveSample();
     }
-    public void saveEntrySample(Map<String,String> values,Set<String> selectedSizes,Set<String> selectedColours,String price,java.util.function.Consumer<Boolean> done){
+    // One local, recoverable form per device. The form and the saved sample
+    // change in the same SQLite transaction so a crash cannot replay a save.
+    private Bitmap cachedDraftImage;
+    private byte[] cachedDraftBytes;
+    public void restoreForm(java.util.function.Consumer<Map<String,String>> ready){
+        int epoch=formGeneration,request=photoRequest;
+        sampleIo.execute(()->{
+            Map<String,String> form=new HashMap<>();
+            Bitmap decoded=null;
+            try(Cursor c=db.rawQuery("SELECT data,photo FROM studio_draft WHERE id=1",null)){
+                if(c.moveToFirst()){
+                    JSONObject obj=new JSONObject(c.getString(0));
+                    Iterator<String> keys=obj.keys();
+                    while(keys.hasNext()){String k=keys.next();form.put(k,obj.optString(k));}
+                    if(!c.isNull(1)){
+                        byte[] b=c.getBlob(1);decoded=BitmapFactory.decodeByteArray(b,0,b.length);
+                        cachedDraftImage=decoded;cachedDraftBytes=b;
+                    }
+                }
+            }catch(Exception e){toast("Draft could not be read");}
+            final Bitmap restored=decoded;
+            runOnUiThread(()->{
+                if(isDestroyed()||epoch!=formGeneration||!page.equals("New Sample"))return;
+                if(request==photoRequest){photo=restored;originalPhoto=restored;}
+                ready.accept(form);
+            });
+        });
+    }
+    public void stashForm(Map<String,String> data,Bitmap image){
+        if(sampleIo.isShutdown())return;
+        sampleIo.execute(()->{
+            try{
+                if(data.isEmpty()&&image==null){
+                    db.delete("studio_draft",null,null);cachedDraftImage=null;cachedDraftBytes=null;return;
+                }
+                if(cachedDraftImage!=image){
+                    if(image==null)cachedDraftBytes=null;
+                    else{
+                        ByteArrayOutputStream out=new ByteArrayOutputStream();
+                        if(!image.compress(Bitmap.CompressFormat.JPEG,84,out))throw new IOException();
+                        if(out.size()>1700000){out.reset();image.compress(Bitmap.CompressFormat.JPEG,55,out);}
+                        if(out.size()>1800000)throw new IOException();
+                        cachedDraftBytes=out.toByteArray();
+                    }
+                    cachedDraftImage=image;
+                }
+                ContentValues cv=new ContentValues();cv.put("id",1);cv.put("data",new JSONObject(data).toString());
+                cv.put("photo",cachedDraftBytes);
+                if(db.replace("studio_draft",null,cv)<0)throw new IOException();
+            }catch(Exception ex){toast("Draft could not be saved. Check storage and photo size.");}
+        });
+    }
+    private static String cleanKey(String v){return v.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);}
+    private String purchaseKey(String vendor,String design){
+        return "paid.v1."+new JSONArray(Arrays.asList(cleanKey(vendor),cleanKey(design))).toString();
+    }
+    public void rememberPurchase(String vendor,String design,String raw){
+        String key=purchaseKey(vendor,design);
+        if(raw.isEmpty())sources.edit().remove(key).apply();else sources.edit().putString(key,raw).apply();
+    }
+    private JSONObject lastQuote(String vendor,String design){
+        try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC",null)){
+            while(c.moveToNext()){
+                JSONObject row=new JSONObject(c.getString(0));
+                if(cleanKey(vendor).equals(cleanKey(row.optString("Vendor")))&&cleanKey(design).equals(cleanKey(row.optString("Design"))))return row;
+            }
+        }catch(Exception e){throw new IllegalStateException("Sample history unavailable",e);}
+        return null;
+    }
+    public void history(String vendor,String design,java.util.function.Consumer<Map<String,String>> ready){
+        metricsIo.execute(()->{
+            Map<String,String> result=new HashMap<>();
+            try{
+                JSONObject last=lastQuote(vendor,design);
+                if(last!=null){
+                    result.put("quote",last.optString("Rate"));
+                    result.put("date",last.optString("capturedAt").split("T")[0]);
+                }
+                String paid=sources.getString(purchaseKey(vendor,design),"");
+                if(!paid.isEmpty()){result.put("paid",paid);result.put("source","entered locally");}
+                else{
+                    Set<String> rates=new HashSet<>();
+                    try(Cursor c=db.rawQuery("SELECT i.data FROM barcode_search b JOIN items i ON b.code=i.code WHERE b.dgn=? COLLATE NOCASE",new String[]{design.trim()})){
+                        while(c.moveToNext()){
+                            JSONObject r=new JSONObject(c.getString(0));
+                            if(!cleanKey(vendor).equals(cleanKey(val(r,"vendor","vendorname","supplier","suppliername"))))continue;
+                            String raw=val(r,"lastpurchaserate","previouspurchaserate","purchaserate","lastpurchaseprice").replace(",","").replace("₹","").trim();
+                            if(raw.matches("[0-9]+(\\.[0-9]+)?"))rates.add(new java.math.BigDecimal(raw).stripTrailingZeros().toPlainString());
+                        }
+                    }
+                    if(rates.size()==1){result.put("paid",rates.iterator().next());result.put("source","Item Master");}
+                    if(rates.size()>1)result.put("mixed","yes");
+                }
+            }catch(Exception e){result.put("error","Rate history unavailable");}
+            runOnUiThread(()->{if(!isDestroyed())ready.accept(result);});
+        });
+    }
+    public void catalogue(Uri uri,boolean today){
+        if(uri==null)return;
+        toast("Preparing photo catalogue…");
+        io.execute(()->{
+            java.time.LocalDate date=java.time.LocalDate.now();
+            String sql="SELECT data FROM samples ORDER BY id DESC";
+            android.graphics.pdf.PdfDocument pdf=new android.graphics.pdf.PdfDocument();
+            try(Cursor rows=db.rawQuery(sql,null)){
+                Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+                android.graphics.pdf.PdfDocument.Page sheet=null;
+                int n=0;
+                while(rows.moveToNext()){
+                    JSONObject r=new JSONObject(rows.getString(0));
+                    if(today&&!isToday(r,date))continue;
+                    if(n%4==0){
+                        if(sheet!=null)pdf.finishPage(sheet);
+                        sheet=pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,n/4+1).create());
+                        Canvas c=sheet.getCanvas();c.drawColor(0xfffffbf5);
+                        p.setColor(0xff35291f);p.setFakeBoldText(true);p.setTextSize(22);c.drawText("Cloth O Fit",30,40,p);
+                        p.setTextSize(11);p.setFakeBoldText(false);c.drawText("SAMPLE CATALOGUE    /    "+date+(today?"    /    Today":"    /    All samples"),30,62,p);
+                        c.drawText("Page "+(n/4+1),516,40,p);
+                    }
+                    Canvas c=sheet.getCanvas();int y=83+184*(n%4);
+                    p.setColor(0xffefe1cd);c.drawRoundRect(28,y,567,y+170,12,12,p);
+                    p.setColor(Color.WHITE);c.drawRoundRect(29,y+1,566,y+169,11,11,p);
+                    String path=r.optString("Photo","");Bitmap bmp=null;
+                    if(!path.isEmpty()&&new File(path).getCanonicalPath().startsWith(getFilesDir().getCanonicalPath()+"/")){
+                        BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeFile(path,opt);
+                        opt.inSampleSize=1;while(Math.max(opt.outHeight,opt.outWidth)/opt.inSampleSize>640)opt.inSampleSize*=2;
+                        opt.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFile(path,opt);
+                    }
+                    if(bmp!=null){
+                        float scale=Math.min(139f/bmp.getWidth(),146f/bmp.getHeight());
+                        float w=bmp.getWidth()*scale,h=bmp.getHeight()*scale;
+                        c.drawBitmap(bmp,null,new RectF(110-w/2,y+85-h/2,110+w/2,y+85+h/2),p);
+                        bmp.recycle();
+                    }else{p.setColor(0xff796246);p.setTextSize(11);c.drawText("No photo",80,y+85,p);}
+                    String[] lines={r.optString("Design"),r.optString("Vendor")+"  ·  "+r.optString("Brand"),r.optString("Dept",r.optString("Category"))+"  ·  "+r.optString("Division"),"Sizes   "+joined(r,"sizes"),"Colours   "+joined(r,"colors"),"Sample rate   ₹"+r.optString("Rate")+"     /     "+r.optString("capturedAt").split("T")[0]};
+                    for(int i=0;i<lines.length;i++){
+                        android.text.TextPaint ink=new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+                        ink.setTextSize(i==0?17:12);ink.setFakeBoldText(i==0||i==5);ink.setColor(i==5?0xff89531a:0xff292427);
+                        c.drawText(android.text.TextUtils.ellipsize(lines[i],ink,348,android.text.TextUtils.TruncateAt.END).toString(),198,y+30+i*23,ink);
+                    }
+                    n++;
+                }
+                if(sheet==null){toast("No samples for this period");return;}
+                pdf.finishPage(sheet);
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){pdf.writeTo(out);}
+                toast("PDF saved · "+n+" samples");
+            }catch(Exception e){toast("Catalogue export failed. Check storage and try again.");}finally{try{pdf.close();}catch(Exception ignored){}}
+        });
+    }
+    private static String joined(JSONObject r,String key)throws JSONException{
+        JSONArray a=r.optJSONArray(key);return a==null?r.optString(key):a.join(", ").replace("\"","");
+    }
+    private static boolean isToday(JSONObject r,java.time.LocalDate d){
+        try{return java.time.Instant.parse(r.optString("capturedAt")).atZone(java.time.ZoneId.systemDefault()).toLocalDate().equals(d);}catch(Exception ignored){return false;}
+    }
+    public void saveEntrySample(boolean approved,Map<String,String> values,Set<String> selectedSizes,Set<String> selectedColours,String price,java.util.function.Consumer<Boolean> done){
         String div=values.getOrDefault("division",""),sec=values.getOrDefault("section",""),vendor=values.getOrDefault("vendor",""),dept=values.getOrDefault("dept",""),brand=values.getOrDefault("category2","").trim(),design=values.getOrDefault("category1","").trim();
         Bitmap captured=photo;
         if(div.isEmpty()||sec.isEmpty()||vendor.isEmpty()||dept.isEmpty()||design.isEmpty()||selectedSizes.isEmpty()||selectedColours.isEmpty()||brand.isEmpty()){toast("Complete division, section, vendor, brand, product, DGN, size and colour");done.accept(false);return;}
@@ -225,6 +390,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             boolean ok=false;String msg="Sample saved locally";
             File f=null;
             try{
+                if(!approved&&lastQuote(vendor,design)!=null){
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing()||!page.equals("New Sample"))return;
+                        new AlertDialog.Builder(this).setTitle("Possible duplicate")
+                            .setMessage(vendor+" · "+design+" is already saved. Save another sample for this design?")
+                            .setPositiveButton("Save another",(dialog,which)->saveEntrySample(true,values,selectedSizes,selectedColours,price,done))
+                            .setNegativeButton("Review",(dialog,which)->done.accept(false))
+                            .setOnCancelListener(dialog->done.accept(false)).show();
+                    });
+                    return;
+                }
                 JSONObject o=new JSONObject();String id=UUID.randomUUID().toString();
                 o.put("id",id);o.put("Division",div);o.put("Section",sec);o.put("Vendor",vendor);o.put("Brand",brand);o.put("Dept",dept);o.put("Category",dept);o.put("Design",design);o.put("Rate",amount);
                 for(Map.Entry<String,String> e:values.entrySet())if(!Arrays.asList("division","section","vendor","dept").contains(e.getKey()))o.put(e.getKey(),e.getValue());
@@ -232,7 +408,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(captured!=null){f=new File(getFilesDir(),id+".jpg");ByteArrayOutputStream bytes=new ByteArrayOutputStream();Bitmap image=captured;float scale=Math.min(1f,1400f/Math.max(image.getWidth(),image.getHeight()));if(scale<1)image=Bitmap.createScaledBitmap(image,Math.max(1,Math.round(image.getWidth()*scale)),Math.max(1,Math.round(image.getHeight()*scale)),true);
                 image.compress(Bitmap.CompressFormat.JPEG,82,bytes);if(bytes.size()>1800000){bytes.reset();image.compress(Bitmap.CompressFormat.JPEG,55,bytes);}if(bytes.size()>1800000)throw new IOException("Photo too large");
                 try(FileOutputStream out=new FileOutputStream(f)){bytes.writeTo(out);}o.put("Photo",f.getAbsolutePath());}
-                ContentValues cv=new ContentValues();cv.put("data",o.toString());db.insertOrThrow("samples",null,cv);ok=true;
+                ContentValues cv=new ContentValues();cv.put("data",o.toString());db.beginTransaction();
+                try{db.insertOrThrow("samples",null,cv);db.delete("studio_draft",null,null);db.setTransactionSuccessful();}
+                finally{db.endTransaction();}
+                cachedDraftBytes=null;cachedDraftImage=null;ok=true;
             }catch(Exception e){if(f!=null)f.delete();msg="Save failed: "+e.getMessage();}
             final boolean success=ok;final String message=msg;runOnUiThread(()->{if(isDestroyed())return;if(success){photoRequest++;photo=null;originalPhoto=null;storeSampleDefaults(values);if(composePhotoChanged!=null)composePhotoChanged.run();}done.accept(success);toast(message);if(success)syncSamples();});
         });
@@ -464,7 +643,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(!sec.isEmpty()){entryOptions("vendor",div,sec,"");entryOptions("dept",div,sec,"");}
         if(!dept.isEmpty())for(String f:new String[]{"category5","string_desc1","string_desc4","string_desc3"}){if(rev!=preloadRevision.get())return;entryOptions(f,div,sec,dept);}
     }catch(Exception ignored){}});}
-    // Common selections are session-only; never restore a previous launch's draft.
+    // Keep common selections for this session. Unfinished forms are stored separately.
     private final Map<String,String> sessionSampleDefaults=new HashMap<>();
     public Map<String,String> sampleDefaults(){return new HashMap<>(sessionSampleDefaults);}
     public void storeSampleDefaults(Map<String,String> m){
@@ -474,7 +653,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
     public void clearSampleDraft(){
-        sessionSampleDefaults.clear();preloadRevision.incrementAndGet();
+        stashForm(Collections.emptyMap(),null);sessionSampleDefaults.clear();preloadRevision.incrementAndGet();
         beginComposeSample();
         if(composePhotoChanged!=null)composePhotoChanged.run();
     }
