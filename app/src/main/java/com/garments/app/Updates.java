@@ -11,8 +11,8 @@ import java.security.MessageDigest;
 import java.util.*;
 
 final class Updates {
-    static final String MANIFEST="https://raw.githubusercontent.com/musicbirth0/Garments-App/main/update.json";
-    static final String RELEASE_PREFIX="https://github.com/musicbirth0/Garments-App/releases/download/";
+    static final String MANIFEST="https://musicbirth0.github.io/Garments-App/update.json";
+    static final String RELEASE_PREFIX="https://musicbirth0.github.io/Garments-App/Cloth-O-Fit.apk";
     static final long MAX_APK=200L*1024*1024;
     static final class Release {final long code; final String name,url,sha,notes;Release(long c,String n,String u,String s,String no){code=c;name=n;url=u;sha=s;notes=no;}}
     interface Progress{void report(int percent);}
@@ -27,17 +27,17 @@ final class Updates {
         }throw new IOException("Too many redirects");
     }
     static Release check(Context context)throws Exception{
-        HttpURLConnection c=open(MANIFEST+"?t="+System.currentTimeMillis(),Collections.singleton("raw.githubusercontent.com"));
+        HttpURLConnection c=open(MANIFEST+"?t="+System.currentTimeMillis(),Collections.singleton("musicbirth0.github.io"));
         String json;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>65536)throw new IOException("Manifest too large");out.write(buf,0,n);}json=new String(out.toByteArray(),StandardCharsets.UTF_8);}finally{c.disconnect();}
         JSONObject o=new JSONObject(json);long code=o.getLong("versionCode");if(code<=currentCode(context))return null;
         String name=o.getString("versionName"),url=o.getString("apkUrl"),sha=o.getString("sha256").toLowerCase(Locale.ROOT),notes=o.optString("releaseNotes","");
-        if(!url.startsWith(RELEASE_PREFIX)||!sha.matches("[a-f0-9]{64}")||name.length()>80||code>Integer.MAX_VALUE)throw new IOException("Invalid update metadata");
+        if(!url.equals(RELEASE_PREFIX)||!sha.matches("[a-f0-9]{64}")||name.length()>80||code>Integer.MAX_VALUE)throw new IOException("Invalid update metadata");
         return new Release(code,name,url,sha,notes.substring(0,Math.min(notes.length(),3000)));
     }
     static File download(Context context,Release r,Progress progress)throws Exception{
         File folder=new File(context.getCacheDir(),"updates");if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("Could not prepare download folder");
         File file=new File(folder,"garments-update.apk");if(file.exists()&&!file.delete())throw new IOException("Could not replace old download");
-        Set<String> hosts=new HashSet<>(Arrays.asList("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"));
+        Set<String> hosts=new HashSet<>(Arrays.asList("musicbirth0.github.io"));
         HttpURLConnection c=open(r.url,hosts);boolean verified=false;
         try{
             long length=c.getContentLengthLong();if(length>MAX_APK)throw new IOException("APK too large");long total=0;int last=-1;MessageDigest digest=MessageDigest.getInstance("SHA-256");

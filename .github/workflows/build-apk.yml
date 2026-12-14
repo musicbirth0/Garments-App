@@ -45,17 +45,51 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Sign stable production APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" || -z "$KS_PASS" || -z "$KEY_PASS" || -z "$KEY_ALIAS" || -z "$EXPECTED_CERT" ]]; then
+            echo "::error::Permanent Android signing setup is required. Existing published APK is not replaced."
+            exit 1
+          fi
+          umask 077
+          ks="$RUNNER_TEMP/cloth-release.p12"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p signed
+          "$tools/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/cloth-aligned.apk"
+          "$tools/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed/Cloth-O-Fit.apk "$RUNNER_TEMP/cloth-aligned.apk"
+          actual=$("$tools/apksigner" verify --print-certs signed/Cloth-O-Fit.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$actual" =~ ^[a-f0-9]{64}$ && "$actual" == "$expected" ]] || { echo "::error::Signing certificate mismatch"; exit 1; }
+          "$tools/apksigner" verify --verbose signed/Cloth-O-Fit.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cloth-O-Fit-production
+          path: signed/Cloth-O-Fit.apk
+          if-no-files-found: error
       - name: Prepare APK download website
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p _site
           cp -R site/. _site/
-          cp app/build/outputs/apk/debug/app-debug.apk _site/Cloth-O-Fit.apk
+          cp signed/Cloth-O-Fit.apk _site/Cloth-O-Fit.apk
           python - <<'PY'
           import json, hashlib, pathlib, datetime, re, os
           apk=pathlib.Path('_site/Cloth-O-Fit.apk')
           version=re.search(r'versionName\s*=\s*"([^"]+)"',pathlib.Path('app/build.gradle.kts').read_text()).group(1)
-          pathlib.Path('_site/build.json').write_text(json.dumps(dict(version=version, bytes=apk.stat().st_size,sha256=hashlib.sha256(apk.read_bytes()).hexdigest(),commit=os.environ['GITHUB_SHA'],date=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))))
+          code=int(re.search(r'versionCode\s*=\s*(\d+)',pathlib.Path('app/build.gradle.kts').read_text()).group(1))
+          digest=hashlib.sha256(apk.read_bytes()).hexdigest()
+          pathlib.Path('_site/build.json').write_text(json.dumps(dict(version=version, bytes=apk.stat().st_size,sha256=digest,commit=os.environ['GITHUB_SHA'],date=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'),signed=True)))
+          pathlib.Path('_site/update.json').write_text(json.dumps(dict(versionCode=code,versionName=version,apkUrl='https://musicbirth0.github.io/Garments-App/Cloth-O-Fit.apk',sha256=digest,releaseNotes='Latest permanently signed Cloth O Fit release.')))
           PY
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
