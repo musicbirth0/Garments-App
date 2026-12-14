@@ -399,8 +399,8 @@ private val LocalLight=compositionLocalOf{false}
     }
     }
 }
-@Composable private fun NavArtwork(index:Int,tint:Color){
-    Canvas(Modifier.size(22.dp)){
+@Composable private fun NavArtwork(index:Int,tint:Color,dimension:Int=22){
+    Canvas(Modifier.size(dimension.dp)){
         val s=size.width/24f
         fun line(vararg coords:Float){val p=Path();p.moveTo(coords[0]*s,coords[1]*s);for(i in 2 until coords.size step 2)p.lineTo(coords[i]*s,coords[i+1]*s);drawPath(p,tint,style=Stroke(1.8f*s,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))}
         when(index){
@@ -465,7 +465,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
 @Composable private fun StudioMark(index:Int,dpSize:Int=28,tint:Color=brass()){
     when(index){
         1->Box(Modifier.size(dpSize.dp).background(Gold,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White)}
-        2,3->Box(Modifier.size(dpSize.dp),contentAlignment=Alignment.Center){NavArtwork(index,tint)}
+        2,3->Box(Modifier.size(dpSize.dp),contentAlignment=Alignment.Center){NavArtwork(index,tint,dpSize)}
         4->Canvas(Modifier.size(dpSize.dp)){
             val u=size.width/32f
             val p=Path().apply{
@@ -519,7 +519,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
 @Composable private fun GarmentBanner(){
     Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(14.dp))){
         Image(painterResource(R.drawable.silk),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-        Image(painterResource(R.drawable.rack),null,Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.53f),contentScale=ContentScale.FillBounds)
+        Image(painterResource(R.drawable.rack),null,Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(151.dp),contentScale=ContentScale.FillBounds)
         val base=if(LocalLight.current)Color(0xFFF6E9DB)else Color(0xFF161619)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to base.copy(alpha=.4f),.44f to base.copy(alpha=.91f),.66f to base.copy(alpha=0f))))
         Column(Modifier.align(Alignment.BottomStart).padding(13.dp)){
@@ -666,6 +666,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
     LaunchedEffect(Unit){if(autoScan){listState.scrollToItem(0);requestScanner()}}
     androidx.activity.compose.BackHandler(enabled=scanning){closeScanner()}
     
+    var counts by remember{mutableStateOf<Map<String,String>>(emptyMap())}
+    LaunchedEffect(masterUpdating){if(!masterUpdating)a.catalogueCounts{counts=it}}
     var refine by remember{mutableStateOf(false)}
     LaunchedEffect(masterUpdating,phrase){
         if(!masterUpdating){
@@ -687,7 +689,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
                 listOf("All","Shirt","Trousers","Jacket").forEach{dept->
                     val active=(filters["_dept"]?:"All")==dept
                     Surface(onClick={if(dept=="All")filters.remove("_dept")else filters["_dept"]=dept;lookup()},color=if(active)Color(0xFF99601B)else MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(12.dp)){
-                        Text(dept,Modifier.padding(horizontal=14.dp,vertical=8.dp),fontSize=13.sp,color=if(active)Color.White else studioInk())
+                        Text(dept+(counts[dept]?.let{" ("+it+")"}?:""),Modifier.padding(horizontal=14.dp,vertical=8.dp),fontSize=13.sp,color=if(active)Color.White else studioInk())
                     }
                 }
             }
@@ -734,7 +736,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
         if(loading)item{LinearProgressIndicator(Modifier.fillMaxWidth())}
         if(error.isNotBlank())item{Panel{Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={lookup()}){Text("Retry")}}}
         if(loading&&rows.isEmpty())item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){SkeletonRows()}}
-        if(searched&&!loading&&rows.isEmpty()&&error.isBlank())item{EmptyState("No matching items","Try another barcode or narrow your master filters.")}
+        if(searched&&!loading&&rows.isEmpty()&&error.isBlank())item{if(filters.isEmpty())EmptyState("Item Master is empty","Import or refresh Item Master in Sync Data.")else EmptyState("No matching items","Try another barcode or clear filters.")}
         selected?.let{detail->item{
             Panel{
                 Row(verticalAlignment=Alignment.CenterVertically){Text("Item details",fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={selected=null}){Text("Close")}}
@@ -751,12 +753,14 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
                         val art=when{desc.contains("trouser",true)||desc.contains("pant",true)->R.drawable.pants;desc.contains("jacket",true)->R.drawable.coat;desc.contains("shirt",true)->R.drawable.shirt;else->0}
                         if(art!=0)Image(painterResource(art),"Category illustration",Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)))else StudioMark(0,30)
                         Column(Modifier.weight(1f)){
-                            Text(title,fontWeight=FontWeight.Bold,maxLines=1)
+                            Text(title,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Text(desc,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Text("▥  "+row["_lookup_code"].orEmpty(),fontSize=12.sp)
                         }
                         val stock=item["stock"]?:item["currentstock"]?:item["stockqty"]
-                        Text(if(stock.isNullOrBlank())"•••" else "Stock "+stock,fontSize=11.sp)
+                        val balance=stock?.toDoubleOrNull()
+                        if(balance==null)Text("•••",fontSize=11.sp)
+                        else Text(if(balance>0)"In Stock" else "Out of Stock",Modifier.background(if(balance>0)Color(0xFFB8ECBE)else Color(0xFFFFD9B4),RoundedCornerShape(50)).padding(horizontal=7.dp,vertical=4.dp),fontSize=11.sp,color=Color(0xFF17271A))
                     }
                 }
             }
@@ -800,10 +804,10 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
     var rangeMenu by remember{mutableStateOf(false)}
     LaunchedEffect(month){a.studioMetrics(month){if(it["range"]==month.toString())metrics=it}}
     val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    Box(Modifier.fillMaxWidth().heightIn(min=113.dp)){
+    Box(Modifier.fillMaxWidth().heightIn(min=108.dp)){
         val base=if(light)Color(0xFFFAF5F0)else Color(0xFF18181B)
         Box(Modifier.align(Alignment.BottomEnd).width(140.dp).height(113.dp)){
-            Image(painterResource(R.drawable.jacket),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+            Image(painterResource(if(light)R.drawable.jacket else R.drawable.midnight),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to base,.24f to base.copy(alpha=0f),.9f to base.copy(alpha=0f),1f to base)))
         }
         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.59f).padding(start=6.dp)){
@@ -1014,7 +1018,8 @@ private fun sizeRank(x:String):Int{
         Fold("Basic Details",0,initial=true){
             OutlinedTextField(value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("Style No. / DGN *")},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
-            SelectBox(fields[2]);SelectBox(Field("Brand","category2",custom=true));SelectBox(fields[3])
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[2],Modifier.weight(1f));SelectBox(Field("Brand","category2",custom=true),Modifier.weight(1f))}
+            SelectBox(fields[3],Modifier.fillMaxWidth())
         }
         Fold("Specifications",5){
             SelectBox(fields[5])

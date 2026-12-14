@@ -332,6 +332,23 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())success.accept(list);});
         }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())failure.accept(e.getMessage()==null?"Search failed":e.getMessage());});}});
     }
+    private volatile long categoryGeneration=-1;
+    private volatile Map<String,String> categoryTotals=Collections.emptyMap();
+    public void catalogueCounts(java.util.function.Consumer<Map<String,String>> done){
+        metricsIo.execute(()->{
+            long gen=itemGeneration.get();
+            if(gen!=categoryGeneration){
+                String[] labels={"All","Shirt","Trousers","Jacket"};
+                Map<String,String> result=new HashMap<>();
+                try(Cursor c=db.rawQuery("SELECT count(*),sum(instr(lower(data),'shirt')>0),sum(instr(lower(data),'trousers')>0),sum(instr(lower(data),'jacket')>0) FROM items",null)){
+                    if(c.moveToFirst())for(int i=0;i<labels.length;i++)result.put(labels[i],number(c.getLong(i)));
+                }catch(Exception ignored){return;}
+                if(gen!=itemGeneration.get())return;
+                categoryTotals=Collections.unmodifiableMap(result);categoryGeneration=gen;
+            }
+            runOnUiThread(()->{if(!isDestroyed()&&gen==itemGeneration.get())done.accept(categoryTotals);});
+        });
+    }
     public void searchBarcodes(Map<String,String> filters,java.util.function.Consumer<List<Map<String,String>>> success,java.util.function.Consumer<String> failure){
         final long token=barcodeResultGeneration.incrementAndGet();
         barcodeIo.execute(()->{if(token!=barcodeResultGeneration.get())return;try{
