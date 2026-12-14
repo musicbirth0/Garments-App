@@ -31,6 +31,19 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Verify PWA JavaScript syntax
+        run: |
+          node --check site/ios/app.js
+          node --check site/ios/sw.js
+          node --check site/ios/master-worker.js
+          python - <<'PY'
+          import pathlib, re
+          html=pathlib.Path('site/ios/index.html').read_text()
+          scripts=re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>',html,re.S)
+          assert scripts, 'No inline PWA script found'
+          pathlib.Path('/tmp/cloth-inline.js').write_text('\n'.join(scripts))
+          PY
+          node --check /tmp/cloth-inline.js
       - name: Build test and unsigned production APKs
         run: gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4

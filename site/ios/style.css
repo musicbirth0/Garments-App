@@ -19,3 +19,20 @@ nav button{min-width:0;width:100%;height:52px;min-height:0;gap:3px;padding:3px 0
 @media(min-width:621px){html{background:#0b071b}body{border-left:1px solid #ffffff19;border-right:1px solid #ffffff19;box-shadow:0 0 50px #0004}}
 
 /* V6: overlays are inert when hidden; ordinary taps belong to buttons. */[hidden]{display:none!important;pointer-events:none!important}#notice{pointer-events:none}#startup{pointer-events:none!important}.pearl:before,article:before{pointer-events:none!important}nav{touch-action:pan-y}nav button,button,[role=button]{touch-action:manipulation;cursor:pointer}main{pointer-events:auto}nav button>*{pointer-events:none}
+
+
+/* V3.4.0 — Champagne Luxe × Fluid OS. Native scrolling; no fixed background, blur or layout animation. */
+body{--bg:#151220;--card:#e8e5e3;--ink:#332b27;--muted:#62564a;--accent:#80602d;--head:#fff4dd;--nav:#252130;--edge:#65543f;background:radial-gradient(ellipse at 85% 0%,#3a3041 0%,transparent 58%),linear-gradient(145deg,#151220,#292235 66%,#100e17);background-attachment:scroll}
+body.light{--bg:#f7f2e9;--card:#fffbf4;--ink:#302a25;--muted:#655b4d;--accent:#80602d;--head:#302a25;--nav:#fffbf4;--edge:#e2d4bf;background:linear-gradient(145deg,#fffaf0,#f2e7d7 64%,#e8e4e0)}
+header{background:var(--bg)}.headIcon{background:#c3a77725;border:1px solid #bda16e55}
+.pearl,article{background:linear-gradient(100deg,#e3c99b,#e8e5e3);color:#332b27;border:1px solid #fff4dd;box-shadow:0 2px 6px #0002}
+.light .pearl,.light article{background:#fffbf4;color:#302a25;border-color:#e2d4bf}
+.pearl:before,article:before{height:1px;opacity:.65}.tileIcon,.shirtArt{box-shadow:0 2px 4px #0002}
+nav{background:var(--nav);border-color:var(--edge);box-shadow:0 2px 7px #0003}
+nav button.active{background:#c3a77725;color:var(--head)}.navIcon{background:#c3a77725;transition:transform 110ms cubic-bezier(.2,0,0,1)}
+.screen.enter{animation:fluidEnter 110ms cubic-bezier(.2,0,0,1)}@keyframes fluidEnter{from{opacity:.88}to{opacity:1}}
+.aperture i{transition:transform 110ms cubic-bezier(.2,0,0,1)}.fabric{background:linear-gradient(110deg,#e3c99b,#e8e5e3,#b69769)}
+main{overflow-anchor:none;scroll-behavior:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+#results article,#samples article{content-visibility:auto;contain-intrinsic-size:auto 92px;box-shadow:none}
+#pickerList button{box-shadow:none}.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(prefers-reduced-motion:reduce){.screen.enter,.navIcon,.aperture i{animation:none!important;transition:none!important}}

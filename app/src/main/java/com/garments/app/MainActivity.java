@@ -1109,7 +1109,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         android.view.Display display=getDisplay();float rate=0;
         if(display!=null&&smoothDisplayEnabled()&&(power==null||!power.isPowerSaveMode())){
             android.view.Display.Mode current=display.getMode();
-            for(android.view.Display.Mode mode:display.getSupportedModes())if(mode.getPhysicalWidth()==current.getPhysicalWidth()&&mode.getPhysicalHeight()==current.getPhysicalHeight())rate=Math.max(rate,mode.getRefreshRate());
+            for(android.view.Display.Mode mode:display.getSupportedModes())if(mode.getPhysicalWidth()==current.getPhysicalWidth()&&mode.getPhysicalHeight()==current.getPhysicalHeight()&&mode.getRefreshRate()>=59.0f&&mode.getRefreshRate()<=120.5f)rate=Math.max(rate,mode.getRefreshRate());
         }
         if(lp.preferredRefreshRate!=rate){lp.preferredRefreshRate=rate;getWindow().setAttributes(lp);}
     }
