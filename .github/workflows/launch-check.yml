@@ -59,6 +59,8 @@ jobs:
                   sys.exit(0)
           sys.exit(1)
           PY
+          python action.py LATER || true
+          sleep 2
           python action.py android.widget.EditText || true
           sleep 1
           adb shell input text Test
@@ -88,16 +90,12 @@ jobs:
           trap 'adb logcat -b crash -d | tail -100' EXIT
           for i in 1 2; do
             adb shell am force-stop com.garments.app
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
+            adb shell input keyevent 3
+            sleep 2
+            adb shell input swipe 540 1900 540 300 450
+            sleep 2
+            python action.py "Cloth 'O' Fit"
             sleep 7
-            if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; sleep 5; fi
-            if python action.py android.widget.EditText; then
-              sleep 1
-              adb shell input text Test
-              sleep 1
-              python action.py Continue
-              sleep 5
-            fi
             python action.py Barcode check
             adb shell pidof com.garments.app
           done
