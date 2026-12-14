@@ -1,46 +1,89 @@
-name: Android cold start check
+name: Android cold start upgrade check
 on:
   push:
     branches: [qa/android-launch-54]
 permissions:
+  actions: read
   contents: read
 jobs:
   launch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Download published APK
+      - name: Collect previous signed build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL https://musicbirth0.github.io/Garments-App/Cloth-O-Fit.apk -o app.apk
-          echo '9ed01b50287815f2a8feb5573596bb0bffb1192100e4dc4b904b51cd26c67fb9  app.apk' | sha256sum -c -
-      - name: Cold start on API 35
+          gh run download 49277865851 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '9ed01b50287815f2a8feb5573596bb0bffb1192100e4dc4b904b51cd26c67fb9  prev/Cloth-O-Fit.apk' | sha256sum -c -
+      - name: Install Android API 34
         run: |
-          set -eo pipefail
-          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sudo setfacl -m u:"$USER":rw /dev/kvm
-          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /tmp/sdk.log
-          echo no | avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64"
-          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/phone.log 2>&1 &
-          timeout 300 adb wait-for-device
-          for i in {1..100}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
-          adb shell input keyevent 82
-          adb install app.apk
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /tmp/install.log
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone -d pixel_5 -k "system-images;android-34;google_apis;x86_64"
+      - name: Boot test device
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -memory 3072 > /tmp/emu.log 2>&1 &
+          pid=$!
+          for i in {1..100}; do
+            kill -0 "$pid" || { tail -50 /tmp/emu.log; exit 1; }
+            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell wm dismiss-keyguard
+          adb install prev/Cloth-O-Fit.apk
+          adb logcat -c
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
+          sleep 7
+          cat > action.py <<'PY'
+          import xml.etree.ElementTree as E,subprocess,re,sys
+          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
+          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
+          print([e.get('text') for e in root.iter() if e.get('text')])
+          for e in root.iter():
+              if e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
+                  if len(sys.argv)==2:
+                      x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
+                      subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
+                  sys.exit(0)
+          sys.exit(1)
+          PY
+          python action.py android.widget.EditText || true
+          sleep 1
+          adb shell input text Test
+          sleep 1
+          python action.py Continue || true
+          sleep 6
+          python action.py Barcode check || true
+          adb logcat -b crash -d | tail -80
+          adb shell am force-stop com.garments.app
+          adb shell pm disable-user --user 0 com.garments.app/.StudioGold || true
+      - name: Fetch signed fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..36}; do
+            if gh run download 49313640094 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - name: Install over previous data and cold launch twice
+        run: |
+          adb install -r fix/Cloth-O-Fit.apk
           adb logcat -c
           trap 'adb logcat -b crash -d | tail -100' EXIT
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
-          sleep 6
-          adb shell input text Test
-          adb shell input keyevent 4
-          adb shell uiautomator dump /sdcard/tree.xml
-          adb exec-out cat /sdcard/tree.xml > view.xml
-          python - <<'PY'
-          import xml.etree.ElementTree as E,subprocess,re
-          for e in E.parse('view.xml').iter():
-              if e.get('text')=='Continue':
-                  x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
-                  subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
-          PY
-          sleep 6
-          adb shell uiautomator dump /sdcard/tree.xml
-          adb exec-out cat /sdcard/tree.xml | grep -o 'text="[^"]*"' | head -100
-          adb shell grep -q 'Barcode' /sdcard/tree.xml
+          for i in 1 2; do
+            adb shell am force-stop com.garments.app
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
+            sleep 7
+            if python action.py android.widget.EditText; then
+              sleep 1
+              adb shell input text Test
+              sleep 1
+              python action.py Continue
+              sleep 5
+            fi
+            python action.py Barcode check
+            adb shell pidof com.garments.app
+          done
