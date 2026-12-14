@@ -146,21 +146,30 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             java.time.LocalDate today=java.time.LocalDate.now();
             Set<String> dailyVendors=new HashSet<>();long daily=0,unsent=0,variants=0;
             long total=0,waiting=0;
-            try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){
+            Map<String,String> m=new HashMap<>();
+            int[] days=new int[7];int recent=0;
+            try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC",null)){
                 while(c.moveToNext())try{
                     JSONObject row=new JSONObject(c.getString(0));
-                    if(isToday(row,today)){
+                    if(recent<3){
+                        m.put("design"+recent,row.optString("Design","Sample"));
+                        m.put("photo"+recent,row.optString("Photo",""));recent++;
+                    }
+                    java.time.Instant captured=java.time.Instant.parse(row.optString("capturedAt"));
+                    long ago=today.toEpochDay()-captured.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay();
+                    if(ago>=0&&ago<7)days[6-(int)ago]++;
+                    if(ago==0){
                         daily++;if(!row.optBoolean("synced"))unsent++;
                         String name=cleanKey(row.optString("Vendor"));if(!name.isEmpty())dailyVendors.add(name);
                         JSONArray sz=row.optJSONArray("sizes"),cl=row.optJSONArray("colors");
                         variants+=Math.max(1,sz==null?1:sz.length())*Math.max(1,cl==null?1:cl.length());
                     }
-                    if(month&&java.time.Instant.parse(row.optString("capturedAt")).isBefore(start))continue;
+                    if(month&&captured.isBefore(start))continue;
                     total++;
                     if(!row.optBoolean("synced"))waiting++;
                 }catch(Exception ignored){}
             }
-            Map<String,String> m=new HashMap<>();
+            for(int i=0;i<7;i++)m.put("day"+i,Integer.toString(days[i]));
             m.put("today",number(daily));m.put("vendorsToday",number(dailyVendors.size()));m.put("pendingToday",number(unsent));m.put("variants",number(variants));
             m.put("range",Boolean.toString(month));m.put("samples",number(total));m.put("pending",number(waiting));m.put("items",metric("items"));
             runOnUiThread(()->{if(!isDestroyed())done.accept(m);});

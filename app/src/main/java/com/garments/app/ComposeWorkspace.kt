@@ -134,7 +134,8 @@ private val Mint=Color(0xFFEAC07B)
 private val Navy=Color(0xFF29231F)
 private val LocalLight=compositionLocalOf{false}
 @Composable private fun BackgroundPlate(light:Boolean,home:Boolean){
-    Box(Modifier.fillMaxSize().background(if(light)Brush.verticalGradient(listOf(Color(0xFFFAF5F0),Color(0xFFF3E9E0),Color(0xFFF9F3F0)))else Brush.verticalGradient(listOf(Color(0xFF18181B),Color(0xFF242428)))))
+    Image(painterResource(if(light)R.drawable.satin0 else R.drawable.satin1),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+    Box(Modifier.fillMaxSize().background((if(light)Color(0xFFFFFAF5) else Color(0xFF100F11)).copy(alpha=if(home).16f else .52f)))
 }
 
 // A short, deterministic intro. Progress represents the intro sequence, not master synchronization.
@@ -244,20 +245,19 @@ private val LocalLight=compositionLocalOf{false}
         }
         return
     }
-    val seasons=rememberSeasons(a,light)
-    CompositionLocalProvider(LocalLight provides light,LocalSettings provides seasons,LocalSeason provides seasons.scene){
+    LaunchedEffect(a){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+        runCatching{a.restoreHanger();a.getSharedPreferences("studio_seasons",0).edit().clear().apply()}
+    }}
+    CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.navigate("Home")}
-            BackgroundPlate(light,false)
+            BackgroundPlate(light,page=="Home")
             Scaffold(
                 snackbarHost={SnackbarHost(snackbar){data->Snackbar(snackbarData=data,containerColor=if(light)Color(0xFF30445A)else Pearl,contentColor=if(light)Color.White else BubbleInk,shape=RoundedCornerShape(14.dp))}},
                 topBar={Column{
                     val main=page=="Home"||page=="More"
                     Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        if(main)Box{Image(painterResource(R.drawable.studio_mark),null,Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
-                            val scene=LocalSeason.current
-                            if(scene.tint!=Color.Transparent)Text(when(scene.name){"Moon"->"☾";"Sunny"->"☀";"Rain"->"☂";"Snow"->"❄";"Cloudy"->"☁";else->"✦"},Modifier.align(Alignment.BottomEnd).size(16.dp).background(scene.tint,RoundedCornerShape(50)),color=Color.White,fontSize=11.sp,lineHeight=15.sp,textAlign=TextAlign.Center)
-                        }
+                        if(main)StudioMark(if(page=="Home")0 else 5,28)
                         else IconButton(onClick={a.navigate("Home")}){Icon(Icons.Default.ArrowBack,"Back")}
                         Spacer(Modifier.width(7.dp))
                         Text(when(page){"Home"->"Cloth O Fit";"More"->"Settings";"New Sample"->"Create Sample";"Scan","Barcode"->"Barcode Master";"Masters"->"Masters & sync";else->page},Modifier.weight(1f),textAlign=if(main)TextAlign.Start else TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=if(main)22.sp else 19.sp)
@@ -341,8 +341,8 @@ private val LocalLight=compositionLocalOf{false}
     val selectedIndex=navs.indexOfFirst{it.page==page}.coerceAtLeast(0)
     var hover by remember{mutableStateOf(-1)}
     val currentPage by rememberUpdatedState(page)
-    BoxWithConstraints(Modifier.navigationBarsPadding().padding(top=9.dp).fillMaxWidth()){
-    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(topStart=23.dp,topEnd=23.dp),color=if(light)Color(0xFFFFFCFA)else Color(0xFF242427)){
+    BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp).fillMaxWidth()){
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,Color.White.copy(alpha=if(light).9f else .4f)),color=if(light)Color(0xCCFFF9F3)else Color(0xCB312D2B)){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
             awaitEachGesture{
@@ -460,13 +460,10 @@ private val LocalLight=compositionLocalOf{false}
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){TactileGlyph(icon);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(text,fontWeight=FontWeight.Medium);Text(sub,style=MaterialTheme.typography.bodySmall)};TactileGlyph(Icons.Default.KeyboardArrowRight,size=16)}
     }
 }
-private val Gold:Brush @Composable get(){
-    val tint=LocalSeason.current.tint
-    return if(tint!=Color.Transparent) Brush.linearGradient(listOf(Color(0xFFFFD892),tint,lerp(tint,Color.Black,.48f))) else Brush.linearGradient(listOf(Color(0xFFFFDB91),Color(0xFFD69B37),Color(0xFF936021)))
-}
-private val Cream=Brush.linearGradient(listOf(Color(0xFFFFF1DA),Color(0xFFF1DABA)))
-private val Porcelain=Brush.linearGradient(listOf(Color(0xFFFFFCFA),Color(0xFFF4EAE0)))
-private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF27272B)))
+private val Gold=Brush.linearGradient(listOf(Color(0xFFFFECCA),Color(0xFFD5A254),Color(0xFF88531F),Color(0xFFEECA8B)))
+private val Cream=Brush.linearGradient(listOf(Color(0xCEFFFCFA),Color(0x68F9E9D8),Color(0xABFFF9F1)))
+private val Porcelain=Brush.linearGradient(listOf(Color(0xEDFFFCFA),Color(0xBDEDDDD0),Color(0xDDFFFBF6)))
+private val Graphite=Brush.linearGradient(listOf(Color(0xC5635C59),Color(0xCB242124),Color(0xB74A4240)))
 @Composable private fun studioInk()=if(LocalLight.current)Color(0xFF111215) else Color(0xFFFFF9F0)
 @Composable private fun brass()=if(LocalLight.current)Color(0xFF8B540F) else Color(0xFFFFD897)
 @Composable private fun StudioMark(index:Int,dpSize:Int=28,tint:Color=brass()){
@@ -498,10 +495,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
 @Composable private fun StudioSurface(m:Modifier=Modifier,featured:Boolean=false,press:(()->Unit)?=null,content:@Composable ()->Unit){
     val light=LocalLight.current
     val shape=RoundedCornerShape(17.dp)
-    val tint=LocalSeason.current.tint
-    val brush=if(tint==Color.Transparent){if(!light)Graphite else if(featured)Cream else Porcelain}
-        else Brush.linearGradient(listOf(if(light)Color.White else Color(0xFF353439),lerp(if(light)Color(0xFFFFF8EF) else Color(0xFF242329),tint,if(featured).32f else .12f)))
-    Box(m.shadow(if(light)5.dp else 2.dp,shape,clip=false,ambientColor=Color(0xFF825127),spotColor=Color(0xFF84522E)).clip(shape).background(brush).border(1.dp,Color.White.copy(alpha=if(light).59f else .08f),shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
+    val brush=if(!light)Graphite else if(featured)Cream else Porcelain
+    Box(m.shadow(if(light)5.dp else 2.dp,shape,clip=false,ambientColor=Color(0xFF825127),spotColor=Color(0xFF84522E)).clip(shape).background(brush).border(1.dp,Color.White.copy(alpha=if(light).82f else .33f),shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
 }
@@ -845,27 +840,72 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
             kotlinx.coroutines.delay(60000)
         }
     }
-    val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    Box(Modifier.fillMaxWidth().heightIn(min=108.dp)){
-        val base=if(light)Color(0xFFFAF5F0)else Color(0xFF18181B)
-        Box(Modifier.align(Alignment.BottomEnd).width(140.dp).height(113.dp)){
-            Image(painterResource(if(light)R.drawable.jacket else R.drawable.midnight),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to base,.24f to base.copy(alpha=0f),.9f to base.copy(alpha=0f),1f to base)))
+    val now=java.time.LocalDateTime.now()
+    val greeting=when(now.hour){in 0..11->"Good morning";in 12..16->"Good afternoon";else->"Good evening"}
+    Column(Modifier.padding(start=8.dp)){
+        Text("$greeting, $displayName",fontWeight=FontWeight.Bold,fontSize=21.sp,lineHeight=25.sp)
+        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM")),fontSize=14.sp)
+    }
+    Box(Modifier.fillMaxWidth().clickable{a.navigate("New Sample")},contentAlignment=Alignment.Center){
+        StudioSurface(Modifier.fillMaxWidth().padding(vertical=16.dp),true){
+            Column(Modifier.fillMaxWidth().heightIn(min=148.dp).padding(start=22.dp,end=8.dp,top=14.dp,bottom=14.dp),verticalArrangement=Arrangement.Center){
+                Box(Modifier.size(45.dp).shadow(4.dp,RoundedCornerShape(50)).background(Gold).border(1.dp,Color.White,RoundedCornerShape(50)),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White,modifier=Modifier.size(28.dp))}
+                Text("Create\nSample",Modifier.padding(top=7.dp).fillMaxWidth(.43f),fontWeight=FontWeight.Bold,fontSize=23.sp,lineHeight=24.sp)
+            }
         }
-        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.59f).padding(start=6.dp)){
-            Text(if(hour<12)"Good Morning" else if(hour<17)"Good Afternoon" else "Good Evening",fontWeight=FontWeight.Bold,fontSize=17.sp)
-            Text(displayName,fontSize=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-            LocalSeason.current.label.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=12.sp,fontWeight=FontWeight.Medium)}
+        Image(painterResource(if(light)R.drawable.linen0 else R.drawable.linen1),null,Modifier.align(Alignment.CenterEnd).fillMaxWidth(.55f).height(180.dp),contentScale=ContentScale.Fit)
+    }
+    Row(Modifier.fillMaxWidth()){
+        listOf(Triple(3,"Barcode\nMaster","Barcode"),Triple(2,"Scan\nBarcode","Scan"),Triple(4,"Sync\nData","Masters")).forEach{(i,title,destination)->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable{a.navigate(destination)}.padding(bottom=3.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                val circle=RoundedCornerShape(50)
+                Box(Modifier.size(65.dp).shadow(6.dp,circle).background(if(light)Porcelain else Graphite,circle).border(1.dp,Color.White.copy(alpha=if(light).96f else .48f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
+                Text(title,Modifier.padding(top=5.dp),fontSize=14.sp,lineHeight=16.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.SemiBold)
+            }
         }
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        StudioAction(1,"Create Sample","Add new garment",Modifier.weight(1f)){a.navigate("New Sample")}
-        StudioAction(3,"Barcode Master","View & manage",Modifier.weight(1f)){a.navigate("Barcode")}
+    StudioSurface(Modifier.fillMaxWidth(),false,{a.navigate("Samples")}){
+        Column(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=9.dp)){
+            Text("Today",fontWeight=FontWeight.Bold,fontSize=17.sp)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                listOf("today" to "Samples","vendorsToday" to "Vendors","pendingToday" to "Pending").forEachIndexed{i,(key,label)->
+                    if(i>0)Box(Modifier.width(1.dp).height(30.dp).background(brass().copy(alpha=.48f)))
+                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+                        Text(metrics[key]?:"—",fontSize=22.sp,fontWeight=FontWeight.Bold)
+                        Text(label,fontSize=12.sp)
+                    }
+                }
+            }
+            val values=(0..6).map{metrics["day$it"]?.toFloatOrNull()?:0f}
+            val ink=brass()
+            Canvas(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp).height(22.dp).semantics{contentDescription="Samples per day, last seven days: "+values.joinToString{it.toInt().toString()}}){
+                val peak=values.maxOrNull()?.coerceAtLeast(1f)?:1f
+                val points=values.mapIndexed{i,v->Offset(size.width*i/6f,size.height*(.88f-.76f*v/peak))}
+                val line=Path().apply{
+                    moveTo(points.first().x,points.first().y)
+                    points.zipWithNext().forEach{(start,end)->val mid=(start.x+end.x)/2f;cubicTo(mid,start.y,mid,end.y,end.x,end.y)}
+                }
+                drawPath(line,ink,style=Stroke(1.3.dp.toPx()))
+                points.forEach{drawCircle(ink,2.6.dp.toPx(),it);drawCircle(Color.White,1.5.dp.toPx(),it)}
+            }
+        }
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        StudioAction(2,"Scan Barcode","Quick scan",Modifier.weight(1f)){a.navigate("Scan")}
-        StudioAction(4,"Sync Data","Drive & offline",Modifier.weight(1f)){a.navigate("Masters")}
+    Row(Modifier.fillMaxWidth().clickable{a.navigate("Samples")}.padding(horizontal=6.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
+        Text("Recent Samples",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=17.sp)
+        Icon(Icons.Default.KeyboardArrowRight,null)
     }
+    Row(Modifier.fillMaxWidth().clickable{a.navigate("Samples")},horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        if(metrics.isNotEmpty()&&!metrics.containsKey("design0"))Text("Your saved samples will appear here.",fontSize=13.sp)
+        else repeat(3){i->
+            val design=metrics["design$i"]
+            val photo=metrics["photo$i"].orEmpty()
+            Box(Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)),contentAlignment=Alignment.Center){
+                if(photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize())
+                else if(design!=null)Column(horizontalAlignment=Alignment.CenterHorizontally){StudioMark(0,25);Text(design,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=12.sp)}
+            }
+        }
+    }
+    Text("Last 7 days  ·  "+(metrics["variants"]?:"—")+" variants today",fontSize=12.sp)
     Row(Modifier.fillMaxWidth().padding(top=8.dp,start=5.dp),verticalAlignment=Alignment.CenterVertically){
         Text("At a Glance",fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
         Box{
@@ -879,12 +919,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
         StudioCount(0,"Total Samples",metrics["samples"]?:"—",Modifier.weight(1f)){a.navigate("Samples")}
         StudioCount(3,"Barcoded",metrics["items"]?:"—",Modifier.weight(1f)){a.navigate("Barcode")}
         StudioCount(4,"Pending Sync",metrics["pending"]?:"—",Modifier.weight(1f)){a.navigate("Samples")}
-    }
-    StudioSurface(Modifier.fillMaxWidth(),false,{a.navigate("Samples")}){
-        Column(Modifier.fillMaxWidth().padding(13.dp)){
-            Text("Today · "+(metrics["today"]?:"—")+" samples",fontWeight=FontWeight.Bold)
-            Text((metrics["vendorsToday"]?:"—")+" vendors   ·   "+(metrics["variants"]?:"—")+" variants   ·   "+(metrics["pendingToday"]?:"—")+" pending",fontSize=12.sp)
-        }
     }
     StudioSurface(Modifier.fillMaxWidth(),true,{a.navigate("Samples")}){
         Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
@@ -924,7 +958,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
     SampleSyncPanel(a)
     }
     Fold("Appearance",5,"Light, dark theme & colors"){
-        SeasonsPanel()
         var smoothDisplay by remember{mutableStateOf(a.smoothDisplayEnabled())}
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("High refresh rate");Text("Request smoother motion on supported displays",fontSize=11.sp)};Switch(checked=smoothDisplay,onCheckedChange={smoothDisplay=it;a.setSmoothDisplay(it)})}
         var themeMode by remember{mutableStateOf(a.themeMode())}
@@ -954,10 +987,10 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
     LaunchedEffect(Unit){while(true){status=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
     Text(status,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
 }
-@Composable private fun LibraryPhoto(a:MainActivity,path:String){
+@Composable private fun LibraryPhoto(a:MainActivity,path:String,frame:Modifier=Modifier.size(76.dp)){
     val bitmap by produceState<Bitmap?>(null,path){value=if(path.isBlank())null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){a.libraryThumbnail(path)}}
     val image=remember(bitmap){bitmap?.asImageBitmap()}
-    if(image!=null)Image(image,"Sample photo",Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
+    if(image!=null)Image(image,"Sample photo",frame.clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
     else Box(Modifier.size(76.dp).background(Color(0xFFCACFDB),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
 }
 @OptIn(ExperimentalMaterial3Api::class)
