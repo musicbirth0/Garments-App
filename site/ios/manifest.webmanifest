@@ -1,1 +1,1 @@
-{"name":"Cloth ‘O’ Fit","short_name":"Cloth O Fit","start_url":"./","scope":"./","display":"standalone","background_color":"#150c30","theme_color":"#150c30","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{"name": "Cloth \u2018O\u2019 Fit", "short_name": "Cloth O Fit", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#faf5ef", "theme_color": "#382014", "icons": [{"src": "studio_mark.png", "sizes": "256x256", "type": "image/png"}]}

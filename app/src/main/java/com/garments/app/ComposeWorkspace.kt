@@ -244,7 +244,8 @@ private val LocalLight=compositionLocalOf{false}
         }
         return
     }
-    CompositionLocalProvider(LocalLight provides light){
+    val seasons=rememberSeasons(a,light)
+    CompositionLocalProvider(LocalLight provides light,LocalSettings provides seasons,LocalSeason provides seasons.scene){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.navigate("Home")}
             BackgroundPlate(light,false)
@@ -253,7 +254,10 @@ private val LocalLight=compositionLocalOf{false}
                 topBar={Column{
                     val main=page=="Home"||page=="More"
                     Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        if(main)StudioMark(if(page=="Home")0 else 5,if(page=="Home")29 else 23)
+                        if(main)Box{Image(painterResource(R.drawable.studio_mark),null,Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
+                            val scene=LocalSeason.current
+                            if(scene.tint!=Color.Transparent)Text(when(scene.name){"Moon"->"☾";"Sunny"->"☀";"Rain"->"☂";"Snow"->"❄";"Cloudy"->"☁";else->"✦"},Modifier.align(Alignment.BottomEnd).size(16.dp).background(scene.tint,RoundedCornerShape(50)),color=Color.White,fontSize=11.sp,lineHeight=15.sp,textAlign=TextAlign.Center)
+                        }
                         else IconButton(onClick={a.navigate("Home")}){Icon(Icons.Default.ArrowBack,"Back")}
                         Spacer(Modifier.width(7.dp))
                         Text(when(page){"Home"->"Cloth O Fit";"More"->"Settings";"New Sample"->"Create Sample";"Scan","Barcode"->"Barcode Master";"Masters"->"Masters & sync";else->page},Modifier.weight(1f),textAlign=if(main)TextAlign.Start else TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=if(main)22.sp else 19.sp)
@@ -456,7 +460,10 @@ private val LocalLight=compositionLocalOf{false}
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){TactileGlyph(icon);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(text,fontWeight=FontWeight.Medium);Text(sub,style=MaterialTheme.typography.bodySmall)};TactileGlyph(Icons.Default.KeyboardArrowRight,size=16)}
     }
 }
-private val Gold=Brush.linearGradient(listOf(Color(0xFFFFDB91),Color(0xFFD69B37),Color(0xFF936021)))
+private val Gold:Brush @Composable get(){
+    val tint=LocalSeason.current.tint
+    return if(tint!=Color.Transparent) Brush.linearGradient(listOf(Color(0xFFFFD892),tint,lerp(tint,Color.Black,.48f))) else Brush.linearGradient(listOf(Color(0xFFFFDB91),Color(0xFFD69B37),Color(0xFF936021)))
+}
 private val Cream=Brush.linearGradient(listOf(Color(0xFFFFF1DA),Color(0xFFF1DABA)))
 private val Porcelain=Brush.linearGradient(listOf(Color(0xFFFFFCFA),Color(0xFFF4EAE0)))
 private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF27272B)))
@@ -491,7 +498,9 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
 @Composable private fun StudioSurface(m:Modifier=Modifier,featured:Boolean=false,press:(()->Unit)?=null,content:@Composable ()->Unit){
     val light=LocalLight.current
     val shape=RoundedCornerShape(17.dp)
-    val brush=if(!light)Graphite else if(featured)Cream else Porcelain
+    val tint=LocalSeason.current.tint
+    val brush=if(tint==Color.Transparent){if(!light)Graphite else if(featured)Cream else Porcelain}
+        else Brush.linearGradient(listOf(if(light)Color.White else Color(0xFF353439),lerp(if(light)Color(0xFFFFF8EF) else Color(0xFF242329),tint,if(featured).32f else .12f)))
     Box(m.shadow(if(light)5.dp else 2.dp,shape,clip=false,ambientColor=Color(0xFF825127),spotColor=Color(0xFF84522E)).clip(shape).background(brush).border(1.dp,Color.White.copy(alpha=if(light).59f else .08f),shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
@@ -846,6 +855,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.59f).padding(start=6.dp)){
             Text(if(hour<12)"Good Morning" else if(hour<17)"Good Afternoon" else "Good Evening",fontWeight=FontWeight.Bold,fontSize=17.sp)
             Text(displayName,fontSize=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+            LocalSeason.current.label.takeIf{it.isNotBlank()}?.let{Text(it,fontSize=12.sp,fontWeight=FontWeight.Medium)}
         }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -914,6 +924,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
     SampleSyncPanel(a)
     }
     Fold("Appearance",5,"Light, dark theme & colors"){
+        SeasonsPanel()
         var smoothDisplay by remember{mutableStateOf(a.smoothDisplayEnabled())}
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("High refresh rate");Text("Request smoother motion on supported displays",fontSize=11.sp)};Switch(checked=smoothDisplay,onCheckedChange={smoothDisplay=it;a.setSmoothDisplay(it)})}
         var themeMode by remember{mutableStateOf(a.themeMode())}

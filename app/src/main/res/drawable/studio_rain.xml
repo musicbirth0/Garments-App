@@ -1,0 +1,7 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <item android:drawable="@drawable/studio_mark"/>
+ <item><vector android:width="96dp" android:height="96dp" android:viewportWidth="108" android:viewportHeight="108">
+ <path android:pathData="M61,76a17,17 0,1 0,34 0a17,17 0,1 0,-34 0" android:fillColor="#126285" android:strokeColor="#ffe0a5" android:strokeWidth="2"/>
+ <path android:pathData="M71,77a4,4 0,0 1,1 -8a6,6 0,0 1,12 1a4,4 0,0 1,0 7Z M73,81l-2,4 M79,81l-2,4 M85,81l-2,4" android:strokeColor="#ffffff" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+ </vector></item>
+</layer-list>

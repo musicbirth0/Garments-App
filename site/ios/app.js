@@ -20,7 +20,63 @@ $('profile').onclick=()=>{$('settings').querySelector('details').open=true;$('na
 $('form').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);
 let currentPage='home',scrollPositions={};function go(id){if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918'}
+const cities={"Off": "", "Howrah": "22.59,88.31", "Kolkata": "22.57,88.36", "Siliguri": "26.73,88.43", "Durgapur": "23.52,87.31", "Asansol": "23.68,86.98", "Delhi": "28.61,77.21", "Mumbai": "19.08,72.88", "Bengaluru": "12.97,77.59", "Chennai": "13.08,80.27", "Hyderabad": "17.39,78.49", "Ahmedabad": "23.02,72.57", "Jaipur": "26.91,75.79", "Surat": "21.17,72.83", "Pune": "18.52,73.86"},days={"01-01": "New Year", "01-26": "Republic Day", "08-15": "Independence Day", "12-25": "Christmas", "2026-03-04": "Holi", "2026-11-08": "Diwali", "2027-03-22": "Holi", "2027-10-29": "Diwali", "2026-10-17": "Durga Puja", "2026-10-18": "Durga Puja", "2026-10-19": "Durga Puja", "2026-10-20": "Durga Puja", "2027-10-05": "Durga Puja", "2027-10-06": "Durga Puja", "2027-10-07": "Durga Puja", "2027-10-08": "Durga Puja", "2027-10-09": "Durga Puja"};
+const badges={Gold:['',''],Moon:['☾','#756597'],Sunny:['☀','#c47513'],Cloudy:['☁','#63758b'],Rain:['☂','#267ba4'],Snow:['❄','#247e85'],Festival:['✦','#bc3958']};
+function forecastKind(s){
+ if(/snow|sleet/.test(s))return 'Snow';
+ if(/rain|thunder/.test(s))return 'Rain';
+ if(/cloud|fog/.test(s))return 'Cloudy';
+ return s.includes('night')?'Moon':'Sunny'
+}
+function celebration(d){
+ const md=[d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+ return days[d.getFullYear()+'-'+md]||days[md]
+}
+function seasonRead(key){try{return JSON.parse(localStorage.getItem('cloth.scene.'+key))}catch{return null}}
+function seasonWrite(key,val){try{localStorage.setItem('cloth.scene.'+key,JSON.stringify(val))}catch{}}
+let activeScene='',skyAttempt={};
+function renderSeason(){
+ const mode=$('scene').value||'Automatic',city=$('weatherCity').value,auto=mode==='Automatic',live=auto&&Object.hasOwn(cities,city)&&cities[city];
+ $('cityPanel').hidden=!auto;
+ const now=Date.now(),fest=auto&&celebration(new Date()),saved=live&&seasonRead(city),sky=saved&&now>=saved.time&&now-saved.time<86400000&&Object.hasOwn(badges,saved.name)?saved:null;
+ const name=auto?(fest?'Festival':sky?.name||(document.body.classList.contains('light')?'Gold':'Moon')):mode;
+ const [glyph,color]=badges[name];
+ const info=[auto?fest:name,sky&&city+' '+sky.temp+'°C'+(now-sky.time>=3600000?' · cached':'')].filter(Boolean).join(' · ');
+ $('sceneNote').textContent=info?glyph+' '+info:'';
+ $('cityStatus').textContent=info||(live?'No forecast yet':'Weather off');
+ if(activeScene!==name){
+  activeScene=name;document.body.dataset.scene=name;
+  document.body.style.setProperty('--season',color||'#b67621');
+  $('seasonBadge').textContent=glyph;$('seasonBadge').hidden=!glyph;
+  const img=$('seasonMark');
+  const paint=()=>{
+   if(activeScene!==name||!img.naturalWidth)return;
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+   const c=canvas.getContext('2d');c.drawImage(img,0,0,256,256);
+   if(glyph){c.fillStyle=color;c.beginPath();c.arc(186,185,44,0,Math.PI*2);c.fill();c.strokeStyle='#ffe4a5';c.lineWidth=5;c.stroke();c.fillStyle='white';c.font='54px sans-serif';c.textAlign='center';c.fillText(glyph,186,203)}
+   $('siteIcon').href=canvas.toDataURL()
+  };
+  if(img.complete)paint();else img.onload=paint
+ }
+ if(!live||document.hidden||navigator.onLine===false||now-Math.max(skyAttempt[city]||0,seasonRead('attempt'+city)||0)<3600000)return;
+ skyAttempt[city]=now;seasonWrite('attempt'+city,now);
+ const [lat,lon]=live.split(','),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+ fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat='+lat+'&lon='+lon,{signal:ctl.signal,credentials:'omit',referrerPolicy:'origin'}).then(async r=>{
+  if(!r.ok)return;
+  const d=(await r.json()).properties.timeseries[0].data,temp=Math.round(d.instant.details.air_temperature),name=forecastKind(d.next_1_hours.summary.symbol_code);
+  if(Number.isFinite(temp)){seasonWrite(city,{time:now,name,temp});renderSeason()}
+ }).catch(()=>{}).finally(()=>clearTimeout(timer))
+}
+function startSeasons(){
+ for(const [id,values] of [['scene',['Automatic',...Object.keys(badges)]],['weatherCity',Object.keys(cities)]]){
+  const field=$(id);for(const value of values)field.append(new Option(value,value));
+  const old=seasonRead(id);field.value=values.includes(old)?old:values[0];
+  field.onchange=()=>{seasonWrite(id,field.value);renderSeason()}
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)theme()})
+}
+
+function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918';renderSeason()}
 $('theme').onclick=async()=>{cfg.mode=document.body.classList.contains('light')?'Dark':'Light';$('mode').value=cfg.mode;theme();await store('settings','config',cfg)};
 $('mode').onchange=async()=>{cfg.mode=$('mode').value;theme();await store('settings','config',cfg)};
 let countedMaster,vendorCount=0;
@@ -286,7 +342,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>51){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 3.5.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>52){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 3.5.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good Morning':h<17?'Good Afternoon':'Good Evening'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -458,4 +514,4 @@ $('exportPdf').onclick=async()=>{
 };
 
 go("home");try{updateLists();theme()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(!master.length||!masterMeta?.modified||Date.now()-Number((await get('settings','masterCheck'))||0)>86400000){refreshMaster(false).then(()=>{if(master.length)store('settings','masterCheck',Date.now()).catch(()=>{})})}setInterval(()=>{theme();sync();if(currentPage==='home'&&!document.hidden)status()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;startSeasons();theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(!master.length||!masterMeta?.modified||Date.now()-Number((await get('settings','masterCheck'))||0)>86400000){refreshMaster(false).then(()=>{if(master.length)store('settings','masterCheck',Date.now()).catch(()=>{})})}setInterval(()=>{theme();sync();if(currentPage==='home'&&!document.hidden)status()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();

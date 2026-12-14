@@ -126,3 +126,12 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
 #scanHistory:empty{display:none}
 #scanHistory button{max-width:none}
 #exportPdf{background:var(--gold);color:#291d0d}
+
+#logo{width:34px;height:34px;position:relative}
+#seasonMark{display:block;width:100%;border-radius:10px}
+#seasonBadge{position:absolute;bottom:-2px;right:-3px;width:17px;text-align:center;font-size:12px;line-height:17px;background:var(--season);color:white;border-radius:50%;outline:1px solid #ffdda3}
+#sceneNote,#cityStatus{font-size:12px;color:var(--sub)}
+#cityPanel a{color:var(--accent)}
+body[data-scene]:not([data-scene=Gold]){--gold:linear-gradient(150deg,#ffd996,var(--season) 53%,color-mix(in srgb,var(--season),black 45%))}
+body[data-scene]:not([data-scene=Gold]) :is(.quick,.metric,.fold,.brand){background:linear-gradient(130deg,var(--panel),color-mix(in srgb,var(--panel),var(--season) 13%))}
+body[data-scene]:not([data-scene=Gold]) :is(.quick:first-child,.brand){background:linear-gradient(130deg,var(--panel),color-mix(in srgb,var(--panel),var(--season) 32%))}
