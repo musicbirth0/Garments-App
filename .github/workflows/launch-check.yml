@@ -1,0 +1,46 @@
+name: Android cold start check
+on:
+  push:
+    branches: [qa/android-launch-54]
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download published APK
+        run: |
+          curl -fsSL https://musicbirth0.github.io/Garments-App/Cloth-O-Fit.apk -o app.apk
+          echo '9ed01b50287815f2a8feb5573596bb0bffb1192100e4dc4b904b51cd26c67fb9  app.apk' | sha256sum -c -
+      - name: Cold start on API 35
+        run: |
+          set -eo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo setfacl -m u:"$USER":rw /dev/kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /tmp/sdk.log
+          echo no | avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64"
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/phone.log 2>&1 &
+          timeout 300 adb wait-for-device
+          for i in {1..100}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
+          adb shell input keyevent 82
+          adb install app.apk
+          adb logcat -c
+          trap 'adb logcat -b crash -d | tail -100' EXIT
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
+          sleep 6
+          adb shell input text Test
+          adb shell input keyevent 4
+          adb shell uiautomator dump /sdcard/tree.xml
+          adb exec-out cat /sdcard/tree.xml > view.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as E,subprocess,re
+          for e in E.parse('view.xml').iter():
+              if e.get('text')=='Continue':
+                  x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
+                  subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
+          PY
+          sleep 6
+          adb shell uiautomator dump /sdcard/tree.xml
+          adb exec-out cat /sdcard/tree.xml | grep -o 'text="[^"]*"' | head -100
+          adb shell grep -q 'Barcode' /sdcard/tree.xml
