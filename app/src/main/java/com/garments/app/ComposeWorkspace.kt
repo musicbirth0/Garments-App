@@ -233,21 +233,24 @@ private val LocalLight=compositionLocalOf{false}
     LaunchedEffect(notices){notices.collectLatest{message->snackbar.currentSnackbarData?.dismiss();snackbar.showSnackbar(message,duration=SnackbarDuration.Short)}}
     var displayName by remember{mutableStateOf(a.userName())}
     var editName by remember{mutableStateOf(false)}
-    var startupFinished by remember{mutableStateOf(false)}
+
     if(displayName.isBlank()||editName){
         var draft by remember(editName){mutableStateOf(displayName)}
         AlertDialog(onDismissRequest={if(displayName.isNotBlank())editName=false},title={Text(if(displayName.isBlank())"Welcome to Cloth ’O’ Fit" else "Edit your name")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Enter your name to personalize your workspace.");OutlinedTextField(value=draft,onValueChange={draft=it.take(80)},label={Text("Full name")},singleLine=true)}},confirmButton={TextButton(enabled=draft.isNotBlank(),onClick={if(a.saveUserName(draft)){displayName=a.userName();editName=false}}){Text("Continue")}},dismissButton={if(displayName.isNotBlank())TextButton(onClick={editName=false}){Text("Cancel")}})
     }
     if(displayName.isBlank()){Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background));return}
-    if(!startupFinished&&displayName.isNotBlank()){
-        CompositionLocalProvider(LocalLight provides light){
-            FabricStartup(displayName,light){startupFinished=true}
+    LaunchedEffect(a){
+        withFrameNanos { }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+            val legacy=a.getSharedPreferences("studio_seasons",0)
+            if(!legacy.getBoolean("shortcuts_repaired_55",false)){
+                runCatching{
+                    a.repairOldShortcuts()
+                    legacy.edit().clear().putBoolean("shortcuts_repaired_55",true).apply()
+                }.onFailure{android.util.Log.w("ClothOFit","Legacy shortcut unavailable",it)}
+            }
         }
-        return
     }
-    LaunchedEffect(a){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-        runCatching{a.restoreHanger();a.getSharedPreferences("studio_seasons",0).edit().clear().apply()}
-    }}
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.navigate("Home")}

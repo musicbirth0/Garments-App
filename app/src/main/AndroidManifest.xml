@@ -14,30 +14,20 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:label="@string/app_name" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/studio_mark" android:roundIcon="@drawable/studio_mark">
-        <activity android:name=".MainActivity" android:exported="true">
-            
+        <activity android:name=".MainActivity" android:exported="true" android:icon="@drawable/studio_mark">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
         </activity>
-        <activity-alias android:name="com.garments.app.StudioGold" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" android:roundIcon="@drawable/studio_mark">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name="com.garments.app.StudioMoon" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/studio_moon" android:roundIcon="@drawable/studio_moon">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name="com.garments.app.StudioSunny" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/studio_sunny" android:roundIcon="@drawable/studio_sunny">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name="com.garments.app.StudioCloudy" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/studio_cloudy" android:roundIcon="@drawable/studio_cloudy">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name="com.garments.app.StudioRain" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/studio_rain" android:roundIcon="@drawable/studio_rain">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name="com.garments.app.StudioSnow" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/studio_snow" android:roundIcon="@drawable/studio_snow">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name="com.garments.app.StudioFestival" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/studio_festival" android:roundIcon="@drawable/studio_festival">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-        </activity-alias>
+        <!-- Compatibility for explicit intents from old shortcuts. Only MainActivity is advertised. -->
+        <activity-alias android:name="com.garments.app.StudioGold" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity-alias android:name="com.garments.app.StudioMoon" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity-alias android:name="com.garments.app.StudioSunny" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity-alias android:name="com.garments.app.StudioCloudy" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity-alias android:name="com.garments.app.StudioRain" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity-alias android:name="com.garments.app.StudioSnow" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity-alias android:name="com.garments.app.StudioFestival" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
         <activity android:name=".PortraitScannerActivity" android:screenOrientation="portrait" android:exported="false" android:theme="@style/zxing_CaptureTheme" android:windowSoftInputMode="stateAlwaysHidden" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
