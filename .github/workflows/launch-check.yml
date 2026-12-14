@@ -40,8 +40,12 @@ jobs:
           adb shell wm dismiss-keyguard
           adb install prev/Cloth-O-Fit.apk
           adb logcat -c
+          sleep 4
+          adb shell dumpsys package com.garments.app | head -70
           adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
-          sleep 7
+          sleep 3
+          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.StudioGold; fi
+          sleep 6
           cat > action.py <<'PY'
           import xml.etree.ElementTree as E,subprocess,re,sys
           subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
@@ -64,7 +68,7 @@ jobs:
           python action.py Barcode check || true
           adb logcat -b crash -d | tail -80
           adb shell am force-stop com.garments.app
-          adb shell pm disable-user --user 0 com.garments.app/.StudioGold || true
+
       - name: Fetch signed fix
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,13 +80,17 @@ jobs:
           exit 1
       - name: Install over previous data and cold launch twice
         run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb install -r fix/Cloth-O-Fit.apk
           adb logcat -c
+          sleep 3
+          adb shell dumpsys package com.garments.app | head -70
           trap 'adb logcat -b crash -d | tail -100' EXIT
           for i in 1 2; do
             adb shell am force-stop com.garments.app
             adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
             sleep 7
+            if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; sleep 5; fi
             if python action.py android.widget.EditText; then
               sleep 1
               adb shell input text Test
