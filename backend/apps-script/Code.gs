@@ -8,7 +8,7 @@ function setup(){
   console.log('Cloth O Fit v2 configuration verified');
 }
 function json(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({ok:true,app:'Cloth O Fit',version:8,status:'API Connected'});}
+function doGet(){return json({ok:true,app:'Cloth O Fit',version:9,status:'API Connected'});}
 function safe(x){let a=String(x==null?'':x).trim().slice(0,2000);return /^[=+@\-\t\r\n]/.test(a)?"'"+a:a;}
 function required(x,name){const a=String(x==null?'':x).trim();if(!a||a.length>200)throw new Error('Invalid '+name);return a;}
 function choices(a,name){if(!Array.isArray(a))throw new Error('Select '+name);const v=[...new Set(a.map(x=>required(x,name)))];if(!v.length||v.length>50)throw new Error('Invalid '+name);return v;}
@@ -172,6 +172,19 @@ function doPost(e){
     const p=props(),q=JSON.parse(e.postData.contents),key=p.getProperty('ACCESS_KEY');
     if(!key||key.length<32||q.key!==key)return json({ok:false,error:'Unauthorized'});
     if(q.action==='masters')return json({ok:true,masters:masters(p)});
+    if(q.action==='web_master'){
+      const m=masters(p)[q.kind];
+      if(!m||String(q.id)!==m.id||Number(q.modified)!==m.modified)throw new Error('Invalid master selection');
+      const offset=Number(q.offset),limit=262144;
+      if(!Number.isSafeInteger(offset)||offset<0||offset>m.size||offset%limit!==0)throw new Error('Invalid master offset');
+      const f=DriveApp.getFileById(m.id);
+      if(f.getLastUpdated().getTime()!==m.modified)throw new Error('Master changed; retry');
+      const response=UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(m.id)+'?alt=media',{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken(),Range:'bytes='+offset+'-'+Math.min(m.size-1,offset+limit-1)},muteHttpExceptions:true});
+      if(response.getResponseCode()!==206&&!(response.getResponseCode()===200&&offset===0&&m.size<=limit))throw new Error('Master chunk unavailable');
+      const bytes=response.getContent();
+      if(bytes.length!==Math.min(limit,m.size-offset))throw new Error('Invalid master chunk');
+      return json({ok:true,offset:offset,data:Utilities.base64Encode(bytes),next:offset+bytes.length,size:m.size});
+    }
     if(q.action==='sample')return json(saveSample(p,q));
     if(q.action==='sample_batch')return json(saveBatch(p,q));
     return json({ok:false,error:'Unknown action'});
