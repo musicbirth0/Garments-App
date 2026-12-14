@@ -599,7 +599,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
             }catch(e:Exception){errorCallback("Camera unavailable: "+(e.message?:"Unable to start camera"))}
         }
         camera.decodeContinuous(object:com.journeyapps.barcodescanner.BarcodeCallback{
-            override fun barcodeResult(result:com.journeyapps.barcodescanner.BarcodeResult){val value=result.text.orEmpty();if(value.isNotBlank())codeCallback(value)}
+            override fun barcodeResult(result:com.journeyapps.barcodescanner.BarcodeResult){val value=result.text.orEmpty();if(value.isNotBlank()&&!value.contains("cloth-o-fit-setup"))codeCallback(value)}
             override fun possibleResultPoints(points:MutableList<com.google.zxing.ResultPoint>?){}
         })
         val stateListener=object:com.journeyapps.barcodescanner.CameraPreview.StateListener{
@@ -938,9 +938,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xFF39393E),Color(0xFF272
         }
         if(themeMode=="Adaptive")Text("Light: 6 AM–6 PM · Dark: 6 PM–6 AM · Device local time",style=MaterialTheme.typography.bodySmall)
     }
-    Fold("Scanner",2,"Barcode, QR & camera"){
-        Action("Scan barcode","Open camera",Icons.Default.Search){a.navigate("Scan")}
-    Panel{Section("Device setup");Action("Scan setup QR","Scan camera or import saved QR",Icons.Default.Add){a.action("setup")};Action("Import QR from gallery","Select a saved setup QR image",Icons.Default.List){a.action("setup_gallery")};Action("Tap to Share","Send or receive setup from a nearby phone",Icons.Default.Share){a.action("tap_share")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
+    Fold("Device setup",2,"Scan or show a private setup QR"){
+    Panel{Section("Connect another phone");Action("Scan setup QR","Connect and load master data",Icons.Default.Add){a.action("setup")};Action("Import QR from gallery","Select a saved setup QR image",Icons.Default.List){a.action("setup_gallery")};Action("Tap to Share","Send or receive setup from a nearby phone",Icons.Default.Share){a.action("tap_share")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
     }
     Fold("Data & Storage",3,"Manage local data"){
         Action("Master data","Update or import your files",Icons.Default.Refresh){a.navigate("Masters")}

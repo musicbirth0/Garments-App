@@ -135,3 +135,10 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
 body[data-scene]:not([data-scene=Gold]){--gold:linear-gradient(150deg,#ffd996,var(--season) 53%,color-mix(in srgb,var(--season),black 45%))}
 body[data-scene]:not([data-scene=Gold]) :is(.quick,.metric,.fold,.brand){background:linear-gradient(130deg,var(--panel),color-mix(in srgb,var(--panel),var(--season) 13%))}
 body[data-scene]:not([data-scene=Gold]) :is(.quick:first-child,.brand){background:linear-gradient(130deg,var(--panel),color-mix(in srgb,var(--panel),var(--season) 32%))}
+
+#qrSection button{width:100%;margin-block:4px}
+#qrStart{background:var(--gold);color:white;font-weight:700}
+#qrVideo,#qrCanvas{display:block;width:100%;max-width:430px;margin:10px auto}
+#qrVideo{max-height:45dvh;object-fit:contain;background:#12100f;border-radius:14px}
+#qrCanvas{image-rendering:pixelated}
+#qrHelp{font-size:13px;color:var(--sub);line-height:1.4}

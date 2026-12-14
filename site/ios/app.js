@@ -12,13 +12,13 @@ function store(s,k,v){return new Promise((res,rej)=>{const t=db.transaction(s,'r
 function get(s,k){return new Promise((res,rej)=>{const r=db.transaction(s).objectStore(s).get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function all(s){return new Promise((res,rej)=>{const r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function validConfig(u,k){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)&&k.length>=32&&k.length<=512}
-async function api(q){if(!validConfig(cfg.url,cfg.key))throw Error('Configure backend first');const controller=new AbortController(),t=setTimeout(()=>controller.abort(),120000);try{const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...q,key:cfg.key}),credentials:'omit',redirect:'follow',signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error('Backend HTTP '+r.status);const data=await r.json();if(!data.ok)throw Error(data.error||'Backend rejected request');return data}finally{clearTimeout(t)}}
+async function api(q,connection=cfg){if(!validConfig(connection.url,connection.key))throw Error('Configure backend first');const controller=new AbortController(),t=setTimeout(()=>controller.abort(),120000);try{const r=await fetch(connection.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...q,key:connection.key}),credentials:'omit',redirect:'follow',signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error('Backend HTTP '+r.status);const data=await r.json();if(!data.ok)throw Error(data.error||'Backend rejected request');return data}finally{clearTimeout(t)}}
 function el(tag,text,cls){let n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const settingsIcon=$('ribbon').querySelector('[data-go="settings"] .navIcon').innerHTML,backIcon=$('back').innerHTML;
 $('period').onchange=()=>status();
 $('profile').onclick=()=>{$('settings').querySelector('details').open=true;$('name').focus()};
 $('form').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);
-let currentPage='home',scrollPositions={};function go(id){if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
+let currentPage='home',scrollPositions={};function go(id){if(currentPage==="settings")stopSetup();if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 const cities={"Off": "", "Howrah": "22.59,88.31", "Kolkata": "22.57,88.36", "Siliguri": "26.73,88.43", "Durgapur": "23.52,87.31", "Asansol": "23.68,86.98", "Delhi": "28.61,77.21", "Mumbai": "19.08,72.88", "Bengaluru": "12.97,77.59", "Chennai": "13.08,80.27", "Hyderabad": "17.39,78.49", "Ahmedabad": "23.02,72.57", "Jaipur": "26.91,75.79", "Surat": "21.17,72.83", "Pune": "18.52,73.86"},days={"01-01": "New Year", "01-26": "Republic Day", "08-15": "Independence Day", "12-25": "Christmas", "2026-03-04": "Holi", "2026-11-08": "Diwali", "2027-03-22": "Holi", "2027-10-29": "Diwali", "2026-10-17": "Durga Puja", "2026-10-18": "Durga Puja", "2026-10-19": "Durga Puja", "2026-10-20": "Durga Puja", "2027-10-05": "Durga Puja", "2027-10-06": "Durga Puja", "2027-10-07": "Durga Puja", "2027-10-08": "Durga Puja", "2027-10-09": "Durga Puja"};
 const badges={Gold:['',''],Moon:['☾','#756597'],Sunny:['☀','#c47513'],Cloudy:['☁','#63758b'],Rain:['☂','#267ba4'],Snow:['❄','#247e85'],Festival:['✦','#bc3958']};
@@ -122,7 +122,7 @@ async function importBlob(blob,meta){
  notice('Master loaded successfully');
  }finally{worker.terminate()}
 }
-async function refreshMaster(manual=true){
+async function refreshMaster(manual=true,verifiedItem=null){
  if(busy)return;
  if(!db){notice('Local storage is not ready');return}
  if(!validConfig(cfg.url,cfg.key)){if(manual)notice('Configure backend first');return}
@@ -131,7 +131,7 @@ async function refreshMaster(manual=true){
  let stage='Checking master';
  try{
  $('progress').textContent=stage+'…';
- const m=(await api({action:'masters'})).masters.item;
+ const m=verifiedItem||(await api({action:'masters'})).masters.item;
  if(!m||!m.size)throw Error('No Item Master CSV found');
  if(masterMeta?.id===m.id&&masterMeta?.modified===m.modified&&master.length&&groups.divisions?.length){
  $('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(manual)notice('Master is current');return;
@@ -167,7 +167,7 @@ const split=s=>[...new Set(s.split(',').map(trim).filter(Boolean))];
 $('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled||!draftReady)return;$('save').disabled=true;await flushDraft();committing=true;$('form').inert=true;try{const [division,section,vendor,brand,dept]=fields.map(([,k])=>selected(k)),dgn=trim($('dgn').value),sizes=split($('sizes').value),colors=split($('colors').value),rate=Number($('rate').value);if(![division,section,vendor,brand,dept,dgn].every(Boolean)||!sizes.length||!colors.length||sizes.length>50||colors.length>50||sizes.length*colors.length>200||!$('rate').value||!Number.isFinite(rate)||rate<0)throw Error('Complete required fields and valid rate (max 200 combinations)');if(master.length){for(const k of ['division','section','dept'])if(!valuesFor(k).includes(selected(k)))throw Error('Select '+k+' from Item Master')}const prior=latestQuote(await all('samples'),vendor,dgn);
 if(prior&&!confirm(vendor+' · '+dgn+' is already saved at ₹'+prior.Rate+'. Save another sample?'))return;
 const sample={notes:trim($('notes').value),id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await saveRecord(record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{committing=false;$('form').inert=false;$('save').disabled=false}};
-async function sync(){if(syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';await store('samples',r.sample.id,r)}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
+async function sync(){if(verifyingQR||syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';await store('samples',r.sample.id,r)}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
 $('sync').onclick=sync;window.addEventListener('online',sync);
 async function renderSamples(){let list=(await all('samples')).sort((a,b)=>b.sample.capturedAt.localeCompare(a.sample.capturedAt)),frag=document.createDocumentFragment();for(const r of list.slice(0,pageSize)){const a=el('article');a.append(el('h3',r.sample.Design),el('p',[r.sample.Division,r.sample.Vendor,r.sample.Dept].join(' · ')),el('p','₹'+r.sample.Rate+' · '+(r.synced?'Synced':'Pending'+(r.error?' — '+r.error:''))));frag.append(a)}if(!list.length){const a=el('article');a.append(el('h3','No samples yet'),el('p','Create your first garment sample.'));frag.append(a)}$('samples').replaceChildren(frag);$('more').hidden=list.length<=pageSize}
 $('more').onclick=()=>{pageSize+=30;renderSamples()};
@@ -195,8 +195,96 @@ if(art){const img=el('img');img.src=art+'.png';img.alt='Category illustration';i
 const label=el('span');label.append(el('b',val(r,'category1')||r.code),document.createTextNode(name),el('small','▥  '+r.code));
 const stock=r.stock??r.currentstock??r.stockqty,known=trim(stock)!==''&&Number.isFinite(Number(stock)),available=Number(stock)>0;
 sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length>200?'200+ matches · narrow filters':matches.length?'':'No matching items'},60)}
-$('connect').onclick=async()=>{const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync();refreshMaster(false)};
-$('qr').onchange=async()=>{try{const f=$('qr').files[0];if(!f)return;if(!('BarcodeDetector'in window))throw Error('QR image recognition is not supported here; enter URL and key manually');const bm=await createImageBitmap(f);let results;try{results=await new BarcodeDetector({formats:['qr_code']}).detect(bm)}finally{bm.close()}const q=JSON.parse(results[0]?.rawValue||'{}');if(q.type!=='cloth-o-fit-setup'||q.version!==1||!validConfig(q.url,q.key))throw Error('Invalid setup QR');$('url').value=q.url;$('key').value=q.key;notice('QR imported. Confirm Save connection.')}catch(e){notice(e.message)}};
+$('connect').onclick=async()=>{if(verifyingQR)return;const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync();refreshMaster(false)};
+let setupFeed=null,setupEpoch=0,setupFrame,verifyingQR=false;
+function stopSetup(){
+ ++setupEpoch;clearTimeout(setupFrame);setupFeed?.getTracks().forEach(t=>t.stop());setupFeed=null;
+ $('qrVideo').srcObject=null;$('qrCamera').hidden=true;
+ $('qrCard').hidden=true;$('qrCanvas').width=1;
+}
+function qrMessage(s){$('qrHelp').textContent=s;notice(s)}
+function setupData(raw){
+ if(typeof raw!=='string'||raw.length>4096)throw Error();
+ const q=JSON.parse(raw);
+ if(q?.type!=='cloth-o-fit-setup'||q.version!==1||typeof q.url!=='string'||typeof q.key!=='string'||!validConfig(q.url,q.key))throw Error();
+ return {url:q.url,key:q.key}
+}
+function drawSetup(canvas,config){
+ const raw=JSON.stringify({type:'cloth-o-fit-setup',version:1,url:config.url,key:config.key}).replace(/[^\x20-\x7e]/g,ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
+ setupData(raw);
+ const code=qrcode(0,'M');code.addData(raw,'Byte');code.make();
+ const n=code.getModuleCount(),step=Math.max(4,Math.floor(820/(n+8))),w=(n+8)*step;
+ canvas.width=canvas.height=w;const c=canvas.getContext('2d');
+ c.fillStyle='#fff';c.fillRect(0,0,w,w);c.fillStyle='#000';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(code.isDark(y,x))c.fillRect((x+4)*step,(y+4)*step,step,step);
+ if(jsQR(c.getImageData(0,0,w,w).data,w,w,{inversionAttempts:'dontInvert'})?.data!==raw)throw Error();
+}
+$('qrShow').onclick=()=>{
+ stopSetup();
+ if(!validConfig(cfg.url,cfg.key))return qrMessage('Save a connection first.');
+ if(!confirm('This QR contains your private access key. Show it only to authorised staff.'))return;
+ try{drawSetup($('qrCanvas'),cfg);$('qrCard').hidden=false;$('qrHelp').textContent='On the new phone open Settings → Device setup → Scan setup QR.'}
+ catch{stopSetup();qrMessage('Could not verify the setup QR. Check your saved connection.')}
+};
+async function activateQR(raw){
+ let next;
+ try{next=setupData(raw)}catch{qrMessage('Use Show setup QR on your connected phone. Product codes and download links cannot connect.');return}
+ if(verifyingQR||busy||syncing)return qrMessage('Wait for sync to finish and scan again.');
+ if(!navigator.onLine)return qrMessage('Connect to the internet and scan again.');
+ const changed=cfg.url&&next.url!==cfg.url;
+ if(changed&&!confirm('Switch Drive connections? Only accept a QR from a trusted phone. Future samples will use this connection.'))return;
+ verifyingQR=true;
+ const prev=cfg.url;
+ try{
+  if(changed&&(await all('samples')).some(r=>!r.synced))return qrMessage('Sync pending samples before switching connections.');
+  qrMessage('Checking Drive connection…');
+  const m=(await api({action:'masters'},next)).masters?.item;
+  if(!m?.id||!(m.size>0)||!m.modified||prev!==cfg.url||busy||syncing)throw Error();
+  await store('settings','config',{...cfg,...next});
+  Object.assign(cfg,next);$('url').value=next.url;$('key').value=next.key;
+  $('qrHelp').textContent='Connection verified';go('masters');notice('Connected · Loading master data');
+  await refreshMaster(true,m);await status()
+ }catch{qrMessage('Could not verify connection or load master data. Check your network and saved setup.')}
+ finally{verifyingQR=false}
+}
+const qrBuffer=document.createElement('canvas');
+function decodeSetupFrame(src,max){
+ const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
+ if(!w||!h)return '';
+ const scale=Math.min(1,max/Math.max(w,h)),x=Math.round(w*scale),y=Math.round(h*scale);
+ if(qrBuffer.width!==x||qrBuffer.height!==y){qrBuffer.width=x;qrBuffer.height=y}
+ const c=qrBuffer.getContext('2d',{willReadFrequently:true});c.drawImage(src,0,0,x,y);
+ return jsQR(c.getImageData(0,0,x,y).data,x,y,{inversionAttempts:'dontInvert'})?.data||''
+}
+$('qrStart').onclick=async()=>{
+ stopSetup();const token=setupEpoch,v=$('qrVideo');
+ try{
+  const feed=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});
+  if(token!==setupEpoch){feed.getTracks().forEach(t=>t.stop());return}
+  setupFeed=feed;$('qrCamera').hidden=false;v.srcObject=feed;await v.play();
+  if(token!==setupEpoch)return;
+  $('qrHelp').textContent='Centre the complete setup QR in the camera.';
+  function tick(){
+   if(token!==setupEpoch)return;
+   try{const raw=v.readyState>=2&&decodeSetupFrame(v,960);if(raw){stopSetup();activateQR(raw);return}}
+   catch{stopSetup();qrMessage('QR reader unavailable. Reopen the app.');return}
+   setupFrame=setTimeout(tick,220)
+  }
+  tick()
+ }catch{if(token===setupEpoch){stopSetup();qrMessage('Allow camera access or import a saved QR image.')}}
+};
+$('qr').onchange=async()=>{
+ stopSetup();const token=setupEpoch,f=$('qr').files[0];$('qr').value='';if(!f)return;
+ const url=URL.createObjectURL(f);
+ try{const img=new Image();img.src=url;await img.decode();if(token!==setupEpoch)return;
+ const raw=decodeSetupFrame(img,1800);if(!raw)throw Error();await activateQR(raw)}
+ catch{qrMessage('No QR found. Choose a clear image of the whole QR.')}
+ finally{URL.revokeObjectURL(url)}
+};
+$('qrStop').onclick=$('qrHide').onclick=stopSetup;
+$('qrSection').addEventListener('toggle',()=>{if(!$('qrSection').open)stopSetup()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSetup()});
+
 
 const barcodeFilters={};let pickerState=null;
 function openPicker(title,values,selectedValues,multi,custom,apply){pickerState={values:[...new Set(values.filter(Boolean))],chosen:new Set(selectedValues),multi,custom,apply};$('pickerTitle').textContent='Select '+title;$('pickerQuery').value='';$('picker').hidden=false;$('pickerApply').hidden=!multi;document.body.style.overflow='hidden';renderPicker()}
@@ -303,7 +391,7 @@ function useCode(code){
  $('scanHistory').replaceChildren(...recentCodes.map(v=>{const b=el('button',v);b.onclick=()=>useCode(v);return b}));
 }
 async function readCode(src){
- if(detector){try{const result=await detector.detect(src);if(result.length)return result[0].rawValue}catch{detector=null}}
+ if(detector){try{const result=await detector.detect(src);if(result.length)return result[0].rawValue.includes("cloth-o-fit-setup")?"":result[0].rawValue}catch{detector=null}}
  return fallbackRead(src);
 }
 async function startLive(){
@@ -342,7 +430,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>52){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 3.5.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>53){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 3.5.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good Morning':h<17?'Good Afternoon':'Good Evening'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
