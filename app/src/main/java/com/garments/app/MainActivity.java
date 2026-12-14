@@ -901,6 +901,38 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private static String masterColumn(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
     private static boolean masterKey(String s){String c=masterColumn(s);return c.equals("barcode")||c.equals("itembarcode")||c.equals("itemcode");}
+    private volatile boolean storageMaintenancePending=false;
+    private volatile boolean workspaceForeground=true;
+    private final java.util.concurrent.atomic.AtomicBoolean storageMaintenanceQueued=new java.util.concurrent.atomic.AtomicBoolean();
+    private long storagePragma(String name){
+        return android.database.DatabaseUtils.longForQuery(db,"PRAGMA "+name,null);
+    }
+    private void queueStorageMaintenance(){
+        if(!storageMaintenancePending||workspaceForeground||io.isShutdown()||!storageMaintenanceQueued.compareAndSet(false,true))return;
+        try{io.execute(()->{
+            try{
+                if(workspaceForeground||refreshing||!storageMaintenancePending||isDestroyed())return;
+                long pages=storagePragma("page_count"),free=storagePragma("freelist_count"),size=storagePragma("page_size");
+                // Reclaim only substantial unused space; otherwise SQLite can reuse it on the next refresh.
+                if(free*size>=32L*1024*1024&&free>=pages/4&&pages>0){
+                    long last=sources.getLong("last_storage_compact",0);
+                    long now=System.currentTimeMillis();
+                    File file=new File(db.getPath());
+                    long available=new android.os.StatFs(file.getParent()).getAvailableBytes();
+                    if(now-last>=7L*24*60*60*1000&&available>2L*file.length()+64L*1024*1024&&!workspaceForeground){
+                        db.execSQL("VACUUM");
+                        sources.edit().putLong("last_storage_compact",now).apply();
+                    }
+                }
+                if(!workspaceForeground){
+                    // PASSIVE does not wait for readers; SQLite may retain reusable WAL allocation.
+                    try(Cursor checkpoint=db.rawQuery("PRAGMA wal_checkpoint(PASSIVE)",null)){checkpoint.moveToFirst();}
+                }
+                storageMaintenancePending=false;
+            }catch(Exception e){android.util.Log.w("ClothStorage","Deferred database maintenance",e);}
+            finally{storageMaintenanceQueued.set(false);}
+        });}catch(java.util.concurrent.RejectedExecutionException e){storageMaintenanceQueued.set(false);}
+    }
     private boolean importCsv(Uri uri,int req){return importCsv(uri,req,0,100);}
     private boolean importCsv(Uri uri,int req,int from,int to){
         String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
@@ -982,10 +1014,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}
             if(req==ITEM)invalidateOptionCache();
+            storageMaintenancePending=true;
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
         if(!refreshing)progress(success?100:from,success?"Master data and indexes ready":message,false,!success);
-        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&req==ITEM)warmVendorOptions();if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);});return success;
+        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&req==ITEM)warmVendorOptions();if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);queueStorageMaintenance();});return success;
     }
     private String refreshLabel(int req){
         long t=sources.getLong("last_ms"+req,0);
@@ -1009,7 +1042,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(!itemDue&&!vendorDue)return;
         if(!online()){if(manual)toast("Offline — using last saved master data.");return;}
         refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
-        io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->refreshing=false);}});
+        io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->{refreshing=false;queueStorageMaintenance();});}});
     }
     private long lastProgressPost=0;
     private synchronized void progress(int value,String message,boolean active,boolean failed){
@@ -1064,7 +1097,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 }
                 ensureSampleIndex();progress(100,changed==0?"All master data and indexes are up to date":"Master data and dropdown indexes ready",false,false);
             }catch(Exception e){error="Master refresh failed: "+e.getMessage();progress(Math.min(99,percent),error,false,true);}
-            final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);});
+            final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);queueStorageMaintenance();});
         });
     }
     public boolean smoothDisplayEnabled(){return sources.getBoolean("smooth_display",true);}
@@ -1080,7 +1113,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
         if(lp.preferredRefreshRate!=rate){lp.preferredRefreshRate=rate;getWindow().setAttributes(lp);}
     }
-    @Override protected void onResume(){super.onResume();if(sources!=null)applyDisplayPreference();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
+    @Override protected void onResume(){super.onResume();workspaceForeground=true;if(sources!=null)applyDisplayPreference();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
         new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
@@ -1117,6 +1150,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             }c.restore();}
     }
     private void toast(String s){if(isDestroyed())return;runOnUiThread(()->{if(!isDestroyed()&&!ComposeWorkspace.notice(this,s))Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
-    @Override protected void onPause(){refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
+    @Override protected void onPause(){workspaceForeground=false;queueStorageMaintenance();refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
     @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();barcodeOptionIo.shutdownNow();thumbnailCache.evictAll();updateIo.shutdownNow();super.onDestroy();}
 }

@@ -72,8 +72,13 @@ async function importBlob(blob,meta){
  $('progress').textContent='Saving offline master…';
  await store('master','item',{rows:result.rows,groups:result.groups,meta});
  master=result.rows;groups=result.groups;masterMeta=meta;
+ // The previous master and indexes are now unreachable; Safari manages physical reclamation.
+ result.rows=null;result.groups=null;
+ if(navigator.storage&&navigator.storage.estimate){
+   try{const usage=await navigator.storage.estimate();if(Number.isFinite(usage.usage))$('progress').dataset.storageUsage=(usage.usage/1048576).toFixed(1)+' MB total website storage'}catch(_){}
+ }
  updateLists();await status();
- $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+groups.divisions.length+' divisions';
+ $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+groups.divisions.length+' divisions'+($('progress').dataset.storageUsage?' · '+$('progress').dataset.storageUsage:'');
  notice('Master loaded successfully');
  }finally{worker.terminate()}
 }
