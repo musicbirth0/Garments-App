@@ -139,6 +139,23 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void navigateFromRibbon(String p){if(page.equals(p))return;dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
     public String metric(String table){return number(table.equals("pending")?pending():count(table));}
     public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){metricsIo.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
+    public void studioMetrics(boolean month,java.util.function.Consumer<Map<String,String>> done){
+        metricsIo.execute(()->{
+            java.time.Instant start=java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+            long total=0,waiting=0;
+            try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){
+                while(c.moveToNext())try{
+                    JSONObject row=new JSONObject(c.getString(0));
+                    if(month&&java.time.Instant.parse(row.optString("capturedAt")).isBefore(start))continue;
+                    total++;
+                    if(!row.optBoolean("synced"))waiting++;
+                }catch(Exception ignored){}
+            }
+            Map<String,String> m=new HashMap<>();
+            m.put("range",Boolean.toString(month));m.put("samples",number(total));m.put("pending",number(waiting));m.put("items",metric("items"));
+            runOnUiThread(()->{if(!isDestroyed())done.accept(m);});
+        });
+    }
     public String masterStatus(int req){return refreshLabel(req);}
     public boolean configured(){return !sources.getString("api_url","").isEmpty();}
     public String versionLabel(){return Updates.currentName(this);}
@@ -290,7 +307,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void barcodeWhere(Map<String,String> filters,String exclude,List<String> args,StringBuilder sql){
         for(Map.Entry<String,String> e:filters.entrySet()){
             if(e.getKey().equals(exclude)||e.getValue().isEmpty())continue;
-            String col=barcodeColumn(e.getKey());
+            if(e.getKey().startsWith("_"))continue;String col=barcodeColumn(e.getKey());
             if(col.equals("code")){sql.append(" AND (code=? COLLATE NOCASE OR itemcode=? COLLATE NOCASE)");args.add(e.getValue());args.add(e.getValue());}
             else{sql.append(" AND "+col+"=?");args.add(e.getValue());}
         }
@@ -319,7 +336,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         final long token=barcodeResultGeneration.incrementAndGet();
         barcodeIo.execute(()->{if(token!=barcodeResultGeneration.get())return;try{
             ensureSampleIndex();String cacheKey=searchCacheKey("results",filters,"");List<Map<String,String>> cached=barcodeResultsCache.get(cacheKey);if(cached!=null){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())success.accept(cached);});return;}List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,"",args,where);
-            List<Map<String,String>> rows=new ArrayList<>();String sql="SELECT i.code,i.data FROM items i JOIN (SELECT code FROM barcode_search"+where+" ORDER BY code LIMIT 201) b ON i.code=b.code ORDER BY i.code";
+            List<Map<String,String>> rows=new ArrayList<>();String q=filters.get("_text"),dept=filters.get("_dept");
+            if(q!=null&&!q.isEmpty()){where.append(" AND (instr(lower(i.code),lower(?))>0 OR instr(lower(i.data),lower(?))>0)");args.add(q);args.add(q);}
+            if(dept!=null&&!dept.isEmpty()){where.append(" AND instr(lower(i.data),lower(?))>0");args.add(dept);}
+            String sql="SELECT i.code,i.data FROM barcode_search b JOIN items i ON i.code=b.code"+where.toString().replace(" AND (code="," AND (b.code=")+" ORDER BY b.code LIMIT 201";
             try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));Map<String,String> row=new LinkedHashMap<>();row.put("_lookup_code",c.getString(0));Iterator<String> keys=o.keys();while(keys.hasNext()){String key=keys.next();row.put(key,o.optString(key,""));}rows.add(row);}}
             barcodeResultsCache.put(cacheKey,Collections.unmodifiableList(rows));
             runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())success.accept(rows);});
