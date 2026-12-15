@@ -16,9 +16,31 @@ async function api(q,connection=cfg){if(!validConfig(connection.url,connection.k
 function el(tag,text,cls){let n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const settingsIcon=$('ribbon').querySelector('[data-go="settings"] .navIcon').innerHTML,backIcon=$('back').innerHTML;
 $('period').onchange=()=>status();
-$('profile').onclick=()=>{$('settings').querySelector('details').open=true;$('name').focus()};
+$('profile').onclick=()=>{const box=$('profileEdit');box.hidden=!box.hidden;if(!box.hidden)$('name').focus()};
+$('saveName').onclick=async()=>{
+ const name=trim($('name').value);if(!name){notice('Enter your name');return}
+ try{await store('settings','config',{...cfg,name});cfg.name=name;$('profileEdit').hidden=true;status()}catch{notice('Unable to save name')}
+};
+$('settingsSync').onclick=()=>{if(!navigator.onLine||!validConfig(cfg.url,cfg.key))notice('Check your connection settings and internet');else{sync();notice('Checking pending samples')}};
+$('chooseQr').onclick=()=>$('qr').click();
+function filterSettings(){
+ const terms=$('settingsFind').value.toLowerCase().trim().split(/\s+/);
+ let found=false;
+ for(const group of document.querySelectorAll('#settings [data-group]')){
+  let visible=false;
+  for(const row of group.querySelectorAll('[data-option]')){
+   const words=group.dataset.group+' '+row.dataset.option+(row.querySelector('#profile')?' '+cfg.name.toLowerCase():'');
+   row.hidden=!terms.every(term=>words.includes(term));
+   if(!row.hidden)visible=true;
+  }
+  group.hidden=!visible;if(visible)found=true;
+ }
+ $('settingsEmpty').hidden=found;
+}
+$('settingsFind').oninput=()=>{stopSetup();filterSettings();document.querySelector('main').scrollTop=0};
+
 $('form').addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);
-let currentPage='home',scrollPositions={};function go(id){if(currentPage==="settings")stopSetup();if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
+let currentPage='home',scrollPositions={};function go(id){if(currentPage==="settings"){stopSetup();$('connectionEdit').open=false;$('profileEdit').hidden=true;}if(id==="settings"){$('settingsFind').value="";filterSettings();scrollPositions.settings=0;}if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Masters & sync',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)theme()});
 try{for(const k of Object.keys(localStorage))if(k.startsWith('cloth.scene.'))localStorage.removeItem(k)}catch{}
@@ -228,7 +250,7 @@ $('qr').onchange=async()=>{
  finally{URL.revokeObjectURL(url)}
 };
 $('qrStop').onclick=$('qrHide').onclick=stopSetup;
-$('qrSection').addEventListener('toggle',()=>{if(!$('qrSection').open)stopSetup()});
+
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSetup()});
 
 
@@ -376,7 +398,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>62){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.0.8 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>63){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.0.9 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.

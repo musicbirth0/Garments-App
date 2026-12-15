@@ -284,11 +284,12 @@ private val LocalLight=compositionLocalOf{false}
                         alpha=.88f+.12f*motion.value
                     }
                     when(page){
+                        "More"->Settings(a,light,sync.value,displayName,frame){editName=true}
                         "New Sample"->SampleForm(a,frame)
                         "Barcode","Scan"->BarcodeWorkspace(a,frame,sync.value.active,barcodeScroll,page=="Scan")
                         "Samples"->SampleLibrary(a,frame,libraryScroll)
                         else->Column(frame.verticalScroll(pageScroll.getOrPut(page){androidx.compose.foundation.ScrollState(0)}).padding(horizontal=12.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                            when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Settings(a,light,sync.value,displayName){editName=true}}
+                            when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Dashboard(a,displayName)}
                         }
                     }
                 }
@@ -416,16 +417,6 @@ private val LocalLight=compositionLocalOf{false}
             2->{line(3f,7f,3f,3f,7f,3f);line(17f,3f,21f,3f,21f,7f);line(21f,17f,21f,21f,17f,21f);line(7f,21f,3f,21f,3f,17f);line(3f,12f,21f,12f)}
             3->for(x in listOf(3f,6f,10f,12f,16f,21f))line(x,4f,x,20f)
             else->for(x in listOf(5f,19f))for(y in listOf(5f,19f))drawCircle(tint,2f*s,Offset(x*s,y*s),style=Stroke(1.6f*s))
-        }
-    }
-}
-@Composable private fun SyncProgressPanel(sync:SyncState,light:Boolean){
-    val tint=if(sync.failed)MaterialTheme.colorScheme.error else if(light)Color(0xFF845215)else Color(0xFF59462E)
-    Surface(modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp).bubble(16),shape=RoundedCornerShape(16.dp),color=if(light)Color.White.copy(alpha=.88f)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)tint.copy(alpha=.35f)else BubbleRim)){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){Text(sync.message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,maxLines=2);Text(sync.percent.toString()+"%",fontWeight=FontWeight.Bold,color=tint)}
-            LinearProgressIndicator(progress={sync.percent/100f},modifier=Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),color=tint,trackColor=tint.copy(alpha=.16f))
-            if(sync.failed)Text("Previous data retained for any failed import.",style=MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -998,58 +989,167 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
     TextButton(onClick={a.action("update")}){Text(a.versionLabel()+"  ·  Check for updates")}
 }
 
+private data class SettingItem(val group:String,val title:String,val key:String,val words:String="",val icon:Int=5)
+private val studioSettings=listOf(
+    SettingItem("Workspace","Profile","profile","name edit user account cloth o fit",6),
+    SettingItem("Workspace","Sample library","library","saved garments photos pdf storage history",0),
+    SettingItem("Workspace","Masters & sync","masters","google drive offline data storage refresh update import csv item vendor",7),
+    SettingItem("Workspace","Sync pending samples","sync","google drive upload backup retry",4),
+    SettingItem("Device setup","Scan setup QR","setup","camera connect qr code phone",2),
+    SettingItem("Device setup","Import QR from gallery","setup_gallery","image photo file qr code",7),
+    SettingItem("Device setup","Show setup QR","share","share private qr code",8),
+    SettingItem("Device setup","Tap to Share","tap_share","nearby phone send receive transfer",9),
+    SettingItem("Device setup","Connection settings","configure","google drive deployment url backend private access key apps script account"),
+    SettingItem("Appearance","Theme","theme","light dark adaptive colour color automatic mode"),
+    SettingItem("Appearance","High refresh rate","motion","smooth display 60 90 120 hz fps scrolling"),
+    SettingItem("About","Check for updates","update","version apk install",10)
+)
+@Composable private fun SettingsSheet(content:@Composable ColumnScope.()->Unit){
+    val shape=RoundedCornerShape(22.dp)
+    val light=LocalLight.current
+    Column(Modifier.fillMaxWidth().clip(shape).background(if(light)Porcelain else Graphite)
+        .border(1.dp,if(light)PearlEdge else MidnightEdge,shape).padding(vertical=4.dp)){
+        CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
+    }
+}
+@Composable private fun SettingsLabel(label:String){
+    Text(label.uppercase(),Modifier.padding(start=16.dp,top=16.dp,bottom=6.dp),color=brass(),fontSize=11.sp,letterSpacing=1.3.sp,fontWeight=FontWeight.Bold)
+}
+@Composable private fun SettingsLine(title:String,detail:String="",mark:Int=5,action:()->Unit){
+    Row(Modifier.fillMaxWidth().clickable(onClick=action).heightIn(min=50.dp).padding(horizontal=16.dp,vertical=9.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        Box(Modifier.size(22.dp),contentAlignment=Alignment.Center){
+            when(mark){
+                6->Icon(Icons.Default.AccountCircle,null,tint=brass())
+                7->Icon(Icons.Default.List,null,tint=brass())
+                8->{
+                    val ink=brass()
+                    Canvas(Modifier.size(18.dp)){
+                        val u=size.width/7
+                        for((x,y) in listOf(0 to 0,4 to 0,0 to 4)){
+                            drawRect(ink,Offset((x+.3f)*u,(y+.3f)*u),androidx.compose.ui.geometry.Size(2.4f*u,2.4f*u),style=Stroke(.6f*u))
+                        }
+                        for((x,y) in listOf(1 to 1,5 to 1,1 to 5,4 to 4,6 to 4,5 to 5,4 to 6,6 to 6))drawRect(ink,Offset(x*u,y*u),androidx.compose.ui.geometry.Size(u,u))
+                    }
+                }
+                9->Icon(Icons.Default.Share,null,tint=brass())
+                10->Icon(Icons.Default.Refresh,null,tint=brass())
+                else->StudioMark(mark,if(mark==0)16 else 21)
+            }
+        }
+        Column(Modifier.weight(1f)){
+            Text(title,fontWeight=FontWeight.Medium,fontSize=15.sp)
+            if(detail.isNotBlank())Text(detail,fontSize=12.sp,lineHeight=16.sp,color=studioInk().copy(alpha=.73f))
+        }
+        Icon(Icons.Default.KeyboardArrowRight,null,tint=brass(),modifier=Modifier.size(18.dp))
+    }
+}
+@Composable private fun SettingsRule(){
+    Box(Modifier.fillMaxWidth().padding(start=48.dp,end=16.dp).height(1.dp).background(studioInk().copy(alpha=.09f)))
+}
 @Composable private fun Masters(a:MainActivity){
     var metrics by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     LaunchedEffect(Unit){a.loadMetrics{metrics=it}}
-    Panel{
-        Section("Backend connection");Text(if(a.configured())"Connection configured" else "Activate this device to connect")
-        Action("Scan setup QR","Activate this phone",Icons.Default.Add){a.action("setup")}
-        Action("Show setup QR","Share with authorised staff",Icons.Default.Share){a.action("share")}
-        Action("Connection settings","URL and access key",Icons.Default.Settings){a.action("configure")}
+    SettingsSheet{
+        SettingsLabel("Google Drive")
+        SettingsLine("Connection settings",if(a.configured())"Configured" else "Setup required"){a.action("configure")}
+        SettingsRule()
+        SettingsLine("Scan setup QR",mark=2){a.action("setup")}
+        SettingsRule()
+        SettingsLine("Show setup QR",mark=8){a.action("share")}
+        SettingsLabel("Master data")
+        SettingsLine("Refresh master data",mark=4){a.action("refresh")}
+        SettingsRule()
+        SettingsLine("Import item CSV",(metrics["items"]?:"—")+" records · "+a.masterStatus(101),3){a.action("item")}
+        SettingsRule()
+        SettingsLine("Import vendor CSV",(metrics["vendors"]?:"—")+" records · "+a.masterStatus(102),0){a.action("vendor")}
+        SettingsLabel("Uploads")
+        SettingsLine("Sync pending samples",a.sampleSyncStatus(),4){a.action("sync")}
     }
-    Panel{Section("Item master");Text((metrics["items"]?:"—")+" records • "+a.masterStatus(101));OutlinedButton(colors=ButtonDefaults.outlinedButtonColors(containerColor=sampleSurface(),contentColor=MaterialTheme.colorScheme.onSurface),border=sampleBorder(),onClick={a.action("item")}){Text("Import CSV")}}
-    Panel{Section("Vendor master");Text((metrics["vendors"]?:"—")+" records • "+a.masterStatus(102));OutlinedButton(onClick={a.action("vendor")}){Text("Import CSV")}}
-    Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("refresh")},modifier=Modifier.fillMaxWidth()){Text("Refresh master data")}
-    OutlinedButton(onClick={a.action("sync")},modifier=Modifier.fillMaxWidth()){Text("Sync pending samples")}
 }
-@Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState,displayName:String,onEditName:()->Unit){
-    StudioSurface(Modifier.fillMaxWidth(),true,onEditName){
-        Row(Modifier.fillMaxWidth().padding(17.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
-            Box(Modifier.size(58.dp).background(Gold,RoundedCornerShape(50)),contentAlignment=Alignment.Center){StudioMark(0,28,Color.White)}
-            Column(Modifier.weight(1f)){Text("Cloth O Fit",fontWeight=FontWeight.Bold);Text(displayName,fontSize=13.sp)}
-            Icon(Icons.Default.KeyboardArrowRight,"Edit name")
-        }
+@Composable private fun Settings(a:MainActivity,light:Boolean,sync:SyncState,displayName:String,frame:Modifier,onEditName:()->Unit){
+    var query by remember{mutableStateOf("")}
+    val scroll=rememberScrollState()
+    val focus=androidx.compose.ui.platform.LocalFocusManager.current
+    val groups=remember(query,displayName){
+        val terms=query.trim().lowercase().split(" ").filter{it.isNotEmpty()}
+        studioSettings.filter{item->
+            val haystack=(item.group+" "+item.title+" "+item.words+if(item.key=="profile")" "+displayName else "").lowercase()
+            terms.all{haystack.contains(it)}
+        }.groupBy{it.group}
     }
-    Spacer(Modifier.height(3.dp))
-    Fold("Account & Sync",4,"Google Drive, backup & offline"){
-    if(!sync.active&&sync.message.isNotEmpty()){Panel{Section("Master data update");SyncProgressPanel(sync,light)}}
-    Panel{Section("Account & sync");Action("Masters & sync","Google Drive and offline data",Icons.Default.Refresh){a.navigate("Masters")};Action("Sample library","Saved garments",Icons.Default.List){a.navigate("Samples")}}
-    SampleSyncPanel(a)
-    }
-    Fold("Appearance",5,"Light, dark theme & colors"){
-        var smoothDisplay by remember{mutableStateOf(a.smoothDisplayEnabled())}
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("High refresh rate");Text("Request smoother motion on supported displays",fontSize=11.sp)};Switch(checked=smoothDisplay,onCheckedChange={smoothDisplay=it;a.setSmoothDisplay(it)})}
-        var themeMode by remember{mutableStateOf(a.themeMode())}
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            listOf("Light" to "☀","Dark" to "☾","Adaptive" to "◐").forEach{(mode,symbol)->
-                val active=themeMode==mode
-                Surface(onClick={themeMode=mode;a.setThemeMode(mode)},modifier=Modifier.weight(1f).tabShadow(13),shape=RoundedCornerShape(13.dp),color=if(active)MaterialTheme.colorScheme.primaryContainer else sampleSurface(),contentColor=BubbleInk,border=BorderStroke(1.dp,if(active)MaterialTheme.colorScheme.primary else Color(0xFF9AA5B8))){
-                    Column(Modifier.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(symbol,fontSize=24.sp);Text(mode,fontSize=12.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal);if(active)Text("Selected",fontSize=9.sp)}
+    LaunchedEffect(query){scroll.scrollTo(0)}
+    androidx.activity.compose.BackHandler(enabled=query.isNotEmpty()){query="";focus.clearFocus()}
+    Column(frame.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        OutlinedTextField(value=query,onValueChange={query=it},singleLine=true,
+            modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),
+            placeholder={Text("Search settings")},leadingIcon={Icon(Icons.Default.Search,null,tint=brass())},
+            trailingIcon={if(query.isNotEmpty())TextButton(onClick={query="";focus.clearFocus()}){Text("Clear")}},
+            keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={focus.clearFocus()}))
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom=16.dp)){
+            if(groups.isEmpty()){
+                Text("No matching settings",Modifier.padding(16.dp),fontWeight=FontWeight.Medium)
+                TextButton(onClick={query="";focus.clearFocus()}){Text("Show all settings")}
+            }else SettingsSheet{
+                groups.forEach{(group,items)->
+                    SettingsLabel(group)
+                    items.forEachIndexed{index,item->
+                        if(index>0)SettingsRule()
+                        key(item.key){
+                            when(item.key){
+                                "profile"->SettingsLine(displayName.ifBlank{"Cloth O Fit"},"Edit profile name",6,onEditName)
+                                "theme"->ThemeSetting(a)
+                                "motion"->{
+                                    var enabled by remember{mutableStateOf(a.smoothDisplayEnabled())}
+                                    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                                        Text(item.title,Modifier.weight(1f),fontSize=15.sp)
+                                        Switch(checked=enabled,onCheckedChange={enabled=it;a.setSmoothDisplay(it)},modifier=Modifier.semantics{contentDescription="High refresh rate"})
+                                    }
+                                }
+                                "sync"->{
+                                    var upload by remember{mutableStateOf(a.sampleSyncStatus())}
+                                    LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(2000);if(a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))upload=a.sampleSyncStatus()}}
+                                    SettingsLine(item.title,upload,4){a.retrySampleSync();upload=a.sampleSyncStatus()}
+                                }
+                                else->{
+                                    val detail=when(item.key){
+                                        "masters"->if(sync.message.isBlank())"Google Drive · Import CSV" else sync.message+" · "+sync.percent+"%"
+                                        "configure"->if(a.configured())"Configured · URL and access key" else "Deployment URL and access key"
+                                        "update"->"Cloth O Fit · "+a.versionLabel()
+                                        else->""
+                                    }
+                                    SettingsLine(item.title,detail,item.icon){
+                                        focus.clearFocus()
+                                        when(item.key){
+                                            "library"->a.navigate("Samples")
+                                            "masters"->a.navigate("Masters")
+                                            else->a.action(item.key)
+                                        }
+                                    }
+                                    if(item.key=="masters"&&sync.active)LinearProgressIndicator(progress={sync.percent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp))
+                                    if(item.key=="masters"&&sync.failed)Text("Previous data retained for failed imports.",Modifier.padding(horizontal=16.dp),fontSize=12.sp,color=MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-        if(themeMode=="Adaptive")Text("Light: 6 AM–6 PM · Dark: 6 PM–6 AM · Device local time",style=MaterialTheme.typography.bodySmall)
     }
-    Fold("Device setup",2,"Scan or show a private setup QR"){
-    Panel{Section("Connect another phone");Action("Scan setup QR","Connect and load master data",Icons.Default.Add){a.action("setup")};Action("Import QR from gallery","Select a saved setup QR image",Icons.Default.List){a.action("setup_gallery")};Action("Tap to Share","Send or receive setup from a nearby phone",Icons.Default.Share){a.action("tap_share")};Action("Show setup QR","Share private connection",Icons.Default.Share){a.action("share")};Action("Backend settings","Manage connection",Icons.Default.Settings){a.action("configure")}}
+}
+@Composable private fun ThemeSetting(a:MainActivity){
+    var mode by remember{mutableStateOf(a.themeMode())}
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp).clip(RoundedCornerShape(14.dp)).background(studioInk().copy(alpha=.07f)).padding(3.dp)){
+        listOf("Light","Dark","Adaptive").forEach{label->
+            val active=mode==label
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if(active)brass() else Color.Transparent)
+                .semantics{selected=active}.clickable{mode=label;a.setThemeMode(label)}.heightIn(min=44.dp),contentAlignment=Alignment.Center){
+                Text(label,color=if(active){if(LocalLight.current)Color.White else Navy}else studioInk(),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+            }
+        }
     }
-    Fold("Data & Storage",3,"Manage local data"){
-        Action("Master data","Update or import your files",Icons.Default.Refresh){a.navigate("Masters")}
-        Action("Sample library","Saved on this device",Icons.Default.List){a.navigate("Samples")}
-    }
-    Fold("About",0,"Version, updates & support"){
-    Panel{Section("App updates");Text(a.versionLabel());Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")}}
-    }
+    if(mode=="Adaptive")Text("Light from 6 AM to 6 PM, then dark",Modifier.padding(horizontal=16.dp,vertical=4.dp),fontSize=12.sp)
 }
 @Composable private fun InlineUploadStatus(a:MainActivity){
     var status by remember{mutableStateOf(a.sampleSyncStatus())}
@@ -1112,11 +1212,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         if(!busy&&rows.isEmpty()&&error.isBlank())item{EmptyState("No samples yet","Create your first sample using Add New Sample.")}
     }
     }
-}
-@Composable private fun SampleSyncPanel(a:MainActivity){
-    var status by remember{mutableStateOf(a.sampleSyncStatus())}
-    LaunchedEffect(Unit){while(true){status=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
-    Panel{Section("Sample upload");Text(status,style=MaterialTheme.typography.bodySmall);OutlinedButton(onClick={a.retrySampleSync();status=a.sampleSyncStatus()},modifier=Modifier.fillMaxWidth()){Text("Sync pending samples")}}
 }
 private data class Field(val title:String,val key:String,val multi:Boolean=false,val custom:Boolean=false)
 private val fields=listOf(Field("Division","division"),Field("Section","section"),Field("Vendor","vendor",custom=true),Field("Product","dept"),Field("Size","category4",true,true),Field("Colour","string_desc5",true,true),Field("Style 1","category5",custom=true),Field("Style 2","string_desc1",custom=true),Field("Neck","string_desc4",custom=true),Field("Fabric","string_desc3",custom=true))
@@ -1376,7 +1471,8 @@ private fun sizeRank(x:String):Int{
 }
 @Composable private fun Connection(a:MainActivity){
     var url by remember{mutableStateOf(a.connectionUrl())};var secret by remember{mutableStateOf("")};var reveal by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")}
-    Panel{
+    SettingsSheet{
+      Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Section("Private backend settings")
         Text("Connect to your Apps Script deployment. Leave the access key blank to keep the existing key.",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(value=url,onValueChange={url=it;error=""},label={Text("Deployment URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
@@ -1384,6 +1480,7 @@ private fun sizeRank(x:String):Int{
         if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
         Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={if(a.saveConnection(url.trim(),secret)){a.navigate("Masters")}else error="Enter a valid Apps Script URL and access key (32+ characters)."},modifier=Modifier.fillMaxWidth()){Text("Save connection")}
         TextButton(onClick={a.navigate("Masters")}){Text("Cancel")}
+      }
     }
 }
 @Composable private fun Notifications(a:MainActivity){
