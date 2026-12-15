@@ -141,12 +141,16 @@ jobs:
           python action.py Gallery
           sleep 4
           adb exec-out screencap -p > picker.png
-          python action.py jacket.png || adb shell input tap 140 720
+          python action.py jacket.png || adb shell input tap 150 540
           sleep 4
           python action.py 'Garment photo'
           python action.py 'Cutout · white or black'
           python action.py 'Remove background'
           sleep 12
+          if python action.py 'Auto cut unavailable. Check Play services and internet, retry Auto cut or use Erase.' check; then
+            python action.py 'Auto cut'
+            sleep 12
+          fi
           adb exec-out screencap -p > white.png
           python action.py Black
           sleep 2
