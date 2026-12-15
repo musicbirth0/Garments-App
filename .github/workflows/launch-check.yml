@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49496084084 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49497109516 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -163,7 +163,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 61ded42598f4b0c716912d9fa97ab8071ac8ef48
+          ref: ad554f063e439e030a2380c7e326a668c6a69420
           persist-credentials: false
       - run: |
           npm install --no-save playwright-core
@@ -193,6 +193,20 @@ jobs:
           await p.locator('#samples input').first().check()
           await p.click('#exportPdf');await p.waitForTimeout(1500)
           assert.equal(await p.evaluate(()=>$('pdfLink').hidden),false)
+          await p.evaluate(()=>go('sample'))
+          await p.evaluate(async()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const ctx=c.getContext('2d');ctx.fillStyle='#dad8ce';ctx.fillRect(0,0,600,800);ctx.fillStyle='#84522a';ctx.fillRect(150,140,300,550);ctx.fillRect(75,140,450,180);photo=c.toDataURL('image/jpeg').split(',')[1];$('preview').src=c.toDataURL();$('preview').hidden=false})
+          await p.click('#quickBlack')
+          await p.waitForSelector('#ink[aria-pressed=true]')
+          await p.click('#align')
+          await p.evaluate(()=>{$('tilt').value=5;$('tilt').dispatchEvent(new Event('input'));$('tilt').dispatchEvent(new Event('change'))})
+          await p.click('#stepBack');assert.equal(await p.inputValue('#tilt'),'0')
+          await p.click('#stepNext');assert.equal(await p.inputValue('#tilt'),'5')
+          await p.click('#toggleBefore');await p.click('#toggleBefore')
+          await p.screenshot({path:'webstudio.png'})
+          await p.click('#useEdit')
+          assert.equal(await p.evaluate(async()=>{const i=$('preview');await i.decode();const c=document.createElement('canvas'),x=c.getContext('2d');x.drawImage(i,0,0);return x.getImageData(0,0,1,1).data[0]<10&&!!thumb}),true)
+          await p.click('#quickWhite');await p.waitForSelector('#paper[aria-pressed=true]');await p.click('#leaveEdit')
+          await p.screenshot({path:'webedited.png'})
           assert.deepEqual(errors,[])
           }finally{await b.close()}
           })()
