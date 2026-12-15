@@ -530,7 +530,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         try{amount=Double.parseDouble(price);if(!Double.isFinite(amount)||amount<0||selectedSizes.size()>50||selectedColours.size()>50||selectedSizes.size()*selectedColours.size()>200)throw new Exception();}
         catch(Exception e){toast("Enter a valid rate and maximum 200 combinations");done.accept(false);return;}
         sampleIo.execute(()->{
-            boolean ok=false;String msg="Sample saved locally";
+            boolean ok=false;String msg="✓  Sample saved locally";
             File f=null;
             try{
                 if(!approved&&lastQuote(vendor,design)!=null){

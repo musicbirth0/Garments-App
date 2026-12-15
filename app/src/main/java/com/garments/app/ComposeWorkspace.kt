@@ -259,7 +259,7 @@ private val LocalLight=compositionLocalOf{false}
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.backPage()}
             BackgroundPlate(light,page=="Home")
             Scaffold(
-                snackbarHost={SnackbarHost(snackbar){data->Snackbar(snackbarData=data,containerColor=if(light)Color(0xFF30445A)else Pearl,contentColor=if(light)Color.White else BubbleInk,shape=RoundedCornerShape(14.dp))}},
+                snackbarHost={SnackbarHost(snackbar){data->Snackbar(snackbarData=data,containerColor=if(data.visuals.message.contains("Sample saved"))Color(0xFF246747) else if(light)Color(0xFF40332A)else Pearl,contentColor=if(light||data.visuals.message.contains("Sample saved"))Color.White else BubbleInk,shape=RoundedCornerShape(14.dp))}},
                 topBar={Column{
                     val main=page=="Home"||page=="More"
                     Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -825,7 +825,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             kotlinx.coroutines.delay(85)
             a.barcodeOptions(field,filters.toMap(),query,{if(request==token){choices=it;busy=false}},{if(request==token){failed=it;busy=false}})
         }
-        ModalBottomSheet(onDismissRequest={picker=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+        ModalBottomSheet(onDismissRequest={picker=null},containerColor=if(LocalLight.current)Color(0xFFFFF9F1) else Color(0xFF292522),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Select "+field,fontWeight=FontWeight.Bold,fontSize=19.sp)
                 OutlinedTextField(value=query,onValueChange={query=it},label={Text("Search master")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -894,6 +894,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             Row(Modifier.fillMaxWidth().clickable(enabled=!clearing){a.navigate("Samples")},horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 repeat(3){i->
                     val visible=(metrics["recentId$i"]?.toLongOrNull()?:0L)>cutoff
+                    if(!visible)return@repeat
                     val design=metrics["design$i"]
                     val photo=metrics["photo$i"].orEmpty()
                     Box(Modifier.weight(1f).height(90.dp).clickable(enabled=visible&&!clearing){a.openLibrary("All","",metrics["recentId$i"].orEmpty())}.graphicsLayer{
@@ -1222,7 +1223,7 @@ private val studioSettings=listOf(
 @Composable private fun SampleLibrary(a:MainActivity,modifier:Modifier,listState:androidx.compose.foundation.lazy.LazyListState){
     var scope by remember{mutableStateOf(a.libraryScope)}
     var from by remember{mutableStateOf(a.libraryStart)}
-    var to by remember{mutableStateOf("")}
+    var to by remember{mutableStateOf(from.takeIf{it==java.time.LocalDate.now().toString()}.orEmpty())}
     var query by remember{mutableStateOf("")}
     var grid by remember{mutableStateOf(false)}
     var detail by remember{mutableStateOf<Map<String,String>?>(null)}
@@ -1266,7 +1267,7 @@ private val studioSettings=listOf(
         val path=row["Photo"].orEmpty()
         val image by produceState<Bitmap?>(null,path){if(path.isNotBlank())value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){android.graphics.BitmapFactory.decodeFile(path)}}
         if(preview)image?.let{PhotoViewer(it){preview=false}}
-        ModalBottomSheet(onDismissRequest={detail=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+        ModalBottomSheet(onDismissRequest={detail=null},containerColor=if(LocalLight.current)Color(0xFFFFF9F1) else Color(0xFF292522),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text(row["Design"].orEmpty(),fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Text("₹"+row["Rate"]+"   ·   "+row["status"]+"   ·   "+row["date"],color=brass())
@@ -1292,8 +1293,8 @@ private val studioSettings=listOf(
                 ModeStrip(listOf("All","Pending","Synced"),scope){scope=it}
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
                     FilterChip(selected=from==today&&to==today,onClick={if(from==today&&to==today){from="";to=""}else{from=today;to=today}},label={Text("Today only")})
-                    TextButton(onClick={datePicker(true)}){Text(from.ifEmpty{"From"})}
-                    TextButton(onClick={datePicker(false)}){Text(to.ifEmpty{"To"})}
+                    TextButton(onClick={datePicker(true)}){Text(if(from==today&&to==today)"From" else from.ifEmpty{"From"})}
+                    TextButton(onClick={datePicker(false)}){Text(if(from==today&&to==today)"To" else to.ifEmpty{"To"})}
                     if(from+to!="")TextButton(onClick={from="";to=""}){Text("Reset dates")}
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){

@@ -6,7 +6,7 @@ const fields=[['Division','division'],['Section','section'],['Vendor','vendor'],
 const detailFields=[['Style 1','category5'],['Style 2','stringdesc1'],['Neck','stringdesc4'],['Fabric','stringdesc3']];
 const alias={division:['division','div','divisionname'],section:['section','sec','sectionname'],vendor:['vendor','vendorname','supplier','suppliername'],dept:['dept','department','product'],code:['barcode','itembarcode','itemcode']};
 const val=(r,k)=>{for(const x of alias[k]||[k])if(trim(r[x]))return trim(r[x]);return ''};
-function notice(s){$('notice').textContent=s;$('notice').style.display='block';clearTimeout(notice.t);notice.t=setTimeout(()=>$('notice').style.display='none',3500)}
+function notice(s){const saved=s==='Sample saved locally';$('notice').style.backgroundColor=saved?'#236646':'';$('notice').style.color=saved?'white':'';$('notice').textContent=saved?'✓  '+s:s;$('notice').style.display='block';clearTimeout(notice.t);notice.t=setTimeout(()=>$('notice').style.display='none',3500)}
 function openDB(){return new Promise((res,rej)=>{let r=indexedDB.open('cloth-o-fit-ios',1);r.onupgradeneeded=()=>{for(const s of ['settings','master','samples'])r.result.createObjectStore(s)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function store(s,k,v){return new Promise((res,rej)=>{const t=db.transaction(s,'readwrite');t.objectStore(s).put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 function get(s,k){return new Promise((res,rej)=>{const r=db.transaction(s).objectStore(s).get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -156,6 +156,123 @@ async function sync(){if(verifyingQR||syncing||!navigator.onLine||!validConfig(c
 $('sync').onclick=sync;window.addEventListener('online',sync);
 let selectedSamples=new Set(),libraryVersion=0,gridView=false;
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+// Border-connected mask. Keep enclosed areas intact and calculate once per edit session.
+function pearlMask(){
+ onmessage=({data:{pixels:p,w,h}})=>{
+ const n=w*h,seen=new Uint8Array(n),queue=new Int32Array(n),border=[];
+ for(let i=0;i<w;i++)border.push(i,n-1-i);
+ for(let i=1;i<h-1;i++)border.push(i*w,i*w+w-1);
+ const ref=[0,1,2].map(k=>border.map(i=>p[i*4+k]).sort((a,b)=>a-b)[border.length>>1]);
+ let head=0,end=0;
+ function enter(i,j){
+  if(seen[i])return;
+  let a=i*4,b=j*4,d=0,g=0;
+  for(let k=0;k<3;k++){d+=(p[a+k]-ref[k])**2;g+=(p[a+k]-p[b+k])**2}
+  if(d>6300||g>780)return;
+  seen[i]=1;queue[end++]=i
+ }
+ for(const i of border)enter(i,i);
+ while(head<end){
+  const i=queue[head++],x=i%w;
+  if(x)enter(i-1,i);if(x<w-1)enter(i+1,i);
+  if(i>=w)enter(i-w,i);if(i<n-w)enter(i+w,i)
+ }
+ if(end<n*.03||end>n*.985){postMessage(null);return}
+ let l=w,r=0,t=h,b=0;
+ for(let i=0;i<n;i++){
+  if(seen[i]){p[i*4+3]=0;continue}
+  const x=i%w,y=Math.floor(i/w);
+  if(x&&x<w-1&&y&&y<h-1){
+   const count=seen[i-1]+seen[i+1]+seen[i-w]+seen[i+w];
+   if(count)p[i*4+3]=Math.max(0,255-70*count);
+   if(!count){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
+  }
+ }
+ postMessage({p,l,r,t,b},[p.buffer])
+ }
+}
+async function openStudio(mode){
+ if(!photo||openStudio.active)return;
+ openStudio.active=true;
+ const token=photoToken,img=new Image(),dlg=document.createElement('dialog');
+ let worker,url,frame,mask,bounds;
+ function dispose(){cancelAnimationFrame(frame);worker?.terminate();if(url)URL.revokeObjectURL(url);dlg.remove();openStudio.active=false}
+ try{
+ img.src='data:image/jpeg;base64,'+photo;await img.decode();if(token!==photoToken){dispose();return}
+ const w=img.width,h=img.height;
+ dlg.id='studio';dlg.innerHTML=`<header><button id="leaveEdit">Cancel</button><b>Photo studio</b><button id="useEdit">Apply</button></header>
+ <canvas aria-label="Photo preview. Drag to reposition or pinch to crop."></canvas>
+ <div><button id="stepBack">Undo</button><button id="toggleBefore">Before</button><button id="stepNext">Redo</button></div>
+ <div><button id="paper">White</button><button id="ink">Black</button><button id="align">Centre</button><button id="original">Reset</button></div>
+ <label>Straighten<input type="range" id="tilt" min="-30" max="30" step=".25"></label>
+ <label>Crop<input type="range" id="crop" min="100" max="300"></label>
+ <label>Perspective<input type="range" id="skew" min="-25" max="25"></label>
+ <small role="status">Drag to move · Pinch to crop</small>`;
+ document.body.append(dlg);dlg.onclose=dispose;dlg.showModal();
+ const canvas=dlg.querySelector('canvas'),msg=dlg.querySelector('small'),initial={tilt:0,crop:100,skew:0,x:0,y:0,bg:''},history=[initial];
+ let s={...initial},index=0,before=false;
+ const scale=Math.min(1,680/Math.max(w,h));canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+ function paint(c){
+  const x=c.getContext('2d');x.save();x.scale(c.width/w,c.height/h);
+  if(before){x.drawImage(img,0,0);x.restore();return}
+  x.fillStyle=s.bg||'#fff';x.fillRect(0,0,w,h);x.translate(w/2+s.x,h/2+s.y);x.rotate(s.tilt*Math.PI/180);x.scale(s.crop/100,s.crop/100);
+  const src=s.bg&&mask?mask:img;
+  if(!s.skew)x.drawImage(src,-w/2,-h/2);
+  else for(let i=0;i<h;i+=2){const width=w*(1+s.skew/100*(2*i/h-1));x.drawImage(src,0,i,w,2,-width/2,i-h/2,width,2.35)}
+  x.restore()
+ }
+ function draw(){
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>paint(canvas));
+  for(const k of ['tilt','crop','skew'])$(k).value=s[k];
+  $('stepBack').disabled=!index;$('stepNext').disabled=index===history.length-1;
+  $('toggleBefore').textContent=before?'After':'Before';
+  $('paper').setAttribute('aria-pressed',s.bg==='#fff');$('ink').setAttribute('aria-pressed',s.bg==='#000')
+ }
+ function save(){before=false;if(JSON.stringify(history[index])!==JSON.stringify(s)){history.splice(++index);history.push({...s});if(index>30){history.shift();index--}}draw()}
+ function cut(bg){
+  if(mask){s.bg=bg;save();return}
+  if(worker)return;
+  msg.textContent='Finding edges…';$('useEdit').disabled=true;
+  function done(){worker?.terminate();worker=null;$('useEdit').disabled=false;msg.textContent='Try a plain, contrasting background.'}
+  try{
+   const layer=document.createElement('canvas');layer.width=w;layer.height=h;
+   const x=layer.getContext('2d');x.drawImage(img,0,0);
+   const pixels=x.getImageData(0,0,w,h).data;
+   url=URL.createObjectURL(new Blob(['('+pearlMask.toString()+')()'],{type:'text/javascript'}));worker=new Worker(url);
+   worker.onerror=done;worker.onmessage=e=>{
+    done();if(!e.data)return;
+    bounds=e.data;x.putImageData(new ImageData(bounds.p,w,h),0,0);mask=layer;s.bg=bg;
+    msg.textContent='Check edges before applying · Undo to restore';save()
+   };worker.postMessage({pixels,w,h},[pixels.buffer])
+  }catch{done()}
+ }
+ $('paper').onclick=()=>cut('#fff');$('ink').onclick=()=>cut('#000');
+ $('align').onclick=()=>{if(bounds&&s.bg){const {l,r,t,b}=bounds;s.crop=Math.min(300,Math.max(100,Math.floor(92*Math.min(w/(r-l+1),h/(b-t+1)))));s.x=(w-l-r)*s.crop/200;s.y=(h-t-b)*s.crop/200}else{s.x=s.y=0}save()};
+ $('original').onclick=()=>{s={...initial};save()};
+ $('stepBack').onclick=()=>{s={...history[--index]};before=false;draw()};
+ $('stepNext').onclick=()=>{s={...history[++index]};before=false;draw()};
+ $('toggleBefore').onclick=()=>{before=!before;draw()};
+ for(const k of ['tilt','crop','skew']){$(k).oninput=()=>{s[k]=Number($(k).value);before=false;draw()};$(k).onchange=save}
+ const touches=new Map();let origin;
+ function point(){const [a,b=a]=touches.values();return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}}
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);origin={...point(),base:{...s}}};
+ canvas.onpointermove=e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,e);const p=point(),o=origin;before=false;
+  s.x=o.base.x+(p.x-o.x)*w/canvas.clientWidth;s.y=o.base.y+(p.y-o.y)*h/canvas.clientHeight;
+  if(o.d)s.crop=Math.min(300,Math.max(100,o.base.crop*p.d/o.d));draw()};
+ canvas.onpointerup=canvas.onpointercancel=e=>{touches.delete(e.pointerId);if(touches.size)origin={...point(),base:{...s}};else save()};
+ $('leaveEdit').onclick=()=>dlg.close();
+ $('useEdit').onclick=()=>{
+  if(token!==photoToken){dlg.close();return}
+  before=false;const c=document.createElement('canvas');c.width=w;c.height=h;paint(c);
+  let jpeg=photoJPEG(c,1400,.85);if(jpeg.length>2400000)jpeg=photoJPEG(c,1200,.6);
+  if(jpeg.length>2400000){msg.textContent='Image too large. Try a smaller photo.';return}
+  thumb=photoJPEG(c,360,.65).split(',')[1];photo=jpeg.split(',')[1];$('preview').src=jpeg;editDraft();dlg.close()
+ };
+ draw();if(mode)cut(mode)
+ }catch{dispose();notice('Could not open this photo')}
+}
+$('editPhoto').onclick=()=>openStudio();$('quickWhite').onclick=()=>openStudio('#fff');$('quickBlack').onclick=()=>openStudio('#000');
+
 function libraryMatch(r){
  const s=r.sample,scope=$('libScope').value,day=dateKey(new Date(s.capturedAt));
  if(scope==='Pending'&&r.synced||scope==='Synced'&&!r.synced)return false;
@@ -491,7 +608,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>64){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>65){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
