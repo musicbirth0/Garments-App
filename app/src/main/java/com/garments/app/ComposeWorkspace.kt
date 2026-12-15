@@ -1171,7 +1171,7 @@ private fun sizeRank(x:String):Int{
                 DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
                     DropdownMenuItem(text={Text("Camera")},onClick={photoMenu=false;a.captureComposePhoto(false)})
                     DropdownMenuItem(text={Text("Gallery")},onClick={photoMenu=false;a.captureComposePhoto(true)})
-                    if(photo!=null){DropdownMenuItem(text={Text("Cutout · white or black")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
+                    if(photo!=null){DropdownMenuItem(text={Text("Edit photo")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
                 }
             }
         }

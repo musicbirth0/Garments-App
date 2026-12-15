@@ -22,7 +22,13 @@ final class CutoutEditor extends Dialog {
     private TextView status;
     private Button white,black,erase,restore,undo,apply,detect;
     private int background=Color.WHITE;
-    private boolean busy,restoring;
+    private boolean busy,restoring,aligning,saving;
+    private Button straighten;
+    private TextView label;
+    private SeekBar slider;
+    private float angle;
+    private int run;
+    private android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private volatile boolean closed;
     private float diameter=18;
 
@@ -41,79 +47,180 @@ final class CutoutEditor extends Dialog {
         Button b=new Button(host);
         b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setPadding(0,0,0,0);
         b.setOnClickListener(v->action.run());
-        line.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);
+        lp.setMargins(dp(3),dp(3),dp(3),dp(3));
+        line.addView(b,lp);
+        style(b,false);
         return b;
+    }
+    private void style(Button b,boolean selected){
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dp(15));
+        bg.setColor(selected?0xff80521f:0xfffffcf8);
+        bg.setStroke(dp(1),selected?0xff80521f:0xffe3d8c9);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33c19a65),bg,null));
+        b.setTextColor(selected?Color.WHITE:0xff453627);
+        b.setSelected(selected);b.setElevation(0);b.setStateListAnimator(null);
     }
     @Override protected void onCreate(android.os.Bundle state){
         super.onCreate(state);
         LinearLayout root=new LinearLayout(host);
-        root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(12),dp(8),dp(12),dp(8));
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xfffaf6ef);
-        LinearLayout top=row(root);
-        button(top,"Cancel",this::dismiss);
-        detect=button(top,"Auto cut",this::segment);
-        apply=button(top,"Apply",this::finishEdit);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(dp(9)+insets.getSystemWindowInsetLeft(),dp(4)+insets.getSystemWindowInsetTop(),
+                         dp(9)+insets.getSystemWindowInsetRight(),dp(4)+insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        boolean wide=host.getResources().getConfiguration().screenHeightDp<500;
+        LinearLayout body=new LinearLayout(host);
+        body.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        preview=new Preview();preview.setBackgroundColor(0xffd9d3ca);
+        body.addView(preview,new LinearLayout.LayoutParams(wide?0:-1,wide?-1:0,1));
+        ScrollView scroll=new ScrollView(host);
+        body.addView(scroll,new LinearLayout.LayoutParams(wide?0:-1,wide?-1:-2,wide?1:0));
+        LinearLayout controls=new LinearLayout(host);controls.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(controls);
         status=new TextView(host);status.setTextColor(0xff443526);status.setGravity(Gravity.CENTER);
-        status.setTextSize(14);status.setMinLines(2);root.addView(status,-1,-2);
-        preview=new Preview();preview.setBackgroundColor(0xffbeb8b1);
-        root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout colors=row(root);
+        status.setTextSize(14);status.setMinLines(2);controls.addView(status,-1,-2);
+        status.setText("Tap Auto cut to remove the background or Straighten to align.");
+        LinearLayout actions=row(controls);
+        detect=button(actions,"Auto cut",this::segment);
+        straighten=button(actions,"Straighten",()->mode(true,false));
+        LinearLayout colors=row(controls);
         white=button(colors,"White",()->{background=Color.WHITE;refresh();});
         black=button(colors,"Black",()->{background=Color.BLACK;refresh();});
-        LinearLayout tools=row(root);
-        erase=button(tools,"Erase",()->{restoring=false;refresh();});
-        restore=button(tools,"Restore",()->{restoring=true;refresh();});
-        undo=button(tools,"Undo",()->{layer=previous;previous=null;refresh();});
-        LinearLayout size=row(root);
-        TextView label=new TextView(host);label.setText("Brush size");label.setTextColor(0xff443526);
-        size.setGravity(Gravity.CENTER_VERTICAL);size.addView(label);
-        SeekBar brush=new SeekBar(host);brush.setMax(77);brush.setProgress(15);
-        brush.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar bar,int n,boolean user){diameter=n+3;}
+        undo=button(colors,"Undo",()->{layer=previous;previous=null;refresh();status.setText("Last cut or brush stroke undone.");});
+        LinearLayout tools=row(controls);
+        erase=button(tools,"Erase",()->mode(false,false));
+        restore=button(tools,"Restore",()->mode(false,true));
+        button(tools,"Reset tilt",()->{angle=0;mode(true,false);});
+        LinearLayout size=row(controls);
+        label=new TextView(host);label.setText("Brush size");label.setTextColor(0xff443526);
+        size.setGravity(Gravity.CENTER_VERTICAL);size.addView(label,dp(85),-2);
+        slider=new SeekBar(host);slider.setMax(77);slider.setProgress(15);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int n,boolean user){
+                if(!user||saving)return;
+                if(aligning){angle=(n-300)/10f;label.setText(angle+"°");preview.invalidate();}
+                else diameter=n+3;
+            }
             public void onStartTrackingTouch(SeekBar bar){}
             public void onStopTrackingTouch(SeekBar bar){}
         });
-        size.addView(brush,new LinearLayout.LayoutParams(0,dp(46),1));
+        size.addView(slider,new LinearLayout.LayoutParams(0,dp(48),1));
+        LinearLayout footer=row(root);
+        button(footer,"Cancel",this::dismiss);
+        apply=button(footer,"Apply",this::finishEdit);
+        style(apply,true);
         setContentView(root);
-        setOnDismissListener(d->closed=true);
-        segment();
+        setOnDismissListener(d->{closed=true;handler.removeCallbacksAndMessages(null);});
+        refresh();
+    }
+    private void mode(boolean align,boolean restoreTool){
+        if(saving)return;
+        aligning=align;restoring=restoreTool;
+        slider.setMax(align?600:77);
+        slider.setProgress(align?300+Math.round(angle*10):(int)diameter-3);
+        slider.setContentDescription(align?"Straightening angle":"Brush size");
+        label.setText(align?angle+"°":"Brush size");
+        if(!busy)status.setText(align?"Drag to align with the grid. The grid will not be saved.":
+            restoreTool?"Brush over missing details to bring them back.":"Brush over unwanted background to remove it.");
+        refresh();
     }
     private void refresh(){
-        white.setEnabled(background!=Color.WHITE);black.setEnabled(background!=Color.BLACK);
-        erase.setEnabled(!busy&&restoring);restore.setEnabled(!busy&&!restoring);
-        undo.setEnabled(!busy&&previous!=null);
-        apply.setEnabled(!busy&&layer!=null);detect.setEnabled(!busy);
+        style(white,background==Color.WHITE);style(black,background==Color.BLACK);
+        style(erase,!aligning&&!restoring);style(restore,!aligning&&restoring);
+        style(straighten,aligning);
+        undo.setEnabled(!busy&&previous!=null);undo.setAlpha(undo.isEnabled()?1f:.45f);
+        apply.setEnabled(!busy);detect.setEnabled(!busy);
+        apply.setAlpha(busy?.5f:1f);detect.setText(saving?"Auto cut":busy?"Cutting…":"Auto cut");
         preview.invalidate();
     }
-    private void result(Bitmap next,String message){
+    private void result(int id,Bitmap next,String message){
         host.runOnUiThread(()->{
-            if(closed||host.isDestroyed()||!isShowing())return;
-            if(next!=null){previous=layer;layer=next;}
+            if(id!=run||closed||host.isDestroyed()||!isShowing())return;
+            if(next!=null){previous=layer==null?source:layer;layer=next;}
             busy=false;status.setText(message);refresh();
         });
     }
     private void segment(){
+        if(busy)return;
         busy=true;refresh();
-        status.setText("Finding the subject… First use may need a model download.");
-        final String unavailable="Auto cut unavailable. Check Play services and internet, retry Auto cut or use Erase.";
+        status.setText("Detecting the subject… Offline edge detection is available.");
+        int id=++run;
+        Runnable fallback=()->{
+            if(closed||id!=run||!busy||saving||host.isDestroyed())return;
+            int local=++run;
+            status.setText("Finding edges on this device…");
+            worker.execute(()->{
+                Bitmap cut=null;
+                try{cut=refine(edgeMask());}catch(RuntimeException ignored){}
+                result(local,cut,cut==null?"No clear outline. Use Erase or try a contrasting backdrop.":
+                    "Offline cut ready. Check edges with White and Black before applying.");
+            });
+        };
+        handler.postDelayed(fallback,6000);
         try{
             SubjectSegmenterOptions options=new SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build();
             SubjectSegmenter client=SubjectSegmentation.getClient(options);
             try{
                 client.process(InputImage.fromBitmap(source,0)).addOnCompleteListener(task->{
                     client.close();
-                    if(closed||host.isDestroyed())return;
-                    if(!task.isSuccessful()){result(null,unavailable);return;}
+                    if(closed||host.isDestroyed()||run!=id)return;
+                    if(!task.isSuccessful()){fallback.run();return;}
                     FloatBuffer mask=task.getResult().getForegroundConfidenceMask();
                     worker.execute(()->{
-                        try{
-                            Bitmap cut=refine(mask);
-                            result(cut,cut==null?"No clear subject. Try a contrasting backdrop or use Erase.":"Check both backgrounds. Brush to erase or restore details.");
-                        }catch(RuntimeException e){result(null,unavailable);}
+                        Bitmap cut=null;
+                        try{cut=refine(mask);}catch(RuntimeException ignored){}
+                        if(cut==null)handler.post(fallback);
+                        else result(id,cut,"Cutout ready. Check both backgrounds and brush to correct edges.");
                     });
                 });
             }catch(RuntimeException e){client.close();throw e;}
-        }catch(RuntimeException e){host.getWindow().getDecorView().post(()->result(null,unavailable));}
+        }catch(RuntimeException e){fallback.run();}
+    }
+
+    // Estimate the lowest accumulated colour discontinuity to any image border.
+    // Multiple sweeps allow curved paths around cuffs, collars and sleeves.
+    private static float pathCost(int a,int b,float prior){
+        int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),v=Color.blue(a)-Color.blue(b);
+        float delta=(r*r+g*g+v*v)/3f;
+        return prior+Math.max(0,delta-16)/(delta+400f);
+    }
+    private FloatBuffer edgeMask(){
+        int width=Math.min(w,Math.max(2,Math.round(480f*w/Math.max(w,h))));
+        int height=Math.min(h,Math.max(2,Math.round(480f*h/Math.max(w,h))));
+        Bitmap small=Bitmap.createScaledBitmap(source,width,height,true);
+        int[] rgb=new int[width*height];
+        small.getPixels(rgb,0,width,0,0,width,height);
+        float[] cost=new float[rgb.length];
+        for(int y=1;y<height-1;y++)java.util.Arrays.fill(cost,y*width+1,(y+1)*width-1,100f);
+        for(int pass=0;pass<6;pass++){
+            int step=pass%2==0?1:-1;
+            for(int y=1;y<height-1;y++)for(int x=1;x<width-1;x++){
+                int i=step==1?y*width+x:rgb.length-1-y*width-x;
+                int j=i-step,k=i-step*width;
+                cost[i]=Math.min(cost[i],Math.min(pathCost(rgb[i],rgb[j],cost[j]),pathCost(rgb[i],rgb[k],cost[k])));
+            }
+        }
+        float[] full=new float[w*h];
+        for(int y=0;y<h;y++){
+            float sy=y*(height-1f)/Math.max(1,h-1);
+            int row=(int)sy*width,next=Math.min(row+width,rgb.length-width);
+            float ty=sy-(int)sy;
+            for(int x=0;x<w;x++){
+                float sx=x*(width-1f)/Math.max(1,w-1);
+                int left=(int)sx,right=Math.min(width-1,left+1);
+                float tx=sx-left;
+                float d=(1-ty)*((1-tx)*cost[row+left]+tx*cost[row+right])
+                       +ty*((1-tx)*cost[next+left]+tx*cost[next+right]);
+                full[y*w+x]=Math.min(1f,d/1.05f);
+            }
+        }
+        return FloatBuffer.wrap(full);
     }
 
     // Joint bilateral refinement uses the actual photo edges near uncertain mask boundaries.
@@ -152,35 +259,68 @@ final class CutoutEditor extends Dialog {
         out.setPixels(pixels,0,w,0,0,w,h);
         return out;
     }
+    // Fit the entire rotated photo into its original frame, including garment corners.
+    private Matrix transform(){
+        double r=Math.toRadians(Math.abs(angle));
+        float fit=(float)Math.min(w/(w*Math.cos(r)+h*Math.sin(r)),h/(h*Math.cos(r)+w*Math.sin(r)));
+        Matrix m=new Matrix();m.setRotate(angle,w*.5f,h*.5f);
+        m.postScale(fit,fit,w*.5f,h*.5f);
+        return m;
+    }
     private void finishEdit(){
-        busy=true;refresh();status.setText("Preparing photo…");
+        if(busy)return;
+        if(layer==null&&angle==0){
+            status.setText("Nothing changed yet. Tap Auto cut, use Erase or adjust Straighten.");
+            return;
+        }
+        saving=busy=true;refresh();status.setText("Preparing photo…");
         int color=background;
-        white.setEnabled(false);black.setEnabled(false);
+        Matrix matrix=transform();
+        Bitmap input=layer==null?source:layer;
+        white.setEnabled(false);black.setEnabled(false);slider.setEnabled(false);
         worker.execute(()->{
             Bitmap flat=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-            Canvas canvas=new Canvas(flat);canvas.drawColor(color);canvas.drawBitmap(layer,0,0,null);
-            host.runOnUiThread(()->{if(!closed&&isShowing()&&!host.isDestroyed()){accept.accept(flat);dismiss();}});
+            Canvas canvas=new Canvas(flat);canvas.drawColor(color);
+            canvas.drawBitmap(input,matrix,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            host.runOnUiThread(()->{if(!closed&&isShowing()&&!host.isDestroyed()){
+                accept.accept(flat);dismiss();
+                Toast.makeText(host,"Photo applied",Toast.LENGTH_SHORT).show();
+            }});
         });
     }
     private final class Preview extends View {
         final RectF area=new RectF();
-        final Paint draw=new Paint(Paint.FILTER_BITMAP_FLAG),brush=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint draw=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG),brush=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Matrix inverse=new Matrix();
+        final float[] point=new float[2];
         float lastX,lastY,scale;
         Canvas target;
         Preview(){super(host);setContentDescription("Photo cutout preview. Drag to edit the mask.");}
         @Override protected void onDraw(Canvas c){
-            scale=Math.min(getWidth()/(float)w,getHeight()/(float)h);
-            float l=(getWidth()-w*scale)/2,t=(getHeight()-h*scale)/2;
-            area.set(l,t,l+w*scale,t+h*scale);
+            float fit=Math.min(getWidth()/(float)w,getHeight()/(float)h);
+            float l=(getWidth()-w*fit)/2,t=(getHeight()-h*fit)/2;
+            area.set(l,t,l+w*fit,t+h*fit);
             draw.setColor(background);c.drawRect(area,draw);
-            c.drawBitmap(layer==null?source:layer,null,area,draw);
+            Matrix m=transform();m.postScale(fit,fit);m.postTranslate(l,t);
+            m.invert(inverse);scale=m.mapRadius(1);
+            c.drawBitmap(layer==null?source:layer,m,draw);
+            if(aligning){
+                for(int pass=0;pass<2;pass++){
+                    draw.setStrokeWidth(pass==0?3:1);draw.setColor(pass==0?0x66000000:0xccffffff);
+                    for(int i=1;i<6;i++){
+                        float x=l+area.width()*i/6,y=t+area.height()*i/6;
+                        c.drawLine(x,t,x,area.bottom,draw);c.drawLine(l,y,area.right,y,draw);
+                    }
+                }
+            }
         }
         @Override public boolean onTouchEvent(MotionEvent e){
-            if(busy||scale<=0)return false;
-            float x=(e.getX()-area.left)/scale,y=(e.getY()-area.top)/scale;
+            if(busy||aligning||scale<=0)return false;
+            point[0]=e.getX();point[1]=e.getY();inverse.mapPoints(point);
+            float x=point[0],y=point[1];
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
-                    if(!area.contains(e.getX(),e.getY()))return false;
+                    if(x<0||y<0||x>=w||y>=h)return false;
                     previous=layer==null?source:layer;
                     layer=previous.copy(Bitmap.Config.ARGB_8888,true);
                     layer.setHasAlpha(true);

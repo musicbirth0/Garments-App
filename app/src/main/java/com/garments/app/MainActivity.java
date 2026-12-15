@@ -1453,7 +1453,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override protected void onResume(){super.onResume();workspaceForeground=true;if(sources!=null)applyDisplayPreference();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
-        new AlertDialog.Builder(this).setTitle("Edit photo").setItems(new String[]{"Remove background","Original","Rotate 90°"},(d,w)->{
+        new AlertDialog.Builder(this).setTitle("Edit photo").setItems(new String[]{"Cutout & straighten","Original","Rotate 90°"},(d,w)->{
             final Bitmap original=originalPhoto,current=photo;
             final int request=++photoRequest,generation=formGeneration;
             java.util.function.Consumer<Bitmap> apply=result->{
@@ -1462,7 +1462,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(photoView!=null)photoView.setImageBitmap(photo);
                 if(composePhotoChanged!=null)composePhotoChanged.run();
             };
-            if(w==0)new CutoutEditor(this,original,imageIo,apply).show();
+            if(w==0)new CutoutEditor(this,current,imageIo,apply).show();
             else if(w==1)apply.accept(original);
             else imageIo.execute(()->{
                 Matrix m=new Matrix();m.postRotate(90);
