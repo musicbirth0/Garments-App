@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49313640094 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '48e9e836bad0bcf90c2d8eca88d8349b813665f70c717e1e37828adbfdc35321  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49467701573 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo 'bea2a175431fe3ea93e13f33f4fb4416817b66961c9ecd4999b244172cde0363  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -54,7 +54,7 @@ jobs:
           root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
           print([e.get('text') for e in root.iter() if e.get('text')])
           for e in root.iter():
-              if e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
+              if e.get('content-desc')==sys.argv[1] or e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
                   if len(sys.argv)==2:
                       x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
                       subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49467701573 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49469939087 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -126,6 +126,39 @@ jobs:
           assert sorted(order,key=fields.index)==order
           assert "Notes" not in fields and "No verified purchase rate" not in fields
           PY
+
+      - name: Exercise photo import and cutout corrections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          trap 'adb logcat -b crash -d | tail -100; adb exec-out screencap -p > last.png' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/contents/site/ios/jacket.png?ref=main" --jq .content | base64 -d > jacket.png
+          adb push jacket.png /sdcard/Pictures/jacket.png
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/jacket.png
+          for i in 1 2 3; do adb shell input swipe 500 550 500 1700 260; sleep 1; done
+          python action.py 'Photo (optional)'
+          python action.py Gallery
+          sleep 4
+          adb exec-out screencap -p > picker.png
+          python action.py jacket.png || adb shell input tap 140 720
+          sleep 4
+          python action.py 'Garment photo'
+          python action.py 'Cutout · white or black'
+          python action.py 'Remove background'
+          sleep 12
+          adb exec-out screencap -p > white.png
+          python action.py Black
+          sleep 2
+          adb exec-out screencap -p > black.png
+          adb shell input swipe 410 900 510 1100 600
+          python action.py Restore
+          adb shell input swipe 410 900 510 1100 600
+          python action.py Undo
+          python action.py Apply
+          sleep 2
+          python action.py 'Garment photo' check
+          adb shell pidof com.garments.app
 
       - name: Save emulator views
         if: always()
