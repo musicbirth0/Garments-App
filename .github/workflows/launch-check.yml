@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49478265589 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '3b37af0c486fc2e897bbd40aede7cb239d3cb8d60a18c906bf8fb49c950e3bad  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49481927665 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '53ef77477ea9d0ddf699295d1d98dd4d9ff2bd4f81fc130a13f1c307d2751613  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49481927665 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49484370300 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -103,78 +103,47 @@ jobs:
             adb shell pidof com.garments.app
           done
           timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-          python action.py Create
-          sleep 3
-          python - <<'PY'
-          import xml.etree.ElementTree as E,subprocess,time
-          def adb(*cmd):return subprocess.check_output(['adb',*cmd],timeout=20)
-          fields=[]
-          for i in range(6):
-              adb("shell","screencap","-p","/sdcard/form.png")
-              adb("pull","/sdcard/form.png",f"form{i}.png")
-              adb("shell","uiautomator","dump","/sdcard/screen.xml")
-              root=E.fromstring(adb("exec-out","cat","/sdcard/screen.xml"))
-              for e in root.iter():
-                  t=e.get("text")
-                  if t and t not in fields: fields.append(t)
-              print(fields)
-              if "Rate (INR)" in fields:break
-              adb("shell","input","swipe","520","1480","520","760","530")
-              time.sleep(1)
-          order=["Photo","Basic Details","Specifications","DGN No. *","Size","Pricing","Rate (INR)"]
-          assert all(t in fields for t in order),fields
-          assert sorted(order,key=fields.index)==order
-          assert "Notes" not in fields and "No verified purchase rate" not in fields
-          PY
-
-      - name: Confirm, undo and persist a clear on the disposable test device
+      - name: Verify Settings layout and search
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          adb shell am force-stop com.garments.app
-          adb root
-          adb wait-for-device
-          db=/data/data/com.garments.app/databases/cloth_fit_v1.db
-          cat > fixture.py <<'PY'
-          import json,sys,datetime
-          for n in sys.argv[1:]:
-              data=json.dumps(dict(Design="TEST-"+n,Vendor="Studio",capturedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),synced=False,id=n))
-              print("INSERT INTO samples (data) VALUES ('"+data+"');")
-          PY
-          python fixture.py 1 2 3 4 5 | adb shell sqlite3 "$db"
-          home_recent(){
-            adb shell am start -W -n com.garments.app/.MainActivity
-            sleep 5
-            adb shell input swipe 480 1450 480 650 500
-            sleep 1
-          }
-          home_recent
-          python action.py TEST-5 check
-          adb exec-out screencap -p > recent.png
-          python action.py Clear
-          sleep 1
-          adb exec-out screencap -p > prompt.png
-          python action.py Cancel
-          python action.py TEST-5 check
-          python action.py Clear
-          python action.py 'Clear list'
-          sleep 1
-          adb exec-out screencap -p > undo.png
-          python action.py Undo
-          python action.py TEST-5 check
-          python action.py Clear
-          python action.py 'Clear list'
+          python action.py Settings
+          sleep 3
+          adb exec-out screencap -p > light.png
+          python action.py 'Sample library' check
+          python action.py 'Masters & sync' check
+          python action.py android.widget.EditText
+          adb shell input text qr
           sleep 2
-          adb shell am force-stop com.garments.app
-          home_recent
-          python action.py 'New samples will appear here.' check
-          adb shell am force-stop com.garments.app
-          echo 'select count(*) from samples;' | adb shell sqlite3 "$db" | grep -q 5
-          python fixture.py 6 | adb shell sqlite3 "$db"
-          home_recent
-          python action.py TEST-6 check
-          if python action.py TEST-5 check; then exit 1; fi
-          adb exec-out screencap -p > new.png
+          adb shell input keyevent 66
+          sleep 2
+          adb exec-out screencap -p > qr.png
+          python action.py 'Scan setup QR' check
+          python action.py 'Import QR from gallery' check
+          python action.py 'Show setup QR' check
+          if python action.py 'Sample library' check; then exit 1; fi
+          python action.py Clear
+          sleep 1
+          adb shell input swipe 480 1440 480 480 450
+          sleep 2
+          python action.py Dark
+          sleep 2
+          adb exec-out screencap -p > darklower.png
+          python action.py 'High refresh rate' check
+          python action.py 'Check for updates' check
+          adb shell input swipe 480 480 480 1440 450
+          sleep 2
+          adb exec-out screencap -p > dark.png
+          python action.py 'Tap to Share' check
+          python action.py 'Masters & sync'
+          sleep 2
+          adb exec-out screencap -p > masters.png
+          python action.py 'Import item CSV' check
+          python action.py 'Import vendor CSV' check
+          python action.py 'Connection settings'
+          sleep 2
+          python action.py 'Save connection' check
+          adb shell pidof com.garments.app
 
       - name: Save emulator views
         if: always()
