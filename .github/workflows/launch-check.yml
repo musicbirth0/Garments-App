@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49481927665 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '53ef77477ea9d0ddf699295d1d98dd4d9ff2bd4f81fc130a13f1c307d2751613  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49484370300 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '4e8158836899790d3bea2527f654e29dc62d66c179f57722c805c46e10d101ed  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49484370300 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49496084084 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -99,56 +99,108 @@ jobs:
             sleep 2
             python action.py "Cloth 'O' Fit"
             sleep 7
-            python action.py Barcode check
+            python action.py Today check
             adb shell pidof com.garments.app
           done
           timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Verify Settings layout and search
+      - name: Check new sample workflows
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          python action.py Settings
+          trap 'adb logcat -b crash -d | tail -70; adb exec-out screencap -p > last.png' EXIT
+          adb shell am force-stop com.garments.app
+          adb root
+          adb wait-for-device
+          python - <<'PY' | adb shell sqlite3 /data/data/com.garments.app/databases/cloth_fit_v1.db
+          import datetime,json
+          for i in range(5):
+              when=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=0 if i>2 else 3)
+              data=json.dumps(dict(id=str(i),Design='CF-100'+str(i),Brand='Atelier',Dept='Shirt',Category='Shirt',Section='Formal',Division='Mens',Vendor='Studio',sizes=['S','M'],colors=['Sand'],Rate=599,capturedAt=when.isoformat(),synced=i%2==1))
+              print("INSERT INTO samples(data) VALUES ('"+data+"');")
+          PY
+          adb shell am start -W -n com.garments.app/.MainActivity
+          sleep 6
+          adb exec-out screencap -p > dashboard.png
+          python action.py 'Pending Sync'
           sleep 3
-          adb exec-out screencap -p > light.png
-          python action.py 'Sample library' check
-          python action.py 'Masters & sync' check
-          python action.py android.widget.EditText
-          adb shell input text qr
-          sleep 2
-          adb shell input keyevent 66
-          sleep 2
-          adb exec-out screencap -p > qr.png
-          python action.py 'Scan setup QR' check
-          python action.py 'Import QR from gallery' check
-          python action.py 'Show setup QR' check
-          if python action.py 'Sample library' check; then exit 1; fi
-          python action.py Clear
+          adb exec-out screencap -p > pending.png
+          python action.py CF-1004 check
+          if python action.py CF-1003 check;then exit 1;fi
+          python action.py All
           sleep 1
-          adb shell input swipe 480 1440 480 480 450
+          python action.py CF-1003 check
+          python action.py Grid
+          sleep 1
+          adb exec-out screencap -p > grid.png
+          python action.py CF-1004
           sleep 2
-          python action.py Dark
+          adb exec-out screencap -p > detail.png
+          python action.py 'Duplicate sample'
           sleep 2
-          adb exec-out screencap -p > darklower.png
-          python action.py 'High refresh rate' check
-          python action.py 'Check for updates' check
-          adb shell input swipe 480 480 480 1440 450
+          python action.py Duplicate
           sleep 2
-          adb exec-out screencap -p > dark.png
-          python action.py 'Tap to Share' check
-          python action.py 'Masters & sync'
+          adb exec-out screencap -p > create.png
+          python action.py '✓   Save Sample'
           sleep 2
-          adb exec-out screencap -p > masters.png
-          python action.py 'Import item CSV' check
-          python action.py 'Import vendor CSV' check
-          python action.py 'Connection settings'
+          adb exec-out screencap -p > validate.png
+          python action.py 'DGN No. *' check
+          adb shell input keyevent 4
           sleep 2
-          python action.py 'Save connection' check
+          python action.py 'Sample library' check
+          python action.py Barcode
+          sleep 2
+          python action.py Browse check
+          adb exec-out screencap -p > browse.png
           adb shell pidof com.garments.app
-
       - name: Save emulator views
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: form-preview
           path: "*.png"
+          retention-days: 2
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 61ded42598f4b0c716912d9fa97ab8071ac8ef48
+          persist-credentials: false
+      - run: |
+          npm install --no-save playwright-core
+          python -m http.server 8090 --directory site/ios >/tmp/http.log 2>&1 &
+          cat > ui.cjs <<'EOF'
+          const {chromium}=require("playwright-core"),assert=require("node:assert/strict");
+          (async()=>{
+          const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+          try{
+          const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});p.setDefaultTimeout(5000);
+          const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+          await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
+          await p.evaluate(async()=>{for(let i=0;i<4;i++)await store('samples',''+i,{sample:{Design:'Design'+i,id:''+i,Rate:20,Vendor:'Cotton',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date(Date.now()-i*86400000).toISOString()},synced:i%2===1});await status()})
+          for(let id of ['home','sample','barcode','settings','masters','library']){
+            await p.evaluate(id=>go(id),id);await p.waitForTimeout(350)
+            await p.screenshot({path:'web'+id+'.png'})
+            console.log(id,await p.evaluate(()=>[document.querySelector('main').scrollWidth,innerWidth]))
+          }
+          await p.locator('#todayOnly').check()
+          await p.waitForTimeout(500)
+          assert.equal(await p.locator('#samples article').count(),1)
+          await p.locator('#todayOnly').uncheck()
+          await p.selectOption('#libScope','Pending')
+          await p.waitForTimeout(500);assert.equal(await p.locator('#samples article').count(),2)
+          await p.fill('#libSearch','Design2')
+          await p.waitForTimeout(500);assert.equal(await p.locator('#samples article').count(),1)
+          await p.locator('#samples input').first().check()
+          await p.click('#exportPdf');await p.waitForTimeout(1500)
+          assert.equal(await p.evaluate(()=>$('pdfLink').hidden),false)
+          assert.deepEqual(errors,[])
+          }finally{await b.close()}
+          })()
+          EOF
+          node ui.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-preview
+          path: "web*.png"
           retention-days: 2
