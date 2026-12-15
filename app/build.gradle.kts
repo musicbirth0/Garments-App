@@ -6,8 +6,8 @@ android {
         applicationId = "com.garments.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 57
-        versionName = "4.0.3"
+        versionCode = 58
+        versionName = "4.0.4"
     }
     buildTypes {
         release {
@@ -27,7 +27,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-dependencies { implementation("androidx.core:core:1.15.0"); implementation("com.journeyapps:zxing-android-embedded:4.3.0"); implementation("com.google.android.gms:play-services-nearby:19.3.0") }
+dependencies { implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1"); implementation("androidx.core:core:1.15.0"); implementation("com.journeyapps:zxing-android-embedded:4.3.0"); implementation("com.google.android.gms:play-services-nearby:19.3.0") }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))

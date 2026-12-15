@@ -51,7 +51,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private String page="Home";
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle b){
-        super.onCreate(b);
+        super.onCreate(b);if(b!=null)pendingCapture=(File)b.getSerializable("capture");
 
         getWindow().setStatusBarColor(0xff191a29);
         getWindow().setNavigationBarColor(0xff191a29);
@@ -223,10 +223,46 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void watchPhoto(Runnable callback){composePhotoChanged=callback;}
     public Bitmap currentPhoto(){return photo;}
     public void removeComposePhoto(){photoRequest++;photo=null;originalPhoto=null;if(composePhotoChanged!=null)composePhotoChanged.run();}
+    private File pendingCapture;
     public void captureComposePhoto(boolean gallery){
         photoRequest++;
         if(gallery){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);}
-        else try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}
+        else if(checkSelfPermission(android.Manifest.permission.CAMERA)!=0){
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA},309);
+        }else try{
+            File dir=new File(getCacheDir(),"capture");
+            dir.mkdirs();
+            pendingCapture=File.createTempFile("garment-", ".jpg",dir);
+            Uri output=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".updates",pendingCapture);
+            Intent take=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,output);
+            take.setClipData(ClipData.newRawUri("Photo",output));
+            take.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(take,PHOTO);
+        }catch(Exception e){
+            if(pendingCapture!=null)pendingCapture.delete();
+            pendingCapture=null;toast("Camera unavailable");
+        }
+    }
+    private void loadGarment(Uri uri,File capture){
+        int request=++photoRequest,generation=formGeneration;
+        imageIo.execute(()->{
+            try{
+                ImageDecoder.Source input=capture!=null?ImageDecoder.createSource(capture):ImageDecoder.createSource(getContentResolver(),uri);
+                Bitmap decoded=ImageDecoder.decodeBitmap(input,(decoder,info,src)->{
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                    float scale=Math.min(1f,1400f/Math.max(w,h));
+                    decoder.setTargetSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+                });
+                runOnUiThread(()->{
+                    if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;
+                    photo=originalPhoto=decoded;
+                    if(photoView!=null)photoView.setImageBitmap(photo);
+                    if(composePhotoChanged!=null)composePhotoChanged.run();
+                });
+            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&request==photoRequest)toast("Photo could not be opened");});}
+            finally{if(capture!=null)capture.delete();}
+        });
     }
     public void editComposePhoto(){editBackground();}
     public void saveComposeSample(String vendor,String brand,String dept,Map<String,String> values,Set<String> selectedSizes,Set<String> selectedColours,String price){
@@ -791,7 +827,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         section("01  Product details");sampleFields=vertical();add(body,sampleFields,8);renderSampleFields();
         section("02  Garment image");photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(110));add(body,photoView,8);
         LinearLayout imageActions=new LinearLayout(this);
-        Button camera=secondary("Camera",()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),PHOTO);}catch(Exception e){toast("Camera unavailable");}});
+        Button camera=secondary("Camera",()->captureComposePhoto(false));
         Button gallery=secondary("Gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);});
         LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);left.rightMargin=dp(6);imageActions.addView(camera,left);imageActions.addView(gallery,new LinearLayout.LayoutParams(0,-2,1));add(body,imageActions,8);
         add(body,secondary("Edit photo background",()->editBackground()),6);
@@ -843,7 +879,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private long pending(){long n=0;try(Cursor c=db.rawQuery("SELECT data FROM samples",null)){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(0));if(!o.optBoolean("synced"))n++;}}catch(Exception ignored){}return n;}
 
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);}
+    @Override protected void onSaveInstanceState(Bundle b){b.putSerializable("capture",pendingCapture);super.onSaveInstanceState(b);}
     private NearbySetup nearby;
     private NearbySetup nearbySetup(){if(nearby==null)nearby=new NearbySetup(this);return nearby;}
     private void scanSetup(){
@@ -897,6 +933,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     void confirmSetup(String raw){applySetup(raw);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(request,permissions,grants);
+        if(request==309){
+            if(grants.length>0&&grants[0]==0)captureComposePhoto(false);
+            else toast("Camera permission required. You can also choose Gallery.");
+            return;
+        }
         if(request==NearbySetup.PERMISSION_REQUEST)nearbySetup().permissionResult();
     }
     private void showSetupQr(){
@@ -1132,6 +1173,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
+        if(req==PHOTO){
+            File capture=pendingCapture;pendingCapture=null;
+            if(result==RESULT_OK&&capture!=null)loadGarment(null,capture);
+            else if(capture!=null)capture.delete();
+            return;
+        }
         if(req==106){
             if(result==RESULT_OK&&data!=null){
                 if("QR_CODE".equals(data.getStringExtra("SCAN_RESULT_FORMAT")))applySetup(data.getStringExtra("SCAN_RESULT"));
@@ -1143,21 +1190,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(scan!=null){if(isValidSetup(scan.getContents())){toast("Use Settings → Device setup");return;}if(scanResult!=null){scanResult.accept(scan.getContents()==null?"":scan.getContents());return;}if(scan.getContents()!=null&&scanCode!=null){scanCode.setText(scan.getContents());if(scanLookup!=null)scanLookup.run();}return;}
         if(result!=RESULT_OK||data==null)return;
         if(req==105&&data.getData()!=null){decodeSetupImage(data.getData());return;}
-        if(req==104&&data.getData()!=null){
-            Uri uri=data.getData();int request=++photoRequest,generation=formGeneration;
-            imageIo.execute(()->{try{
-                BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
-                try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opt);}
-                if(opt.outWidth<=0||opt.outHeight<=0)throw new IOException("Invalid image");
-                opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>1600)opt.inSampleSize*=2;
-                opt.inJustDecodeBounds=false;
-                Bitmap decodedPhoto;try(InputStream in=getContentResolver().openInputStream(uri)){decodedPhoto=BitmapFactory.decodeStream(in,null,opt);}
-                if(decodedPhoto==null)throw new IOException("Invalid image");
-                runOnUiThread(()->{if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;photo=decodedPhoto;originalPhoto=decodedPhoto;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();});
-            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&request==photoRequest)toast("Photo could not be opened");});}});
-            return;
-        }
-        if(req==PHOTO){if(data.getExtras()!=null){photo=(Bitmap)data.getExtras().get("data");if(photo!=null){originalPhoto=photo;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();}}return;}
+        if(req==104&&data.getData()!=null){loadGarment(data.getData(),null);return;}
         if((req==ITEM||req==VENDOR)&&data.getData()!=null){Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);sources.edit().putString("uri"+req,uri.toString()).apply();}catch(Exception e){toast("Provider did not grant persistent access; select again to refresh.");}if(status!=null)status.setText("Importing master data…");io.execute(()->importCsv(uri,req));}
     }
     private static List<String> csvRow(PushbackReader r,char delimiter)throws IOException{
@@ -1420,24 +1453,24 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override protected void onResume(){super.onResume();workspaceForeground=true;if(sources!=null)applyDisplayPreference();if(sources!=null){refreshTimer.removeCallbacks(themeTick);if(resolveTheme(themeMode())!=light)applyPreferredTheme();else applySystemBars();refreshTimer.postDelayed(themeTick,60000L);refreshMasters(false);syncSamples();if(pendingUpdate!=null&&getPackageManager().canRequestPackageInstalls()){File f=pendingUpdate;pendingUpdate=null;installUpdate(f);}checkUpdates(false);}}
     private void editBackground(){
         if(originalPhoto==null){toast("Capture a photo first");return;}
-        new AlertDialog.Builder(this).setTitle("Background style").setItems(new String[]{"Original","White studio (plain background)","Dark studio (plain background)","Rotate 90°"},(d,w)->{
-            final Bitmap original=originalPhoto,current=photo;final int request=++photoRequest,generation=formGeneration;
-            imageIo.execute(()->{try{
-                Bitmap result;
-                if(w==0)result=original;
-                else if(w==3){Matrix m=new Matrix();m.postRotate(90);result=Bitmap.createBitmap(current,0,0,current.getWidth(),current.getHeight(),m,true);}
-                else result=replaceEdgeBackground(original,w==1?Color.WHITE:0xff231b2b);
-                runOnUiThread(()->{if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;photo=result;if(photoView!=null)photoView.setImageBitmap(photo);if(composePhotoChanged!=null)composePhotoChanged.run();});
-            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&request==photoRequest)toast("Could not edit photo");});}});
+        new AlertDialog.Builder(this).setTitle("Edit photo").setItems(new String[]{"Remove background","Original","Rotate 90°"},(d,w)->{
+            final Bitmap original=originalPhoto,current=photo;
+            final int request=++photoRequest,generation=formGeneration;
+            java.util.function.Consumer<Bitmap> apply=result->{
+                if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;
+                photo=result;
+                if(photoView!=null)photoView.setImageBitmap(photo);
+                if(composePhotoChanged!=null)composePhotoChanged.run();
+            };
+            if(w==0)new CutoutEditor(this,original,imageIo,apply).show();
+            else if(w==1)apply.accept(original);
+            else imageIo.execute(()->{
+                Matrix m=new Matrix();m.postRotate(90);
+                Bitmap rotated=Bitmap.createBitmap(current,0,0,current.getWidth(),current.getHeight(),m,true);
+                runOnUiThread(()->apply.accept(rotated));
+            });
         }).show();
     }
-    private Bitmap replaceEdgeBackground(Bitmap src,int bg){
-        int w=src.getWidth(),h=src.getHeight(),n=w*h;int[] pix=new int[n];src.getPixels(pix,0,w,0,0,w,h);boolean[] seen=new boolean[n];int[] q=new int[n];int head=0,tail=0;int[] corners={pix[0],pix[w-1],pix[n-w],pix[n-1]};
-        for(int i=0;i<n;i++){if(i<w||i>=n-w||i%w==0||i%w==w-1){if(matchesBg(pix[i],corners)){seen[i]=true;q[tail++]=i;}}}
-        while(head<tail){int i=q[head++];pix[i]=bg;for(int d=0;d<4;d++){int j=d==0?(i%w>0?i-1:-1):d==1?(i%w<w-1?i+1:-1):d==2?i-w:i+w;if(j>=0&&j<n&&!seen[j]&&matchesBg(pix[j],corners)){seen[j]=true;q[tail++]=j;}}}
-        Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);out.setPixels(pix,0,w,0,0,w,h);return out;
-    }
-    private boolean matchesBg(int a,int[] colors){for(int b:colors){int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),bl=Color.blue(a)-Color.blue(b);if(r*r+g*g+bl*bl<3600)return true;}return false;}
     private class IconView extends View {
         final int kind,ink; final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
         IconView(int k,int c){super(MainActivity.this);kind=k;ink=c;setLayerType(View.LAYER_TYPE_SOFTWARE,null);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
