@@ -188,7 +188,8 @@ final class CutoutEditor extends Dialog {
     private static float pathCost(int a,int b,float prior){
         int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),v=Color.blue(a)-Color.blue(b);
         float delta=(r*r+g*g+v*v)/3f;
-        return prior+Math.max(0,delta-16)/(delta+400f);
+        float chroma=(r-v)*(r-v)+(g-v)*(g-v);
+        return prior+Math.max(0,delta+chroma*.65f-10)/(delta+chroma*.65f+135f);
     }
     private FloatBuffer edgeMask(){
         int width=Math.min(w,Math.max(2,Math.round(480f*w/Math.max(w,h))));
@@ -197,13 +198,30 @@ final class CutoutEditor extends Dialog {
         int[] rgb=new int[width*height];
         small.getPixels(rgb,0,width,0,0,width,height);
         float[] cost=new float[rgb.length];
-        for(int y=1;y<height-1;y++)java.util.Arrays.fill(cost,y*width+1,(y+1)*width-1,100f);
+        // A garment can run off the frame. Only seed margins consistent with
+        // the upper backdrop, then propagate into the bottom and side pixels too.
+        java.util.Arrays.fill(cost,100f);
+        int span=Math.max(1,width/10);
+        for(int side=0;side<2;side++){
+            int sr=0,sg=0,sb=0;
+            for(int x=0;x<span;x++){
+                int p=rgb[side==0?x:width-1-x];
+                sr+=Color.red(p);sg+=Color.green(p);sb+=Color.blue(p);
+            }
+            for(int y=0;y<height;y++){
+                int index=y*width+(side==0?0:width-1),q=rgb[index];
+                int r=Color.red(q)-sr/span,g=Color.green(q)-sg/span,b=Color.blue(q)-sb/span;
+                if(y==0||(r*r+g*g+b*b<4800&&Math.abs(r-b)<25&&Math.abs(r-g)<20))
+                    cost[index]=0;
+            }
+        }
         for(int pass=0;pass<6;pass++){
             int step=pass%2==0?1:-1;
-            for(int y=1;y<height-1;y++)for(int x=1;x<width-1;x++){
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
                 int i=step==1?y*width+x:rgb.length-1-y*width-x;
                 int j=i-step,k=i-step*width;
-                cost[i]=Math.min(cost[i],Math.min(pathCost(rgb[i],rgb[j],cost[j]),pathCost(rgb[i],rgb[k],cost[k])));
+                if(x>0)cost[i]=Math.min(cost[i],pathCost(rgb[i],rgb[j],cost[j]));
+                if(y>0)cost[i]=Math.min(cost[i],pathCost(rgb[i],rgb[k],cost[k]));
             }
         }
         float[] full=new float[w*h];
