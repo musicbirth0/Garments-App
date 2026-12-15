@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49469939087 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '88363fb067709459529a7592ca1119ed48eef833407a73d7d3388db40804e546  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49473179703 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '8e6cb07a72e50bbc562a9dcce8cd0e13780c19ca51339a8ac918d43277618a6d  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49473179703 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49478265589 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -143,11 +143,19 @@ jobs:
           adb exec-out screencap -p > picker.png
           python action.py jacket.png || adb shell input tap 150 540
           sleep 4
+          python action.py Black
+          sleep 11
+          adb exec-out screencap -p > quickblack.png
+          python action.py White
+          sleep 1
+          adb exec-out screencap -p > quickwhite.png
+          python action.py 'Auto Cut'
+          sleep 11
+          adb exec-out screencap -p > quickauto.png
           python action.py 'Garment photo'
           python action.py 'Edit photo'
           python action.py 'Cutout & straighten'
-          python action.py 'Auto cut'
-          sleep 10
+          sleep 1
           adb exec-out screencap -p > white.png
           python action.py Black
           sleep 2
@@ -165,6 +173,9 @@ jobs:
           adb exec-out screencap -p > tilt.png
           python action.py Apply
           sleep 2
+          python action.py White
+          sleep 1
+          adb exec-out screencap -p > quicktilt.png
           python action.py 'Garment photo'
           python action.py 'Edit photo'
           python action.py 'Cutout & straighten'
