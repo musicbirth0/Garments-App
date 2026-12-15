@@ -17,7 +17,20 @@ final class CutoutEditor extends Dialog {
     private final Executor worker;
     private final Consumer<Edit> accept;
     private final int w,h;
-    private Bitmap layer,previous;
+    private Bitmap layer;
+    private final java.util.ArrayDeque<Bitmap> history=new java.util.ArrayDeque<>(),future=new java.util.ArrayDeque<>();
+    private Button redo;
+    private boolean compare;
+    private Matrix framing=new Matrix();
+    private void snapshot(){
+        future.clear();
+        while(history.size()>=Math.max(2,Math.min(8,20000000/(4*w*h))))history.removeFirst();
+        history.addLast(layer==null?source:layer);
+    }
+    private void step(java.util.ArrayDeque<Bitmap> from,java.util.ArrayDeque<Bitmap> to){
+        if(busy||from.isEmpty())return;
+        to.addLast(layer==null?source:layer);layer=from.removeLast();refresh();
+    }
     private Preview preview;
     private TextView status;
     private Button white,black,erase,restore,undo,apply,detect;
@@ -34,7 +47,7 @@ final class CutoutEditor extends Dialog {
     CutoutEditor(Activity activity,Bitmap image,Executor io,Edit prior,Consumer<Edit> done){
         super(activity,android.R.style.Theme_Material_Light_NoActionBar);
         host=activity;source=prior==null?image:prior.source;worker=io;accept=done;
-        if(prior!=null){layer=prior.mask;background=prior.color;angle=prior.angle;}
+        if(prior!=null){layer=prior.mask;background=prior.color;angle=prior.angle;framing.set(prior.frame);}
         w=image.getWidth();h=image.getHeight();
     }
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
@@ -92,8 +105,14 @@ final class CutoutEditor extends Dialog {
         LinearLayout colors=row(controls);
         white=button(colors,"White",()->{background=Color.WHITE;refresh();});
         black=button(colors,"Black",()->{background=Color.BLACK;refresh();});
-        undo=button(colors,"Undo",()->{layer=previous;previous=null;refresh();status.setText("Last cut or brush stroke undone.");});
+        undo=button(colors,"Undo",()->step(history,future));
+        redo=button(colors,"Redo",()->step(future,history));
+        LinearLayout adjust=row(controls);
+        button(adjust,"Frame",this::frameControls);
+        button(adjust,"Centre",this::centreSubject);
+        Button before=button(adjust,"Compare",()->{compare=!compare;preview.invalidate();status.setText(compare?"Original · tap Compare to return":"Edited preview");});
         LinearLayout tools=row(controls);
+
         erase=button(tools,"Erase",()->mode(false,false));
         restore=button(tools,"Restore",()->mode(false,true));
         button(tools,"Reset tilt",()->{angle=0;mode(true,false);});
@@ -134,7 +153,7 @@ final class CutoutEditor extends Dialog {
         style(white,background==Color.WHITE);style(black,background==Color.BLACK);
         style(erase,!aligning&&!restoring);style(restore,!aligning&&restoring);
         style(straighten,aligning);
-        undo.setEnabled(!busy&&previous!=null);undo.setAlpha(undo.isEnabled()?1f:.45f);
+        compare=false;redo.setEnabled(!busy&&!future.isEmpty());redo.setAlpha(redo.isEnabled()?1f:.45f);undo.setEnabled(!busy&&!history.isEmpty());undo.setAlpha(undo.isEnabled()?1f:.45f);
         apply.setEnabled(!busy);detect.setEnabled(!busy);
         apply.setAlpha(busy?.5f:1f);detect.setText(saving?"Auto cut":busy?"Cutting…":"Auto cut");
         preview.invalidate();
@@ -145,7 +164,7 @@ final class CutoutEditor extends Dialog {
         status.setText("Detecting the subject… Offline edge detection is available.");
         detector=new Detector(host,source,worker,(next,message)->{
             if(closed||!isShowing())return;
-            if(next!=null){previous=layer==null?source:layer;layer=next;}
+            if(next!=null){snapshot();layer=next;}
             busy=false;status.setText(message);refresh();
         });
         detector.start();
@@ -258,7 +277,8 @@ final class CutoutEditor extends Dialog {
                     float tx=sx-left;
                     float d=(1-ty)*((1-tx)*cost[row+left]+tx*cost[row+right])
                            +ty*((1-tx)*cost[next+left]+tx*cost[next+right]);
-                    full[y*w+x]=Math.min(1f,d/1.05f);
+                    // Keep weak fabric edges opaque when several small gradients separate them from the backdrop.
+                    full[y*w+x]=Math.min(1f,d/.83f);
                 }
             }
             return FloatBuffer.wrap(full);
@@ -306,13 +326,14 @@ final class CutoutEditor extends Dialog {
     static final class Edit {
         final Bitmap source,mask,flat;
         final int color;
-        final float angle;
-        Edit(Bitmap image,Bitmap cut,int background,float tilt){
+        final float angle;final Matrix frame;
+        Edit(Bitmap image,Bitmap cut,int background,float tilt,Matrix extra){
+            frame=new Matrix(extra);
             source=image;mask=cut;color=background;angle=tilt;
             int w=image.getWidth(),h=image.getHeight();
             flat=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             Canvas canvas=new Canvas(flat);canvas.drawColor(color);
-            canvas.drawBitmap(mask==null?source:mask,transform(w,h,angle),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            Matrix m=transform(w,h,angle);m.postConcat(frame);canvas.drawBitmap(mask==null?source:mask,m,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
         }
     }
     // Fit the entire rotated photo into its original frame, including garment corners.
@@ -323,9 +344,61 @@ final class CutoutEditor extends Dialog {
         m.postScale(fit,fit,w*.5f,h*.5f);
         return m;
     }
+    private void centreSubject(){
+        if(busy)return;
+        if(layer==null){status.setText("Run Auto cut first, then centre the garment.");return;}
+        busy=true;refresh();Bitmap input=layer;float rot=angle;
+        worker.execute(()->{
+            int left=w,top=h,right=0,bottom=0;
+            int[] line=new int[w];
+            for(int y=0;y<h;y+=2){
+                input.getPixels(line,0,w,0,y,w,1);
+                for(int x=0;x<w;x+=2)if(Color.alpha(line[x])>160){
+                    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+                }
+            }
+            RectF bounds=new RectF(left,top,right,bottom);
+            if(!bounds.isEmpty())transform(w,h,rot).mapRect(bounds);
+            host.runOnUiThread(()->{
+                if(closed||!isShowing())return;
+                if(!bounds.isEmpty())framing.setRectToRect(bounds,new RectF(.04f*w,.04f*h,.96f*w,.96f*h),Matrix.ScaleToFit.CENTER);
+                status.setText(bounds.isEmpty()?"No subject found":"Centred with a small border");
+                busy=false;refresh();
+            });
+        });
+    }
+    private void frameControls(){
+        if(busy)return;
+        compare=false;preview.zoom=1;preview.dx=preview.dy=0;preview.invalidate();
+        Matrix saved=new Matrix(framing);
+        LinearLayout sheet=new LinearLayout(host);sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(18),dp(8),dp(18),dp(8));
+        SeekBar crop=new SeekBar(host),perspective=new SeekBar(host);
+        crop.setMax(90);perspective.setMax(60);perspective.setProgress(30);
+        TextView first=new TextView(host),second=new TextView(host);
+        first.setText("Crop · zoom in");second.setText("Perspective · top / bottom");
+        sheet.addView(first);sheet.addView(crop);sheet.addView(second);sheet.addView(perspective);
+        SeekBar.OnSeekBarChangeListener adjust=new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int n,boolean user){
+                float inset=(perspective.getProgress()-30)*w/200f;
+                Matrix m=new Matrix();
+                m.setPolyToPoly(new float[]{0,0,w,0,w,h,0,h},0,new float[]{inset,0,w-inset,0,w+inset,h,-inset,h},0,4);
+                float scale=1+crop.getProgress()/100f;
+                framing.set(saved);framing.postConcat(m);framing.postScale(scale,scale,w/2f,h/2f);preview.invalidate();
+            }
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        };
+        crop.setOnSeekBarChangeListener(adjust);perspective.setOnSeekBarChangeListener(adjust);
+        AlertDialog dialog=new AlertDialog.Builder(host,android.R.style.Theme_Material_Light_Dialog_Alert).setView(sheet)
+            .setPositiveButton("Done",null).setNegativeButton("Cancel",(d,i)->{framing.set(saved);refresh();})
+            .setNeutralButton("Reset",(d,i)->{framing.reset();refresh();})
+            .setOnCancelListener(d->{framing.set(saved);refresh();}).create();
+        dialog.show();dialog.getWindow().setGravity(Gravity.BOTTOM);dialog.getWindow().setDimAmount(.08f);
+    }
     private void finishEdit(){
         if(busy)return;
-        if(layer==null&&angle==0){
+        if(layer==null&&angle==0&&framing.isIdentity()){
             status.setText("Nothing changed yet. Tap Auto cut, use Erase or adjust Straighten.");
             return;
         }
@@ -334,7 +407,7 @@ final class CutoutEditor extends Dialog {
         float tilt=angle;Bitmap cut=layer;
         white.setEnabled(false);black.setEnabled(false);slider.setEnabled(false);
         worker.execute(()->{
-            Edit edit=new Edit(source,cut,color,tilt);
+            Edit edit=new Edit(source,cut,color,tilt,framing);
             host.runOnUiThread(()->{if(!closed&&isShowing()&&!host.isDestroyed()){
                 accept.accept(edit);dismiss();
                 Toast.makeText(host,"Photo applied",Toast.LENGTH_SHORT).show();
@@ -348,16 +421,18 @@ final class CutoutEditor extends Dialog {
         final float[] point=new float[2];
         float lastX,lastY,scale;
         Canvas target;
+        float zoom=1,dx=0,dy=0,lastSpan,midX,midY;
+        boolean pinching;
         Preview(){super(host);setContentDescription("Photo cutout preview. Drag to edit the mask.");}
         @Override protected void onDraw(Canvas c){
-            float fit=Math.min(getWidth()/(float)w,getHeight()/(float)h);
-            float l=(getWidth()-w*fit)/2,t=(getHeight()-h*fit)/2;
+            float fit=zoom*Math.min(getWidth()/(float)w,getHeight()/(float)h);
+            float l=dx+(getWidth()-w*fit)/2,t=dy+(getHeight()-h*fit)/2;
             area.set(l,t,l+w*fit,t+h*fit);
             draw.setColor(background);c.drawRect(area,draw);
-            Matrix m=transform(w,h,angle);m.postScale(fit,fit);m.postTranslate(l,t);
+            Matrix m=compare?new Matrix():transform(w,h,angle);if(!compare)m.postConcat(framing);m.postScale(fit,fit);m.postTranslate(l,t);
             m.invert(inverse);scale=m.mapRadius(1);
-            c.drawBitmap(layer==null?source:layer,m,draw);
-            if(aligning){
+            c.save();c.clipRect(area);c.drawBitmap(compare||layer==null?source:layer,m,draw);c.restore();
+            if(aligning&&!compare){
                 for(int pass=0;pass<2;pass++){
                     draw.setStrokeWidth(pass==0?3:1);draw.setColor(pass==0?0x66000000:0xccffffff);
                     for(int i=1;i<6;i++){
@@ -368,14 +443,31 @@ final class CutoutEditor extends Dialog {
             }
         }
         @Override public boolean onTouchEvent(MotionEvent e){
-            if(busy||aligning||scale<=0)return false;
+            if(busy||scale<=0)return false;
+            if(e.getActionMasked()==MotionEvent.ACTION_DOWN)pinching=false;
+            if(e.getPointerCount()>=2){
+                float cx=(e.getX(0)+e.getX(1))/2,cy=(e.getY(0)+e.getY(1))/2;
+                float span=(float)Math.hypot(e.getX(1)-e.getX(0),e.getY(1)-e.getY(0));
+                if(!pinching){
+                    if(target!=null&&!history.isEmpty()){layer=history.removeLast();target=null;refresh();}
+                    pinching=true;
+                }else if(lastSpan>0){
+                    float next=Math.max(1,Math.min(6,zoom*span/lastSpan));
+                    dx=cx-getWidth()/2f+(dx+getWidth()/2f-midX)*next/zoom;
+                    dy=cy-getHeight()/2f+(dy+getHeight()/2f-midY)*next/zoom;
+                    float bx=getWidth()*(next-1)/2,by=getHeight()*(next-1)/2;
+                    dx=Math.max(-bx,Math.min(bx,dx));dy=Math.max(-by,Math.min(by,dy));zoom=next;
+                }
+                lastSpan=span;midX=cx;midY=cy;invalidate();return true;
+            }
+            if(pinching||aligning||compare)return true;
             point[0]=e.getX();point[1]=e.getY();inverse.mapPoints(point);
             float x=point[0],y=point[1];
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
                     if(x<0||y<0||x>=w||y>=h)return false;
-                    previous=layer==null?source:layer;
-                    layer=previous.copy(Bitmap.Config.ARGB_8888,true);
+                    snapshot();
+                    layer=history.peekLast().copy(Bitmap.Config.ARGB_8888,true);
                     layer.setHasAlpha(true);
                     target=new Canvas(layer);
                     brush.setStrokeWidth(diameter*host.getResources().getDisplayMetrics().density/scale);

@@ -136,8 +136,43 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         scanCode=null;scanLookup=null;status=null;
         ComposeWorkspace.mount(this,p,light);
     }
-    public void navigate(String p){if(!page.equals(p))show(p);}
-    public void navigateFromRibbon(String p){if(page.equals(p))return;dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
+    private final ArrayDeque<String> trail=new ArrayDeque<>();
+    public Map<String,String> duplicateRow;
+    public String libraryScope="All",libraryStart="",libraryFocus="";
+    public void openLibrary(String scope,String start,String id){
+        libraryScope=scope;libraryStart=start;libraryFocus=id;
+        navigate("Samples");
+    }
+    public void backPage(){show(trail.isEmpty()?"Home":trail.removeLast());}
+    private void rememberPage(String next){
+        if(next.equals("Home"))trail.clear();
+        else if(!page.equals(next)){
+            trail.remove(page);trail.addLast(page);
+            if(trail.size()>10)trail.removeFirst();
+        }
+    }
+    public void navigate(String p){if(!page.equals(p)){rememberPage(p);show(p);}}
+    public boolean connectedNetwork(){return online();}
+    public String lastUpload(){
+        long ts=sources.getLong("lastUploaded",0L);
+        return ts==0?"No upload recorded":android.text.format.DateUtils.getRelativeTimeSpanString(ts).toString();
+    }
+    public void scanTone(){
+        try{
+            android.media.ToneGenerator t=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,42);
+            t.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,90);
+            refreshTimer.postDelayed(t::release,180);
+        }catch(RuntimeException ignored){}
+    }
+    public String recentChoices(String field){return sources.getString("choices_"+field,"[]");}
+    public void rememberChoice(String field,String value){
+        try{
+            JSONArray old=new JSONArray(recentChoices(field)),next=new JSONArray().put(value);
+            for(int i=0;i<old.length()&&next.length()<5;i++)if(!value.equals(old.optString(i)))next.put(old.optString(i));
+            sources.edit().putString("choices_"+field,next.toString()).apply();
+        }catch(Exception ignored){}
+    }
+    public void navigateFromRibbon(String p){if(page.equals(p))return;rememberPage(p);dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
     public String metric(String table){return number(table.equals("pending")?pending():count(table));}
     public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){metricsIo.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
     // A local Home preference only. The sample library and upload queue use all rows.
@@ -148,8 +183,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             java.time.Instant start=java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
             java.time.LocalDate today=java.time.LocalDate.now();
             Set<String> dailyVendors=new HashSet<>();long daily=0,unsent=0,variants=0;
-            long total=0,waiting=0;
+            long total=0,waiting=0,allPending=0;
             Map<String,String> m=new HashMap<>();
+            m.put("draft",count("studio_draft")>0?"yes":"no");
+            Set<String> vendorsInRange=new HashSet<>();
             int[] days=new int[7];int recent=0;
             try(Cursor c=db.rawQuery("SELECT data,id FROM samples ORDER BY id DESC",null)){
                 while(c.moveToNext())try{
@@ -168,14 +205,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         JSONArray sz=row.optJSONArray("sizes"),cl=row.optJSONArray("colors");
                         variants+=Math.max(1,sz==null?1:sz.length())*Math.max(1,cl==null?1:cl.length());
                     }
-                    if(month&&captured.isBefore(start))continue;
-                    total++;
+                    if(!row.optBoolean("synced"))allPending++;if(month&&captured.isBefore(start))continue;
+                    total++;vendorsInRange.add(cleanKey(row.optString("Vendor")));
                     if(!row.optBoolean("synced"))waiting++;
                 }catch(Exception ignored){}
             }
             for(int i=0;i<7;i++)m.put("day"+i,Integer.toString(days[i]));
             m.put("today",number(daily));m.put("vendorsToday",number(dailyVendors.size()));m.put("pendingToday",number(unsent));m.put("variants",number(variants));
-            m.put("range",Boolean.toString(month));m.put("samples",number(total));m.put("pending",number(waiting));m.put("items",metric("items"));
+            m.put("allPending",number(allPending));vendorsInRange.remove("");m.put("rangeVendors",number(vendorsInRange.size()));m.put("range",Boolean.toString(month));m.put("samples",number(total));m.put("pending",number(waiting));m.put("items",metric("items"));
             runOnUiThread(()->{if(!isDestroyed())done.accept(m);});
         });
     }
@@ -199,7 +236,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void action(String name){
         switch(name){
             case "theme":setThemeMode(light?"Dark":"Light");break;
-            case "setup":scanSetup();break;case "setup_gallery":pickSetupImage();break;case "tap_share":nearbySetup().open();break;case "share":showSetupQr();break;case "configure":show("Connection");break;
+            case "setup":scanSetup();break;case "setup_gallery":pickSetupImage();break;case "tap_share":nearbySetup().open();break;case "share":showSetupQr();break;case "configure":navigate("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
         }
@@ -242,7 +279,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             if(isDestroyed()||request!=photoRequest||generation!=formGeneration){finished.run();return;}
             if(mask==null){toast(message);finished.run();return;}
             imageIo.execute(()->{
-                CutoutEditor.Edit next=new CutoutEditor.Edit(input,mask,color,tilt);
+                CutoutEditor.Edit next=new CutoutEditor.Edit(input,mask,color,tilt,prior==null?new Matrix():prior.frame);
                 runOnUiThread(()->{
                     if(!isDestroyed()&&request==photoRequest&&generation==formGeneration&&page.equals("New Sample")){
                         edit=next;photo=next.flat;
@@ -405,12 +442,33 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed())ready.accept(result);});
         });
     }
-    public void catalogue(Uri uri,boolean today){
+    private static String localDate(JSONObject row){
+        try{return java.time.Instant.parse(row.optString("capturedAt")).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();}
+        catch(Exception e){return "";}
+    }
+    private static boolean matchesSample(JSONObject o,String id,Map<String,String> filter){
+        String scope=filter.getOrDefault("scope","All");
+        if(scope.equals("Synced")&&!o.optBoolean("synced")||scope.equals("Pending")&&o.optBoolean("synced"))return false;
+        String from=filter.getOrDefault("from",""),to=filter.getOrDefault("to","");
+        if(!from.isEmpty()||!to.isEmpty()){
+            String d=localDate(o);
+            if(d.isEmpty()||d.compareTo(from)<0||!to.isEmpty()&&d.compareTo(to)>0)return false;
+        }
+        String q=filter.getOrDefault("q","").trim().toLowerCase(Locale.ROOT);
+        if(!q.isEmpty()){
+            StringBuilder text=new StringBuilder();
+            for(String key:new String[]{"Design","Vendor","Brand","Dept","Category","Section","Division"})text.append(o.optString(key)).append(' ');
+            String hay=text.toString().toLowerCase(Locale.ROOT);
+            for(String term:q.split("\\s+"))if(!hay.contains(term))return false;
+        }
+        return true;
+    }
+    public void catalogue(Uri uri,Map<String,String> filter,Set<String> chosen){
         if(uri==null)return;
         toast("Preparing photo catalogue…");
         io.execute(()->{
             java.time.LocalDate date=java.time.LocalDate.now();
-            String sql="SELECT data FROM samples ORDER BY id DESC";
+            String sql="SELECT data,id FROM samples ORDER BY id DESC";
             android.graphics.pdf.PdfDocument pdf=new android.graphics.pdf.PdfDocument();
             try(Cursor rows=db.rawQuery(sql,null)){
                 Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -418,13 +476,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 int n=0;
                 while(rows.moveToNext()){
                     JSONObject r=new JSONObject(rows.getString(0));
-                    if(today&&!isToday(r,date))continue;
+                    String id=rows.getString(1);
+                    if(!chosen.isEmpty()?!chosen.contains(id):!matchesSample(r,id,filter))continue;
                     if(n%4==0){
                         if(sheet!=null)pdf.finishPage(sheet);
                         sheet=pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,n/4+1).create());
                         Canvas c=sheet.getCanvas();c.drawColor(0xfffffbf5);
                         p.setColor(0xff35291f);p.setFakeBoldText(true);p.setTextSize(22);c.drawText("Cloth O Fit",30,40,p);
-                        p.setTextSize(11);p.setFakeBoldText(false);c.drawText("SAMPLE CATALOGUE    /    "+date+(today?"    /    Today":"    /    All samples"),30,62,p);
+                        p.setTextSize(11);p.setFakeBoldText(false);c.drawText("SAMPLE CATALOGUE    /    "+date+(chosen.isEmpty()?"    /    "+filter.get("scope"):"    /    Selection"),30,62,p);
                         c.drawText("Page "+(n/4+1),516,40,p);
                     }
                     Canvas c=sheet.getCanvas();int y=83+184*(n%4);
@@ -1177,6 +1236,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             final String error=firstError;final int count=uploaded,left=remaining;
             runOnUiThread(()->{
                 syncing=false;if(isDestroyed())return;
+                if(count>0)sources.edit().putLong("lastUploaded",System.currentTimeMillis()).apply();
                 if(error.isEmpty()){uploadFailures=0;sampleUploadStatus="All samples synced"+(count>0?" · "+count+" uploaded":"");}
                 else{sampleUploadStatus=left+" pending · "+error;uploadFailures=Math.min(6,uploadFailures+1);refreshTimer.postDelayed(retryUpload,Math.min(300000L,10000L*(1L<<uploadFailures)));}
                 if(syncAgain&&error.isEmpty()){syncAgain=false;syncSamples();}
@@ -1184,13 +1244,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });
     }
     private boolean entriesQuiet(String msg){return msg.equals("Samples synchronized");}
-    public void loadSamplePage(long before,java.util.function.Consumer<List<Map<String,String>>> done,java.util.function.Consumer<String> failed){
+    public void loadSamplePage(long before,Map<String,String> filter,java.util.function.Consumer<List<Map<String,String>>> done,java.util.function.Consumer<String> failed){
         metricsIo.execute(()->{try{
             List<Map<String,String>> list=new ArrayList<>();
-            String sql=before>0?"SELECT id,data FROM samples WHERE id<? ORDER BY id DESC LIMIT 30":"SELECT id,data FROM samples ORDER BY id DESC LIMIT 30";
+            String sql=before>0?"SELECT id,data FROM samples WHERE id<? ORDER BY id DESC":"SELECT id,data FROM samples ORDER BY id DESC";
             try(Cursor c=db.rawQuery(sql,before>0?new String[]{Long.toString(before)}:null)){
-                while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));Map<String,String> row=new HashMap<>();
-                    row.put("localId",Long.toString(c.getLong(0)));for(String key:new String[]{"Design","Vendor","Brand","Category","Rate","Photo"})row.put(key,o.optString(key,""));
+                while(list.size()<30&&c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));
+                    if(!matchesSample(o,c.getString(0),filter))continue;
+                    Map<String,String> row=new HashMap<>();
+                    row.put("date",localDate(o));row.put("sizes",joined(o,"sizes"));row.put("colors",joined(o,"colors"));
+                    row.put("localId",Long.toString(c.getLong(0)));for(String key:new String[]{"Design","Vendor","Brand","Category","Rate","Photo","Division","Section","Dept","category5","string_desc1","string_desc3","string_desc4"})row.put(key,o.optString(key,""));
                     row.put("status",o.optBoolean("synced")?"Synced":o.has("id")?"Pending":"Legacy local sample");list.add(row);
                 }
             }
@@ -1198,6 +1261,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failed.accept("Could not load samples");});}});
     }
     private final android.util.LruCache<String,Bitmap> thumbnailCache=new android.util.LruCache<String,Bitmap>(12*1024*1024){@Override protected int sizeOf(String key,Bitmap value){return value.getAllocationByteCount();}};
+    public void latestSample(java.util.function.Consumer<Map<String,String>> cb){
+        loadSamplePage(0,Collections.emptyMap(),rows->cb.accept(rows.isEmpty()?Collections.emptyMap():rows.get(0)),e->toast(e));
+    }
     public Bitmap libraryThumbnail(String path){
         if(path==null||path.isEmpty())return null;
         Bitmap cached=thumbnailCache.get(path);if(cached!=null)return cached;
