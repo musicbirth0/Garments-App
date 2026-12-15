@@ -1090,7 +1090,7 @@ private val studioSettings=listOf(
         SettingsRule()
         SettingsLine("Show setup QR",mark=8){a.action("share")}
         SettingsLabel("Master data")
-        SettingsLine("Refresh master data",mark=4){a.action("refresh")}
+        SettingsLine("Refresh master data","Daily after midnight · Waits for Wi-Fi or mobile data",mark=4){a.action("refresh")}
         SettingsRule()
         SettingsLine("Import item CSV",(metrics["items"]?:"—")+" records · "+a.masterStatus(101),3){a.action("item")}
         SettingsRule()

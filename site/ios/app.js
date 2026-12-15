@@ -102,6 +102,17 @@ async function importBlob(blob,meta){
  notice('Master loaded successfully');
  }finally{worker.terminate()}
 }
+let lastMasterCheck=0,nextMasterRetry=0,masterFailures=0;
+function checkDailyMaster(){
+ if(!db||busy||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;
+ const now=Date.now(),today=new Date(now).setHours(0,0,0,0);
+ if(now<nextMasterRetry||(master.length&&lastMasterCheck>=today&&lastMasterCheck<=now))return;
+ return refreshMaster(false)
+}
+async function masterChecked(){
+ lastMasterCheck=Date.now();nextMasterRetry=masterFailures=0;
+ await store('settings','masterCheckDay',lastMasterCheck).catch(()=>{})
+}
 async function refreshMaster(manual=true,verifiedItem=null){
  if(busy)return;
  if(!db){notice('Local storage is not ready');return}
@@ -114,7 +125,7 @@ async function refreshMaster(manual=true,verifiedItem=null){
  const m=verifiedItem||(await api({action:'masters'})).masters.item;
  if(!m||!m.size)throw Error('No Item Master CSV found');
  if(masterMeta?.id===m.id&&masterMeta?.modified===m.modified&&master.length&&groups.divisions?.length){
- $('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(manual)notice('Master is current');return;
+ $('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';await masterChecked();if(manual)notice('Master is current');return;
  }
  if(m.size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB); use smaller CSV');
  let chunks=[],offset=0,block=262144;
@@ -133,10 +144,11 @@ async function refreshMaster(manual=true,verifiedItem=null){
  stage='Importing / indexing';
  const blob=new Blob(chunks);chunks=[];
  if(blob.size!==m.size)throw Error('Incomplete master download');
- await importBlob(blob,m);
+ await importBlob(blob,m);await masterChecked();
  }catch(e){
  $('progress').textContent=stage+' failed: '+e.message+' · '+(master.length?'Existing master retained.':'No cached master. Import CSV manually.');
- notice(stage+' failed: '+e.message);
+ nextMasterRetry=Date.now()+Math.min(3600000,60000*2**Math.min(masterFailures++,6));
+ if(manual)notice(stage+' failed: '+e.message);
  }finally{busy=false;$('refresh').disabled=false}
 }
 $('csv').onchange=async()=>{if(busy)return;const f=$('csv').files[0];if(!f)return;busy=true;$('refresh').disabled=true;try{await importBlob(f,null)}catch(e){$('progress').textContent='Import failed: '+e.message;notice(e.message)}finally{busy=false;$('refresh').disabled=false;$('csv').value=''}};
@@ -608,7 +620,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>65){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>66){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -826,4 +838,10 @@ $('exportPdf').onclick=async()=>{
 };
 
 go("home");try{updateLists();theme()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';if(!master.length||!masterMeta?.modified||Date.now()-Number((await get('settings','masterCheck'))||0)>86400000){refreshMaster(false).then(()=>{if(master.length)store('settings','masterCheck',Date.now()).catch(()=>{})})}setInterval(()=>{theme();sync();if(currentPage==='home'&&!document.hidden)status()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=Number(await get('settings','masterCheckDay'))||0;
+ checkDailyMaster();
+ window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
+ window.addEventListener('pageshow',checkDailyMaster);
+ window.addEventListener('focus',checkDailyMaster);
+ window.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDailyMaster()});
+ setInterval(()=>{checkDailyMaster();theme();sync();if(currentPage==='home'&&!document.hidden)status()},60000);if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}catch(e){notice('Local storage unavailable: '+e.message)}})();

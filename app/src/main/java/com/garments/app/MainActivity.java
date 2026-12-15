@@ -44,7 +44,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private boolean checkingUpdate,downloadingUpdate,checkingSetup;
     private long lastUpdateCheck;
     private File pendingUpdate;
-    private static final long MASTER_INTERVAL=24L*60*60*1000;
     private final android.os.Handler refreshTimer=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable refreshTick=new Runnable(){public void run(){refreshMasters(false);syncSamples();refreshTimer.postDelayed(this,15*60*1000L);}};
     private boolean light=false;
@@ -70,6 +69,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         db.execSQL("CREATE INDEX IF NOT EXISTS bs_itemcode ON barcode_search(itemcode)");
         sources=getSharedPreferences("master_sources",MODE_PRIVATE);
         sources.edit().remove("entry_division").remove("entry_section").remove("entry_vendor").remove("entry_dept").remove("entry_category2").apply();
+        currentScreen=new java.lang.ref.WeakReference<>(this);
         light=resolveTheme(themeMode());
         applySystemBars();
         show("Home");
@@ -618,7 +618,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         try{new com.google.zxing.integration.android.IntentIntegrator(this).setCaptureActivity(PortraitScannerActivity.class).setPrompt("Align the barcode inside the frame").setBeepEnabled(false).setOrientationLocked(true).initiateScan();}
         catch(Exception e){if(scanResult!=null)scanResult.accept("");toast("Scanner unavailable: "+e.getMessage());}
     }
-    private void indexBarcode(android.database.sqlite.SQLiteStatement stmt,String code,JSONObject o){
+    private static void indexBarcode(android.database.sqlite.SQLiteStatement stmt,String code,JSONObject o){
         Map<String,String> row=new HashMap<>();Iterator<String> keys=o.keys();
         while(keys.hasNext()){String key=keys.next(),value=o.optString(key,"").trim();if(!value.isEmpty()&&!value.equalsIgnoreCase("null"))row.put(norm(key),value);}
         String mrp=firstValue(row,"mrp","maximumretailprice","retailprice");
@@ -711,7 +711,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         add(vendor,secondary("Import Vendor Master CSV",()->pick(VENDOR)),10);
         add(body,button("Refresh linked master files",()->refreshMasters(true)),16);
         add(body,secondary("Sync pending samples",()->syncSamples()),8);
-        status=label((refreshing?"Refreshing…  ":"")+"Masters refresh every 24 hours while online. Cached data remains available offline.",13,MUTED);add(body,status,16);
+        status=label((refreshing?"Refreshing…  ":"")+"Masters refresh after midnight when online. Cached data remains available offline.",13,MUTED);add(body,status,16);
     }
     private void pick(int req){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,req);}
     private static String norm(String s){StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=Character.toLowerCase(s.charAt(i));if((c>='a'&&c<='z')||(c>='0'&&c<='9'))b.append(c);}return b.toString();}
@@ -1151,7 +1151,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private JSONObject api(JSONObject q)throws Exception{
         return apiAt(q,connectionUrl(),sources.getString("api_key",""));
     }
-    private JSONObject apiAt(JSONObject q,String url,String key)throws Exception{
+    private static JSONObject apiAt(JSONObject q,String url,String key)throws Exception{
         q.put("key",key);java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
         conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json");byte[] data=q.toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(data.length);conn.setInstanceFollowRedirects(false);
         try{try(OutputStream out=conn.getOutputStream()){out.write(data);}int status=conn.getResponseCode();if(status==302||status==303){String loc=conn.getHeaderField("Location");java.net.URL target=new java.net.URL(loc);if(!target.getProtocol().equals("https")||!target.getHost().equals("script.googleusercontent.com"))throw new IOException("Unexpected redirect");conn.disconnect();conn=(java.net.HttpURLConnection)target.openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setInstanceFollowRedirects(false);}
@@ -1353,11 +1353,141 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             finally{storageMaintenanceQueued.set(false);}
         });}catch(java.util.concurrent.RejectedExecutionException e){storageMaintenanceQueued.set(false);}
     }
-    private boolean importCsv(Uri uri,int req){return importCsv(uri,req,0,100);}
+    private String refreshLabel(int req){
+        long t=sources.getLong("last_ms"+req,0);
+        if(t==0)return "Last refresh not recorded";
+        return "Last refreshed "+new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale.getDefault()).format(new java.util.Date(t));
+    }
+    private boolean online(){
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        if(cm==null)return false;
+        android.net.Network n=cm.getActiveNetwork();
+        android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+        return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+    private void refreshMasters(boolean manual){
+        if(refreshing||checkingSetup)return;
+        if(!configured()&&!sources.contains("uri"+ITEM)&&!sources.contains("uri"+VENDOR)){
+            if(manual)toast("Link the Item Master and Vendor Master first.");
+            return;
+        }
+        if(!manual){MasterJob.ensure(this);return;}
+        if(!online()){MasterJob.ensure(this);toast("Offline — using last saved master data.");return;}
+        refreshing=true;
+        io.execute(()->{
+            boolean ok=new MasterSync(getApplicationContext(),db).run(true);
+            runOnUiThread(()->{
+                refreshing=false;MasterJob.ensure(this);
+                if(isDestroyed())return;
+                if(!ok)toast("Refresh failed. Cached masters retained.");
+                queueStorageMaintenance();
+            });
+        });
+    }
+    private long lastProgressPost=0;
+    private synchronized void progress(int value,String message,boolean active,boolean failed){
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(active&&!failed&&value>0&&value<100&&now-lastProgressPost<180)return;
+        lastProgressPost=now;
+        runOnUiThread(()->{if(!isDestroyed())ComposeWorkspace.syncProgress(this,value,message,active,failed);});
+    }
+
+    private static volatile java.lang.ref.WeakReference<MainActivity> currentScreen=new java.lang.ref.WeakReference<>(null);
+    static final class MasterSync {
+        private final Context context;
+        private final SQLiteDatabase db;
+        private final SharedPreferences sources;
+        private final String url,key;
+        private boolean single;
+        MasterSync(Context context,SQLiteDatabase db){
+            this.context=context;this.db=db;
+            sources=context.getSharedPreferences("master_sources",MODE_PRIVATE);
+            url=sources.getString("api_url","");key=sources.getString("api_key","");
+        }
+        private void checkSource()throws IOException{
+            if(Thread.currentThread().isInterrupted()||!url.equals(sources.getString("api_url",""))||!key.equals(sources.getString("api_key","")))
+                throw new IOException("Refresh interrupted");
+        }
+        private void progress(int value,String message,boolean active,boolean failed){
+            MainActivity a=currentScreen.get();
+            if(a!=null&&!a.isDestroyed())a.progress(value,message,active,failed);
+        }
+        private void changed(int req){
+            MainActivity a=currentScreen.get();
+            if(a==null||a.isDestroyed())return;
+            if(req==ITEM)a.invalidateOptionCache();
+            a.storageMaintenancePending=true;
+            a.runOnUiThread(()->{
+                if(a.isDestroyed())return;
+                if(req==ITEM)a.warmVendorOptions();
+                if(a.page.equals("Masters")||a.page.equals("Home"))a.show(a.page);
+                a.queueStorageMaintenance();
+            });
+        }
+        private boolean due(int req){return MasterJob.due(sources,req);}
+        boolean run(boolean manual){
+            synchronized(MasterSync.class){
+                if(Thread.currentThread().isInterrupted())return false;
+                if(url.isEmpty()){
+                    single=true;boolean ok=true;
+                    for(int req:new int[]{ITEM,VENDOR}){
+                        String uri=sources.getString("uri"+req,null);
+                        if(uri!=null&&(manual||due(req)))ok&=importCsv(Uri.parse(uri),req,0,100);
+                    }
+                    return ok;
+                }
+                if(!manual&&!due(ITEM)&&!due(VENDOR))return true;
+                progress(0,"Checking connected master files…",true,false);
+                String error="";int percent=0;
+                try{
+                JSONObject m=apiAt(new JSONObject().put("action","masters"),url,key).getJSONObject("masters");
+                List<Integer> targets=new ArrayList<>();
+                for(int req:new int[]{ITEM,VENDOR})if(manual||due(req))targets.add(req);
+                int countTargets=targets.size(),completed=0,changed=0;
+                for(int req:targets){checkSource();
+                    String name=req==ITEM?"Item Master":"Vendor Master";
+                    int start=completed*100/Math.max(1,countTargets);
+                    int finish=(completed+1)*100/Math.max(1,countTargets);
+                    JSONObject meta=m.getJSONObject(req==ITEM?"item":"vendor");
+                    String id=meta.getString("id");long modified=meta.getLong("modified");
+                    if(!id.matches("[A-Za-z0-9_-]+"))throw new IOException("Invalid master ID");
+                    if(id.equals(sources.getString("remote_id"+req,""))&&modified==sources.getLong("remote_modified"+req,-1)&&android.database.DatabaseUtils.queryNumEntries(db,req==ITEM?"items":"vendors")>0){
+                        sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).apply();
+                        completed++;percent=Math.min(99,finish);progress(percent,name+" is already current",true,false);continue;
+                    }
+                    File temp=File.createTempFile("master",".csv",context.getCacheDir());
+                    try{
+                        java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL("https://drive.usercontent.google.com/download?id="+id+"&export=download&confirm=t").openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);
+                        long expected=meta.getLong("size");if(expected<=0)throw new IOException("Empty master file");
+                        int downloadEnd=start+(finish-start)*70/100;
+                        progress(start,"Downloading "+name+"…",true,false);
+                        try(InputStream in=conn.getInputStream();OutputStream out=new BufferedOutputStream(new FileOutputStream(temp),262144)){
+                            String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");
+                            byte[] buf=new byte[262144];int n,last=-1;long total=0,lastReport=0;
+                            while((n=in.read(buf))!=-1){checkSource();
+                                total+=n;if(total>expected)throw new IOException("Unexpected master size");out.write(buf,0,n);
+                                int downloadPercent=(int)(total*100/expected);
+                                percent=start+(downloadEnd-start)*downloadPercent/100;
+                                long now=android.os.SystemClock.elapsedRealtime();if(downloadPercent!=last&&(now-lastReport>=250||downloadPercent==100)){last=downloadPercent;lastReport=now;progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);}
+                            }
+                            if(total!=expected)throw new IOException("Incomplete master download");
+                        }finally{conn.disconnect();}
+                        percent=downloadEnd;progress(percent,"Importing "+name+" into local database…",true,false);
+                        if(!importCsv(Uri.fromFile(temp),req,downloadEnd,finish))throw new IOException(name+" import failed");
+                        sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();changed++;
+                    }finally{temp.delete();}
+                    completed++;percent=Math.min(99,finish);progress(percent,name+" updated",true,false);
+                }
+                progress(100,changed==0?"All master data and indexes are up to date":"Master data and dropdown indexes ready",false,false);
+            }catch(Exception e){error="Master refresh failed: "+e.getMessage();progress(Math.min(99,percent),error,false,true);return false;}
+
+                return true;
+            }
+        }
     private boolean importCsv(Uri uri,int req,int from,int to){
         String table=req==ITEM?"items":"vendors";int n=0;boolean success=false;String message;
-        if(!refreshing)progress(from,"Importing master data…",true,false);
-        try(InputStream in="file".equals(uri.getScheme())?new FileInputStream(new File(uri.getPath())):getContentResolver().openInputStream(uri);BufferedReader br=new BufferedReader(masterReader(in));PushbackReader r=new PushbackReader(br,1)){
+        if(single)progress(from,"Importing master data…",true,false);
+        try(InputStream in="file".equals(uri.getScheme())?new FileInputStream(new File(uri.getPath())):context.getContentResolver().openInputStream(uri);BufferedReader br=new BufferedReader(masterReader(in));PushbackReader r=new PushbackReader(br,1)){
             char delimiter=',';int best=-1,headerRow=0;String observed="";
             br.mark(4194304);
             for(char candidate:new char[]{',',';','\t','|'}){
@@ -1405,6 +1535,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     android.database.sqlite.SQLiteStatement idx=db.compileStatement("INSERT OR IGNORE INTO sample_options(grp,value) VALUES(?,?)");android.database.sqlite.SQLiteStatement search=db.compileStatement("INSERT OR REPLACE INTO barcode_search(code,dgn,brand,mrp,itemcode) VALUES(?,?,?,?,?)")){
                     List<String> row;
                     while((row=csvRow(r,delimiter))!=null){
+                        if((n&511)==0)checkSource();
                         if(row.size()==1&&row.get(0).trim().isEmpty())continue;
                         if(row.size()!=h.size())throw new IOException("Invalid column count at record "+(n+2));
                         String code="";
@@ -1431,94 +1562,27 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(n==0)throw new IOException("No data rows");
                 if(req==ITEM)db.execSQL("INSERT OR REPLACE INTO sample_index_meta(id,version) VALUES(1,4)");
                 progress(Math.min(99,to),"Finalizing local master data · "+n+" records",true,false);
-                db.setTransactionSuccessful();
+                checkSource();db.setTransactionSuccessful();
             }finally{db.endTransaction();}
-            if(req==ITEM)invalidateOptionCache();
-            storageMaintenancePending=true;
+            
+            changed(req);
             success=true;sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).putString("last",new java.text.SimpleDateFormat("dd MMM yyyy HH:mm",Locale.getDefault()).format(new java.util.Date())).apply();message="Imported "+n+" records";
         }catch(Exception e){message="Import failed; previous data retained. "+e.getMessage();}
-        if(!refreshing)progress(success?100:from,success?"Master data and indexes ready":message,false,!success);
-        final boolean ok=success;final String msg=message;runOnUiThread(()->{if(isDestroyed())return;if(ok&&req==ITEM)warmVendorOptions();if(ok&&(page.equals("Masters")||page.equals("Home")))show(page);if(status!=null&&page.equals("Masters"))status.setText(msg);toast(msg);queueStorageMaintenance();});return success;
+        if(single)progress(success?100:from,success?"Master data and indexes ready":message,false,!success);
+
+        if(single){
+            final String result=message;
+            MainActivity a=currentScreen.get();if(a!=null)a.runOnUiThread(()->{if(!a.isDestroyed()&&a.workspaceForeground)a.toast(result);});
+        }
+        return success;
     }
-    private String refreshLabel(int req){
-        long t=sources.getLong("last_ms"+req,0);
-        if(t==0)return "Last refresh not recorded";
-        return "Last refreshed "+new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",Locale.getDefault()).format(new java.util.Date(t));
     }
-    private boolean due(int req){long t=sources.getLong("last_ms"+req,0);long now=System.currentTimeMillis();return t==0||now<t||now-t>=MASTER_INTERVAL;}
-    private boolean online(){
-        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-        if(cm==null)return false;
-        android.net.Network n=cm.getActiveNetwork();
-        android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
-        return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
-    }
-    private void refreshMasters(boolean manual){
-        if(refreshing||checkingSetup)return;
-        if(!sources.getString("api_url","").isEmpty()){refreshRemote(manual);return;}
-        String a=sources.getString("uri"+ITEM,null),b=sources.getString("uri"+VENDOR,null);
-        if(a==null&&b==null){if(manual)toast("Link the Item Master and Vendor Master first.");return;}
-        final boolean itemDue=a!=null&&(manual||due(ITEM)),vendorDue=b!=null&&(manual||due(VENDOR));
-        if(!itemDue&&!vendorDue)return;
-        if(!online()){if(manual)toast("Offline — using last saved master data.");return;}
-        refreshing=true;if(manual&&status!=null)status.setText("Refreshing linked masters…");
-        io.execute(()->{try{if(itemDue)importCsv(Uri.parse(a),ITEM);if(vendorDue)importCsv(Uri.parse(b),VENDOR);}finally{runOnUiThread(()->{refreshing=false;queueStorageMaintenance();});}});
-    }
-    private long lastProgressPost=0;
-    private synchronized void progress(int value,String message,boolean active,boolean failed){
-        long now=android.os.SystemClock.elapsedRealtime();
-        if(active&&!failed&&value>0&&value<100&&now-lastProgressPost<180)return;
-        lastProgressPost=now;
-        runOnUiThread(()->{if(!isDestroyed())ComposeWorkspace.syncProgress(this,value,message,active,failed);});
-    }
-    private void refreshRemote(boolean manual){
-        if(!online()||(!manual&&!due(ITEM)&&!due(VENDOR)))return;refreshing=true;
-        progress(0,"Checking connected master files…",true,false);
-        io.execute(()->{
-            String error="";int percent=0;
-            try{
-                JSONObject m=api(new JSONObject().put("action","masters")).getJSONObject("masters");
-                List<Integer> targets=new ArrayList<>();
-                for(int req:new int[]{ITEM,VENDOR})if(manual||due(req))targets.add(req);
-                int countTargets=targets.size(),completed=0,changed=0;
-                for(int req:targets){
-                    String name=req==ITEM?"Item Master":"Vendor Master";
-                    int start=completed*100/Math.max(1,countTargets);
-                    int finish=(completed+1)*100/Math.max(1,countTargets);
-                    JSONObject meta=m.getJSONObject(req==ITEM?"item":"vendor");
-                    String id=meta.getString("id");long modified=meta.getLong("modified");
-                    if(!id.matches("[A-Za-z0-9_-]+"))throw new IOException("Invalid master ID");
-                    if(id.equals(sources.getString("remote_id"+req,""))&&modified==sources.getLong("remote_modified"+req,-1)&&count(req==ITEM?"items":"vendors")>0){
-                        sources.edit().putLong("last_ms"+req,System.currentTimeMillis()).apply();
-                        completed++;percent=Math.min(99,finish);progress(percent,name+" is already current",true,false);continue;
-                    }
-                    File temp=File.createTempFile("master",".csv",getCacheDir());
-                    try{
-                        java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL("https://drive.usercontent.google.com/download?id="+id+"&export=download&confirm=t").openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);
-                        long expected=meta.getLong("size");if(expected<=0)throw new IOException("Empty master file");
-                        int downloadEnd=start+(finish-start)*70/100;
-                        progress(start,"Downloading "+name+"…",true,false);
-                        try(InputStream in=conn.getInputStream();OutputStream out=new BufferedOutputStream(new FileOutputStream(temp),262144)){
-                            String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");
-                            byte[] buf=new byte[262144];int n,last=-1;long total=0,lastReport=0;
-                            while((n=in.read(buf))!=-1){
-                                total+=n;if(total>expected)throw new IOException("Unexpected master size");out.write(buf,0,n);
-                                int downloadPercent=(int)(total*100/expected);
-                                percent=start+(downloadEnd-start)*downloadPercent/100;
-                                long now=android.os.SystemClock.elapsedRealtime();if(downloadPercent!=last&&(now-lastReport>=250||downloadPercent==100)){last=downloadPercent;lastReport=now;progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);}
-                            }
-                            if(total!=expected)throw new IOException("Incomplete master download");
-                        }finally{conn.disconnect();}
-                        percent=downloadEnd;progress(percent,"Importing "+name+" into local database…",true,false);
-                        if(!importCsv(Uri.fromFile(temp),req,downloadEnd,finish))throw new IOException(name+" import failed");
-                        sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();changed++;
-                    }finally{temp.delete();}
-                    completed++;percent=Math.min(99,finish);progress(percent,name+" updated",true,false);
-                }
-                ensureSampleIndex();progress(100,changed==0?"All master data and indexes are up to date":"Master data and dropdown indexes ready",false,false);
-            }catch(Exception e){error="Master refresh failed: "+e.getMessage();progress(Math.min(99,percent),error,false,true);}
-            final String msg=error;runOnUiThread(()->{refreshing=false;if(!msg.isEmpty())toast(msg);queueStorageMaintenance();});
-        });
+    private void importCsv(Uri uri,int req){
+        synchronized(MasterSync.class){
+            MasterSync sync=new MasterSync(getApplicationContext(),db);sync.single=true;
+            sync.importCsv(uri,req,0,100);
+        }
+        MasterJob.ensure(this);
     }
     public boolean smoothDisplayEnabled(){return sources.getBoolean("smooth_display",true);}
     public void setSmoothDisplay(boolean enabled){sources.edit().putBoolean("smooth_display",enabled).apply();applyDisplayPreference();}
