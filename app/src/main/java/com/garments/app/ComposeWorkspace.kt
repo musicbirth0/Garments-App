@@ -1073,6 +1073,7 @@ private fun sizeRank(x:String):Int{
     var picker by remember{mutableStateOf<Field?>(null)}
     var saving by remember{mutableStateOf(false)}
     var photoMenu by remember{mutableStateOf(false)}
+    var cutting by remember{mutableStateOf(false)}
     var confirmClear by remember{mutableStateOf(false)}
     val scroll=rememberScrollState()
     val scope=rememberCoroutineScope()
@@ -1163,15 +1164,45 @@ private fun sizeRank(x:String):Int{
                 }
             }
         Fold("Photo",1,initial=true){
-            Box{
-                Surface(onClick={photoMenu=true},enabled=!saving,modifier=Modifier.size(76.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
-                    if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
-                    else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TactileGlyph(Icons.Default.Add,"Add garment photo",tint=BubbleInk,size=24);Text("Photo (optional)",fontSize=9.sp)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                Box{
+                    Surface(onClick={photoMenu=true},enabled=!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
+                        if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
+                        else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TactileGlyph(Icons.Default.Add,"Add garment photo",tint=BubbleInk,size=24);Text("Photo (optional)",fontSize=9.sp)}
+                    }
+                    DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
+                        DropdownMenuItem(text={Text("Camera")},onClick={photoMenu=false;a.captureComposePhoto(false)})
+                        DropdownMenuItem(text={Text("Gallery")},onClick={photoMenu=false;a.captureComposePhoto(true)})
+                        if(photo!=null){DropdownMenuItem(text={Text("Edit photo")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
+                    }
                 }
-                DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
-                    DropdownMenuItem(text={Text("Camera")},onClick={photoMenu=false;a.captureComposePhoto(false)})
-                    DropdownMenuItem(text={Text("Gallery")},onClick={photoMenu=false;a.captureComposePhoto(true)})
-                    if(photo!=null){DropdownMenuItem(text={Text("Edit photo")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
+                if(photo!=null){
+                    val chosen=a.quickBackground()
+                    val active=!saving&&!cutting
+                    fun quick(color:Int){
+                        if(saving||cutting)return
+                        cutting=true
+                        a.quickPhoto(color){cutting=false}
+                    }
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Button(onClick={quick(0)},enabled=active,modifier=Modifier.fillMaxWidth().height(48.dp),
+                            shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(horizontal=4.dp),
+                            colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF865317),contentColor=Color.White)){
+                            Text(if(cutting)"Processing…" else "Auto Cut",fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+                        }
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            for((name,value) in listOf("White" to android.graphics.Color.WHITE,"Black" to android.graphics.Color.BLACK)){
+                                val picked=chosen==value
+                                Surface(onClick={quick(value)},enabled=active,
+                                    modifier=Modifier.weight(1f).height(48.dp).semantics{selected=picked},
+                                    color=Color(value),contentColor=if(name=="White")Color.Black else Color.White,
+                                    shape=RoundedCornerShape(14.dp),
+                                    border=if(picked)BorderStroke(3.dp,Color(0xFFD39A46)) else sampleBorder()){
+                                    Box(contentAlignment=Alignment.Center){Text(name,fontSize=13.sp,fontWeight=FontWeight.Medium)}
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1199,13 +1230,13 @@ private fun sizeRank(x:String):Int{
             OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
-            OutlinedButton(onClick={confirmClear=true},enabled=!saving&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
+            OutlinedButton(onClick={confirmClear=true},enabled=!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
         }
         InlineUploadStatus(a)
     }
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=16.dp,vertical=8.dp)){
-        Button(colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color.White),enabled=!saving,onClick={
-            if(saving)return@Button
+        Button(colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color.White),enabled=!saving&&!cutting,onClick={
+            if(saving||cutting)return@Button
             focus.clearFocus();draft();saving=true
             a.saveEntrySample(false,values.toMap(),sizes.toSet(),colours.toSet(),price){ok->
                 saving=false

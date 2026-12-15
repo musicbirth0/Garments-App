@@ -15,7 +15,7 @@ final class CutoutEditor extends Dialog {
     private final Activity host;
     private final Bitmap source;
     private final Executor worker;
-    private final Consumer<Bitmap> accept;
+    private final Consumer<Edit> accept;
     private final int w,h;
     private Bitmap layer,previous;
     private Preview preview;
@@ -27,14 +27,14 @@ final class CutoutEditor extends Dialog {
     private TextView label;
     private SeekBar slider;
     private float angle;
-    private int run;
-    private android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private Detector detector;
     private volatile boolean closed;
     private float diameter=18;
 
-    CutoutEditor(Activity activity,Bitmap image,Executor io,Consumer<Bitmap> done){
+    CutoutEditor(Activity activity,Bitmap image,Executor io,Edit prior,Consumer<Edit> done){
         super(activity,android.R.style.Theme_Material_Light_NoActionBar);
-        host=activity;source=image;worker=io;accept=done;
+        host=activity;source=prior==null?image:prior.source;worker=io;accept=done;
+        if(prior!=null){layer=prior.mask;background=prior.color;angle=prior.angle;}
         w=image.getWidth();h=image.getHeight();
     }
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
@@ -116,7 +116,7 @@ final class CutoutEditor extends Dialog {
         apply=button(footer,"Apply",this::finishEdit);
         style(apply,true);
         setContentView(root);
-        setOnDismissListener(d->{closed=true;handler.removeCallbacksAndMessages(null);});
+        setOnDismissListener(d->{closed=true;if(detector!=null)detector.cancel();});
         refresh();
     }
     private void mode(boolean align,boolean restoreTool){
@@ -139,146 +139,184 @@ final class CutoutEditor extends Dialog {
         apply.setAlpha(busy?.5f:1f);detect.setText(saving?"Auto cut":busy?"Cutting…":"Auto cut");
         preview.invalidate();
     }
-    private void result(int id,Bitmap next,String message){
-        host.runOnUiThread(()->{
-            if(id!=run||closed||host.isDestroyed()||!isShowing())return;
-            if(next!=null){previous=layer==null?source:layer;layer=next;}
-            busy=false;status.setText(message);refresh();
-        });
-    }
     private void segment(){
         if(busy)return;
         busy=true;refresh();
         status.setText("Detecting the subject… Offline edge detection is available.");
-        int id=++run;
-        Runnable fallback=()->{
-            if(closed||id!=run||!busy||saving||host.isDestroyed())return;
-            int local=++run;
-            status.setText("Finding edges on this device…");
-            worker.execute(()->{
-                Bitmap cut=null;
-                try{cut=refine(edgeMask());}catch(RuntimeException ignored){}
-                result(local,cut,cut==null?"No clear outline. Use Erase or try a contrasting backdrop.":
-                    "Offline cut ready. Check edges with White and Black before applying.");
+        detector=new Detector(host,source,worker,(next,message)->{
+            if(closed||!isShowing())return;
+            if(next!=null){previous=layer==null?source:layer;layer=next;}
+            busy=false;status.setText(message);refresh();
+        });
+        detector.start();
+    }
+
+    // Shared by the inline shortcuts and the full editor. One detector per request.
+    static final class Detector {
+        private final Activity host;
+        private final Bitmap source;
+        private final Executor worker;
+        private final int w,h;
+        private final java.util.function.BiConsumer<Bitmap,String> done;
+        private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+        private volatile boolean closed;
+        private int run;
+        Detector(Activity activity,Bitmap input,Executor io,java.util.function.BiConsumer<Bitmap,String> callback){
+            host=activity;source=input;worker=io;done=callback;
+            w=input.getWidth();h=input.getHeight();
+        }
+        void cancel(){closed=true;handler.removeCallbacksAndMessages(null);}
+        private void result(int id,Bitmap next,String message){
+            host.runOnUiThread(()->{
+                if(id!=run||closed||host.isDestroyed())return;
+                cancel();done.accept(next,message);
             });
-        };
-        handler.postDelayed(fallback,6000);
-        try{
-            SubjectSegmenterOptions options=new SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build();
-            SubjectSegmenter client=SubjectSegmentation.getClient(options);
-            try{
-                client.process(InputImage.fromBitmap(source,0)).addOnCompleteListener(task->{
-                    client.close();
-                    if(closed||host.isDestroyed()||run!=id)return;
-                    if(!task.isSuccessful()){fallback.run();return;}
-                    FloatBuffer mask=task.getResult().getForegroundConfidenceMask();
-                    worker.execute(()->{
-                        Bitmap cut=null;
-                        try{cut=refine(mask);}catch(RuntimeException ignored){}
-                        if(cut==null)handler.post(fallback);
-                        else result(id,cut,"Cutout ready. Check both backgrounds and brush to correct edges.");
-                    });
+        }
+        void start(){
+            int id=++run;
+            Runnable fallback=()->{
+                if(closed||id!=run||host.isDestroyed())return;
+                int local=++run;
+
+                worker.execute(()->{
+                    Bitmap cut=null;
+                    try{cut=refine(edgeMask());}catch(RuntimeException ignored){}
+                    result(local,cut,cut==null?"No clear outline. Use Erase or try a contrasting backdrop.":
+                        "Offline cut ready. Check edges with White and Black before applying.");
                 });
-            }catch(RuntimeException e){client.close();throw e;}
-        }catch(RuntimeException e){fallback.run();}
-    }
+            };
+            handler.postDelayed(fallback,6000);
+            try{
+                SubjectSegmenterOptions options=new SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build();
+                SubjectSegmenter client=SubjectSegmentation.getClient(options);
+                try{
+                    client.process(InputImage.fromBitmap(source,0)).addOnCompleteListener(task->{
+                        client.close();
+                        if(closed||host.isDestroyed()||run!=id)return;
+                        if(!task.isSuccessful()){fallback.run();return;}
+                        FloatBuffer mask=task.getResult().getForegroundConfidenceMask();
+                        worker.execute(()->{
+                            Bitmap cut=null;
+                            try{cut=refine(mask);}catch(RuntimeException ignored){}
+                            if(cut==null)handler.post(fallback);
+                            else result(id,cut,"Cutout ready. Check both backgrounds and brush to correct edges.");
+                        });
+                    });
+                }catch(RuntimeException e){client.close();throw e;}
+            }catch(RuntimeException e){fallback.run();}
+        }
 
-    // Estimate the lowest accumulated colour discontinuity to any image border.
-    // Multiple sweeps allow curved paths around cuffs, collars and sleeves.
-    private static float pathCost(int a,int b,float prior){
-        int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),v=Color.blue(a)-Color.blue(b);
-        float delta=(r*r+g*g+v*v)/3f;
-        float chroma=(r-v)*(r-v)+(g-v)*(g-v);
-        return prior+Math.max(0,delta+chroma*.65f-10)/(delta+chroma*.65f+135f);
-    }
-    private FloatBuffer edgeMask(){
-        int width=Math.min(w,Math.max(2,Math.round(480f*w/Math.max(w,h))));
-        int height=Math.min(h,Math.max(2,Math.round(480f*h/Math.max(w,h))));
-        Bitmap small=Bitmap.createScaledBitmap(source,width,height,true);
-        int[] rgb=new int[width*height];
-        small.getPixels(rgb,0,width,0,0,width,height);
-        float[] cost=new float[rgb.length];
-        // A garment can run off the frame. Only seed margins consistent with
-        // the upper backdrop, then propagate into the bottom and side pixels too.
-        java.util.Arrays.fill(cost,100f);
-        int span=Math.max(1,width/10);
-        for(int side=0;side<2;side++){
-            int sr=0,sg=0,sb=0;
-            for(int x=0;x<span;x++){
-                int p=rgb[side==0?x:width-1-x];
-                sr+=Color.red(p);sg+=Color.green(p);sb+=Color.blue(p);
-            }
-            for(int y=0;y<height;y++){
-                int index=y*width+(side==0?0:width-1),q=rgb[index];
-                int r=Color.red(q)-sr/span,g=Color.green(q)-sg/span,b=Color.blue(q)-sb/span;
-                if(y==0||(r*r+g*g+b*b<4800&&Math.abs(r-b)<25&&Math.abs(r-g)<20))
-                    cost[index]=0;
-            }
+        // Estimate the lowest accumulated colour discontinuity to any image border.
+        // Multiple sweeps allow curved paths around cuffs, collars and sleeves.
+        private static float pathCost(int a,int b,float prior){
+            int r=Color.red(a)-Color.red(b),g=Color.green(a)-Color.green(b),v=Color.blue(a)-Color.blue(b);
+            float delta=(r*r+g*g+v*v)/3f;
+            float chroma=(r-v)*(r-v)+(g-v)*(g-v);
+            return prior+Math.max(0,delta+chroma*.65f-10)/(delta+chroma*.65f+135f);
         }
-        for(int pass=0;pass<6;pass++){
-            int step=pass%2==0?1:-1;
-            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-                int i=step==1?y*width+x:rgb.length-1-y*width-x;
-                int j=i-step,k=i-step*width;
-                if(x>0)cost[i]=Math.min(cost[i],pathCost(rgb[i],rgb[j],cost[j]));
-                if(y>0)cost[i]=Math.min(cost[i],pathCost(rgb[i],rgb[k],cost[k]));
-            }
-        }
-        float[] full=new float[w*h];
-        for(int y=0;y<h;y++){
-            float sy=y*(height-1f)/Math.max(1,h-1);
-            int row=(int)sy*width,next=Math.min(row+width,rgb.length-width);
-            float ty=sy-(int)sy;
-            for(int x=0;x<w;x++){
-                float sx=x*(width-1f)/Math.max(1,w-1);
-                int left=(int)sx,right=Math.min(width-1,left+1);
-                float tx=sx-left;
-                float d=(1-ty)*((1-tx)*cost[row+left]+tx*cost[row+right])
-                       +ty*((1-tx)*cost[next+left]+tx*cost[next+right]);
-                full[y*w+x]=Math.min(1f,d/1.05f);
-            }
-        }
-        return FloatBuffer.wrap(full);
-    }
-
-    // Joint bilateral refinement uses the actual photo edges near uncertain mask boundaries.
-    private Bitmap refine(FloatBuffer mask){
-        int count=w*h;
-        if(mask==null||mask.limit()<count)return null;
-        int[] pixels=new int[count];
-        source.getPixels(pixels,0,w,0,0,w,h);
-        int inside=0,outside=0;
-        for(int y=0;y<h;y++){
-            if(closed)return null;
-            for(int x=0;x<w;x++){
-                int i=y*w+x,p=pixels[i];
-                float value=mask.get(i);
-                if(value>0.04f&&value<0.96f){
-                    float sum=0,weights=0;
-                    for(int dy=-4;dy<=4;dy+=2)for(int dx=-4;dx<=4;dx+=2){
-                        if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;
-                        int j=i+dy*w+dx,q=pixels[j];
-                        int r=Color.red(p)-Color.red(q),g=Color.green(p)-Color.green(q),b=Color.blue(p)-Color.blue(q);
-                        float contrast=(r*r+g*g+b*b)/1350f;
-                        float weight=1f/((1+contrast*contrast)*(1+(dx*dx+dy*dy)/18f));
-                        weights+=weight;sum+=weight*mask.get(j);
-                    }
-                    value=sum/weights;
+        private FloatBuffer edgeMask(){
+            int width=Math.min(w,Math.max(2,Math.round(480f*w/Math.max(w,h))));
+            int height=Math.min(h,Math.max(2,Math.round(480f*h/Math.max(w,h))));
+            Bitmap small=Bitmap.createScaledBitmap(source,width,height,true);
+            int[] rgb=new int[width*height];
+            small.getPixels(rgb,0,width,0,0,width,height);
+            float[] cost=new float[rgb.length];
+            // A garment can run off the frame. Only seed margins consistent with
+            // the upper backdrop, then propagate into the bottom and side pixels too.
+            java.util.Arrays.fill(cost,100f);
+            int span=Math.max(1,width/10);
+            for(int side=0;side<2;side++){
+                int sr=0,sg=0,sb=0;
+                for(int x=0;x<span;x++){
+                    int p=rgb[side==0?x:width-1-x];
+                    sr+=Color.red(p);sg+=Color.green(p);sb+=Color.blue(p);
                 }
-                float t=Math.max(0f,Math.min(1f,(value-.32f)/.40f));
-                int a=Math.round(Color.alpha(p)*t*t*(3-2*t));
-                if(a>220)inside++;
-                if(a<25)outside++;
-                pixels[i]=(p&0xffffff)|(a<<24);
+                for(int y=0;y<height;y++){
+                    int index=y*width+(side==0?0:width-1),q=rgb[index];
+                    int r=Color.red(q)-sr/span,g=Color.green(q)-sg/span,b=Color.blue(q)-sb/span;
+                    if(y==0||(r*r+g*g+b*b<4800&&Math.abs(r-b)<25&&Math.abs(r-g)<20))
+                        cost[index]=0;
+                }
             }
+            for(int pass=0;pass<6;pass++){
+                int step=pass%2==0?1:-1;
+                for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                    int i=step==1?y*width+x:rgb.length-1-y*width-x;
+                    int j=i-step,k=i-step*width;
+                    if(x>0)cost[i]=Math.min(cost[i],pathCost(rgb[i],rgb[j],cost[j]));
+                    if(y>0)cost[i]=Math.min(cost[i],pathCost(rgb[i],rgb[k],cost[k]));
+                }
+            }
+            float[] full=new float[w*h];
+            for(int y=0;y<h;y++){
+                float sy=y*(height-1f)/Math.max(1,h-1);
+                int row=(int)sy*width,next=Math.min(row+width,rgb.length-width);
+                float ty=sy-(int)sy;
+                for(int x=0;x<w;x++){
+                    float sx=x*(width-1f)/Math.max(1,w-1);
+                    int left=(int)sx,right=Math.min(width-1,left+1);
+                    float tx=sx-left;
+                    float d=(1-ty)*((1-tx)*cost[row+left]+tx*cost[row+right])
+                           +ty*((1-tx)*cost[next+left]+tx*cost[next+right]);
+                    full[y*w+x]=Math.min(1f,d/1.05f);
+                }
+            }
+            return FloatBuffer.wrap(full);
         }
-        if(inside<count/200||outside<count/500)return null;
-        Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-        out.setPixels(pixels,0,w,0,0,w,h);
-        return out;
+
+        // Joint bilateral refinement uses the actual photo edges near uncertain mask boundaries.
+        private Bitmap refine(FloatBuffer mask){
+            int count=w*h;
+            if(mask==null||mask.limit()<count)return null;
+            int[] pixels=new int[count];
+            source.getPixels(pixels,0,w,0,0,w,h);
+            int inside=0,outside=0;
+            for(int y=0;y<h;y++){
+                if(closed)return null;
+                for(int x=0;x<w;x++){
+                    int i=y*w+x,p=pixels[i];
+                    float value=mask.get(i);
+                    if(value>0.04f&&value<0.96f){
+                        float sum=0,weights=0;
+                        for(int dy=-4;dy<=4;dy+=2)for(int dx=-4;dx<=4;dx+=2){
+                            if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;
+                            int j=i+dy*w+dx,q=pixels[j];
+                            int r=Color.red(p)-Color.red(q),g=Color.green(p)-Color.green(q),b=Color.blue(p)-Color.blue(q);
+                            float contrast=(r*r+g*g+b*b)/1350f;
+                            float weight=1f/((1+contrast*contrast)*(1+(dx*dx+dy*dy)/18f));
+                            weights+=weight;sum+=weight*mask.get(j);
+                        }
+                        value=sum/weights;
+                    }
+                    float t=Math.max(0f,Math.min(1f,(value-.32f)/.40f));
+                    int a=Math.round(Color.alpha(p)*t*t*(3-2*t));
+                    if(a>220)inside++;
+                    if(a<25)outside++;
+                    pixels[i]=(p&0xffffff)|(a<<24);
+                }
+            }
+            if(inside<count/200||outside<count/500)return null;
+            Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            out.setPixels(pixels,0,w,0,0,w,h);
+            return out;
+        }
+    }
+
+    // Keep an unflattened mask for this sample only. Recolouring never re-segments it.
+    static final class Edit {
+        final Bitmap source,mask,flat;
+        final int color;
+        final float angle;
+        Edit(Bitmap image,Bitmap cut,int background,float tilt){
+            source=image;mask=cut;color=background;angle=tilt;
+            int w=image.getWidth(),h=image.getHeight();
+            flat=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(flat);canvas.drawColor(color);
+            canvas.drawBitmap(mask==null?source:mask,transform(w,h,angle),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+        }
     }
     // Fit the entire rotated photo into its original frame, including garment corners.
-    private Matrix transform(){
+    private static Matrix transform(int w,int h,float angle){
         double r=Math.toRadians(Math.abs(angle));
         float fit=(float)Math.min(w/(w*Math.cos(r)+h*Math.sin(r)),h/(h*Math.cos(r)+w*Math.sin(r)));
         Matrix m=new Matrix();m.setRotate(angle,w*.5f,h*.5f);
@@ -293,15 +331,12 @@ final class CutoutEditor extends Dialog {
         }
         saving=busy=true;refresh();status.setText("Preparing photo…");
         int color=background;
-        Matrix matrix=transform();
-        Bitmap input=layer==null?source:layer;
+        float tilt=angle;Bitmap cut=layer;
         white.setEnabled(false);black.setEnabled(false);slider.setEnabled(false);
         worker.execute(()->{
-            Bitmap flat=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-            Canvas canvas=new Canvas(flat);canvas.drawColor(color);
-            canvas.drawBitmap(input,matrix,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            Edit edit=new Edit(source,cut,color,tilt);
             host.runOnUiThread(()->{if(!closed&&isShowing()&&!host.isDestroyed()){
-                accept.accept(flat);dismiss();
+                accept.accept(edit);dismiss();
                 Toast.makeText(host,"Photo applied",Toast.LENGTH_SHORT).show();
             }});
         });
@@ -319,7 +354,7 @@ final class CutoutEditor extends Dialog {
             float l=(getWidth()-w*fit)/2,t=(getHeight()-h*fit)/2;
             area.set(l,t,l+w*fit,t+h*fit);
             draw.setColor(background);c.drawRect(area,draw);
-            Matrix m=transform();m.postScale(fit,fit);m.postTranslate(l,t);
+            Matrix m=transform(w,h,angle);m.postScale(fit,fit);m.postTranslate(l,t);
             m.invert(inverse);scale=m.mapRadius(1);
             c.drawBitmap(layer==null?source:layer,m,draw);
             if(aligning){

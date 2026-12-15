@@ -217,12 +217,47 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         lookupIo.execute(()->{try{List<String> list=options(field,vendor,brand,dept);runOnUiThread(()->{if(!isDestroyed())success.accept(list);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())failure.accept(e.getMessage());});}});
     }
     public void beginComposeSample(){
-        photoRequest++;formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();photo=null;originalPhoto=null;photoView=null;
+        photoRequest++;formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();clearCut();photo=null;originalPhoto=null;photoView=null;
+    }
+    private CutoutEditor.Edit edit;
+    private CutoutEditor.Detector quickDetector;
+    private void clearCut(){
+        edit=null;
+        if(quickDetector!=null){quickDetector.cancel();quickDetector=null;}
+    }
+    public int quickBackground(){return edit==null||edit.mask==null?0:edit.color;}
+    public void quickPhoto(int choice,Runnable finished){
+        if(photo==null||quickDetector!=null){finished.run();return;}
+        final int request=++photoRequest,generation=formGeneration;
+        CutoutEditor.Edit prior=edit;
+        Bitmap input=prior==null?photo:prior.source;
+        int color=choice==0?(prior==null?Color.WHITE:prior.color):choice;
+        float tilt=prior==null?0:prior.angle;
+        java.util.function.BiConsumer<Bitmap,String> render=(mask,message)->{
+            quickDetector=null;
+            if(isDestroyed()||request!=photoRequest||generation!=formGeneration){finished.run();return;}
+            if(mask==null){toast(message);finished.run();return;}
+            imageIo.execute(()->{
+                CutoutEditor.Edit next=new CutoutEditor.Edit(input,mask,color,tilt);
+                runOnUiThread(()->{
+                    if(!isDestroyed()&&request==photoRequest&&generation==formGeneration&&page.equals("New Sample")){
+                        edit=next;photo=next.flat;
+                        if(composePhotoChanged!=null)composePhotoChanged.run();
+                    }
+                    finished.run();
+                });
+            });
+        };
+        if(choice!=0&&prior!=null&&prior.mask!=null)render.accept(prior.mask,"");
+        else{
+            quickDetector=new CutoutEditor.Detector(this,input,imageIo,render);
+            quickDetector.start();
+        }
     }
     private Runnable composePhotoChanged;
     public void watchPhoto(Runnable callback){composePhotoChanged=callback;}
     public Bitmap currentPhoto(){return photo;}
-    public void removeComposePhoto(){photoRequest++;photo=null;originalPhoto=null;if(composePhotoChanged!=null)composePhotoChanged.run();}
+    public void removeComposePhoto(){photoRequest++;clearCut();photo=null;originalPhoto=null;if(composePhotoChanged!=null)composePhotoChanged.run();}
     private File pendingCapture;
     public void captureComposePhoto(boolean gallery){
         photoRequest++;
@@ -256,7 +291,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 });
                 runOnUiThread(()->{
                     if(isDestroyed()||request!=photoRequest||generation!=formGeneration||!page.equals("New Sample"))return;
-                    photo=originalPhoto=decoded;
+                    clearCut();photo=originalPhoto=decoded;
                     if(photoView!=null)photoView.setImageBitmap(photo);
                     if(composePhotoChanged!=null)composePhotoChanged.run();
                 });
@@ -292,7 +327,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             final Bitmap restored=decoded;
             runOnUiThread(()->{
                 if(isDestroyed()||epoch!=formGeneration||!page.equals("New Sample"))return;
-                if(request==photoRequest){photo=restored;originalPhoto=restored;}
+                if(request==photoRequest){clearCut();photo=restored;originalPhoto=restored;}
                 ready.accept(form);
             });
         });
@@ -458,7 +493,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 finally{db.endTransaction();}
                 cachedDraftBytes=null;cachedDraftImage=null;ok=true;
             }catch(Exception e){if(f!=null)f.delete();msg="Save failed: "+e.getMessage();}
-            final boolean success=ok;final String message=msg;runOnUiThread(()->{if(isDestroyed())return;if(success){photoRequest++;photo=null;originalPhoto=null;storeSampleDefaults(values);if(composePhotoChanged!=null)composePhotoChanged.run();}done.accept(success);toast(message);if(success)syncSamples();});
+            final boolean success=ok;final String message=msg;runOnUiThread(()->{if(isDestroyed())return;if(success){photoRequest++;clearCut();photo=null;originalPhoto=null;storeSampleDefaults(values);if(composePhotoChanged!=null)composePhotoChanged.run();}done.accept(success);toast(message);if(success)syncSamples();});
         });
     }
     private void more(){
@@ -825,7 +860,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         dismissPicker();formGeneration++;selectedVendor="";selectedBrand="";selectedDept="";attributes.clear();sizes.clear();colours.clear();
         add(body,heading("Create sample",24),8);add(body,label("Choose master values, add a garment photo and save.",13,MUTED),4);
         section("01  Product details");sampleFields=vertical();add(body,sampleFields,8);renderSampleFields();
-        section("02  Garment image");photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(110));add(body,photoView,8);
+        section("02  Garment image");clearCut();photo=null;originalPhoto=null;photoView=new ImageView(this);photoView.setAdjustViewBounds(true);photoView.setMaxHeight(dp(230));photoView.setBackground(glass(false));photoView.setMinimumHeight(dp(110));add(body,photoView,8);
         LinearLayout imageActions=new LinearLayout(this);
         Button camera=secondary("Camera",()->captureComposePhoto(false));
         Button gallery=secondary("Gallery",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,104);});
@@ -1462,12 +1497,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(photoView!=null)photoView.setImageBitmap(photo);
                 if(composePhotoChanged!=null)composePhotoChanged.run();
             };
-            if(w==0)new CutoutEditor(this,current,imageIo,apply).show();
-            else if(w==1)apply.accept(original);
+            if(w==0)new CutoutEditor(this,current,imageIo,edit,next->{
+                if(request==photoRequest&&generation==formGeneration){edit=next;apply.accept(next.flat);}
+            }).show();
+            else if(w==1){clearCut();apply.accept(original);}
             else imageIo.execute(()->{
                 Matrix m=new Matrix();m.postRotate(90);
                 Bitmap rotated=Bitmap.createBitmap(current,0,0,current.getWidth(),current.getHeight(),m,true);
-                runOnUiThread(()->apply.accept(rotated));
+                runOnUiThread(()->{if(request==photoRequest){clearCut();apply.accept(rotated);}});
             });
         }).show();
     }
@@ -1488,5 +1525,5 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void toast(String s){if(isDestroyed())return;runOnUiThread(()->{if(!isDestroyed()&&!ComposeWorkspace.notice(this,s))Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
     @Override protected void onPause(){refreshTimer.removeCallbacks(releaseRate);requestRate(0f);workspaceForeground=false;queueStorageMaintenance();refreshTimer.removeCallbacks(themeTick);if(nearby!=null)nearby.stop();super.onPause();}
-    @Override protected void onDestroy(){if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();barcodeOptionIo.shutdownNow();thumbnailCache.evictAll();updateIo.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){clearCut();if(nearby!=null)nearby.stop();ComposeWorkspace.unmount(this);dismissPicker();refreshTimer.removeCallbacks(refreshTick);refreshTimer.removeCallbacks(retryUpload);refreshTimer.removeCallbacks(themeTick);io.shutdown();lookupIo.shutdownNow();metricsIo.shutdownNow();sampleIo.shutdown();imageIo.shutdownNow();uploadIo.shutdown();pickerIo.shutdownNow();barcodeIo.shutdownNow();barcodeOptionIo.shutdownNow();thumbnailCache.evictAll();updateIo.shutdownNow();super.onDestroy();}
 }
