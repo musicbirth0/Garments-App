@@ -1121,10 +1121,8 @@ private fun sizeRank(x:String):Int{
     }
     val vendor=values["vendor"].orEmpty()
     val design=values["category1"].orEmpty().trim()
-    var revision by remember{mutableStateOf(0)}
-    var history by remember(vendor,design,revision){mutableStateOf<Map<String,String>>(emptyMap())}
-    var paidInput by remember(vendor,design){mutableStateOf("")}
-    LaunchedEffect(vendor,design,revision){
+    var history by remember(vendor,design){mutableStateOf<Map<String,String>>(emptyMap())}
+    LaunchedEffect(vendor,design){
         if(vendor.isNotBlank()&&design.isNotBlank()){
             kotlinx.coroutines.delay(300)
             a.history(vendor,design){history=it}
@@ -1161,35 +1159,7 @@ private fun sizeRank(x:String):Int{
                     }
                 }
             }
-        Fold("Basic Details",0,initial=true){
-            OutlinedTextField(value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("Style No. / DGN *")},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[2],Modifier.weight(1f));SelectBox(Field("Brand","category2",custom=true),Modifier.weight(1f))}
-            SelectBox(fields[3],Modifier.fillMaxWidth())
-        }
-        Fold("Specifications",5){
-            SelectBox(fields[5])
-            for(i in 6..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
-        }
-        Fold("Pricing & Size",3){
-            if(vendor.isNotBlank()&&design.isNotBlank()){
-                val paid=history["paid"]?.toDoubleOrNull()
-                val amount=price.toDoubleOrNull()
-                if(paid!=null){
-                    Text("Previous purchase · ₹"+history["paid"]+" ("+history["source"]+")",fontWeight=FontWeight.Bold)
-                    if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "")
-                }else Text(if(history.containsKey("mixed"))"Multiple purchase rates in master" else "No verified purchase rate")
-                if(history.containsKey("quote"))Text("Last sample quote · ₹"+history["quote"])
-                OutlinedTextField(paidInput,{paidInput=it},label={Text("Previous purchase ₹ (optional)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.fillMaxWidth())
-                Row{
-                    TextButton(enabled=paidInput.toDoubleOrNull()?.let{it.isFinite()&&it>=0}==true,onClick={a.rememberPurchase(vendor,design,paidInput.trim());paidInput="";revision++}){Text("Save locally")}
-                    if(history["source"]=="entered locally")TextButton(onClick={a.rememberPurchase(vendor,design,"");revision++}){Text("Use master")}
-                }
-            }
-            SelectBox(fields[4])
-            Text(sizes.size.toString()+" sizes × "+colours.size+" colour entries · "+sizes.size*colours.size+" rows",style=MaterialTheme.typography.labelSmall)
-        OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())}
-        Fold("Images & Notes",1){
+        Fold("Photo",1,initial=true){
             Box{
                 Surface(onClick={photoMenu=true},enabled=!saving,modifier=Modifier.size(76.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
                     if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
@@ -1201,7 +1171,29 @@ private fun sizeRank(x:String):Int{
                     if(photo!=null){DropdownMenuItem(text={Text("Edit photo background")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
                 }
             }
-            OutlinedTextField(value=values["notes"].orEmpty(),onValueChange={values["notes"]=it.take(500)},label={Text("Notes")},modifier=Modifier.fillMaxWidth())
+        }
+        Fold("Basic Details",0,initial=true){
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[2],Modifier.weight(1f));SelectBox(Field("Brand","category2",custom=true),Modifier.weight(1f))}
+            SelectBox(fields[3],Modifier.fillMaxWidth())
+        }
+        Fold("Specifications",5,initial=true){
+            OutlinedTextField(value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No. *")},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
+            SelectBox(fields[4])
+            SelectBox(fields[5])
+            for(i in 6..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
+            Text(sizes.size.toString()+" sizes × "+colours.size+" colour entries · "+sizes.size*colours.size+" rows",style=MaterialTheme.typography.labelSmall)
+        }
+        Fold("Pricing",3,initial=true){
+            if(vendor.isNotBlank()&&design.isNotBlank()){
+                val paid=history["paid"]?.toDoubleOrNull()
+                val amount=price.toDoubleOrNull()
+                if(paid!=null){
+                    Text("Comparison rate · ₹"+history["paid"]+" ("+history["source"]+")",fontWeight=FontWeight.Bold)
+                    if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "")
+                }
+            }
+            OutlinedTextField(value=price,onValueChange={price=it},label={Text("Rate (INR)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
             OutlinedButton(onClick={confirmClear=true},enabled=!saving&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}

@@ -41,7 +41,7 @@ return arr}
 function options(k,target,query=''){const a=valuesFor(k),q=query.toLowerCase();const frag=document.createDocumentFragment();let n=0;for(const x of a){if(!q||x.toLowerCase().includes(q)){const o=el('option');o.value=x;frag.append(o);if(++n>=200)break}}$(target).replaceChildren(frag)}
 function updateLists(){for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select sizes';$('colors').placeholder='Select colours'}
 function applyField(k,x){editDraft();$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists();queueHistory()}
-function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;$("paid").value="";$('notes').value='';photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
+function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
 $('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';forgetDraft();clearDetails();updateLists()};
 
 async function importBlob(blob,meta){
@@ -112,7 +112,7 @@ $('photo').onchange=async()=>{const token=++photoToken,f=$('photo').files[0];pho
 const split=s=>[...new Set(s.split(',').map(trim).filter(Boolean))];
 $('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled||!draftReady)return;$('save').disabled=true;await flushDraft();committing=true;$('form').inert=true;try{const [division,section,vendor,brand,dept]=fields.map(([,k])=>selected(k)),dgn=trim($('dgn').value),sizes=split($('sizes').value),colors=split($('colors').value),rate=Number($('rate').value);if(![division,section,vendor,brand,dept,dgn].every(Boolean)||!sizes.length||!colors.length||sizes.length>50||colors.length>50||sizes.length*colors.length>200||!$('rate').value||!Number.isFinite(rate)||rate<0)throw Error('Complete required fields and valid rate (max 200 combinations)');if(master.length){for(const k of ['division','section','dept'])if(!valuesFor(k).includes(selected(k)))throw Error('Select '+k+' from Item Master')}const prior=latestQuote(await all('samples'),vendor,dgn);
 if(prior&&!confirm(vendor+' · '+dgn+' is already saved at ₹'+prior.Rate+'. Save another sample?'))return;
-const sample={notes:trim($('notes').value),id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await saveRecord(record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{committing=false;$('form').inert=false;$('save').disabled=false}};
+const sample={id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await saveRecord(record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{committing=false;$('form').inert=false;$('save').disabled=false}};
 async function sync(){if(verifyingQR||syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';await store('samples',r.sample.id,r)}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
 $('sync').onclick=sync;window.addEventListener('online',sync);
 async function renderSamples(){let list=(await all('samples')).sort((a,b)=>b.sample.capturedAt.localeCompare(a.sample.capturedAt)),frag=document.createDocumentFragment();for(const r of list.slice(0,pageSize)){const a=el('article');a.append(el('h3',r.sample.Design),el('p',[r.sample.Division,r.sample.Vendor,r.sample.Dept].join(' · ')),el('p','₹'+r.sample.Rate+' · '+(r.synced?'Synced':'Pending'+(r.error?' — '+r.error:''))));frag.append(a)}if(!list.length){const a=el('article');a.append(el('h3','No samples yet'),el('p','Create your first garment sample.'));frag.append(a)}$('samples').replaceChildren(frag);$('more').hidden=list.length<=pageSize}
@@ -376,7 +376,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>55){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.0.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>56){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.0.2 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -393,9 +393,8 @@ function welcome(){if(!cfg.name||matchMedia('(prefers-reduced-motion: reduce)').
 // Local draft, purchase references and sample history
 const clean=v=>trim(v).replace(/\s+/g,' ').toLowerCase();
 const pairKey=(vendor,design)=>JSON.stringify([clean(vendor),clean(design)]);
-const paidKey=()=> 'paid.v1.'+pairKey(selected('vendor'),$('dgn').value);
 const todayRow=r=>new Date(r.sample.capturedAt).toDateString()===new Date().toDateString();
-const formKeys=[...fields,...detailFields].map(([,k])=>'f_'+k).concat(['dgn','sizes','colors','rate','notes']);
+const formKeys=[...fields,...detailFields].map(([,k])=>'f_'+k).concat(['dgn','sizes','colors','rate']);
 let draftTimer,historyTimer,historyRev=0,draftReady=false,changed=false,committing=false;
 function editDraft(){
  if(!draftReady||committing)return;
@@ -446,7 +445,7 @@ async function previousPaid(v,d,rev){
  }
  return rates.size===1?{rate:[...rates][0],source:'Item Master'}:{multiple:rates.size>1};
 }
-let reference={},historyKey='';
+let reference={};
 function updateDelta(){
  const price=$('rate').value,base=reference.rate;
  $('delta').textContent='';
@@ -456,9 +455,7 @@ function updateDelta(){
 }
 function queueHistory(){
  clearTimeout(historyTimer);const rev=++historyRev,v=selected('vendor'),d=trim($('dgn').value);
- $('duplicate').hidden=true;$('comparison').hidden=!v||!d;reference={};updateDelta();
- if(historyKey!==paidKey())$('paid').value='';
- historyKey=paidKey();$('paidStatus').textContent='Checking history…';
+ $('duplicate').hidden=true;$('comparison').hidden=true;reference={};updateDelta();
  if(!v||!d||!db)return;
  historyTimer=setTimeout(async()=>{
   try{
@@ -466,23 +463,19 @@ function queueHistory(){
    if(rev!==historyRev)return;
    if(prev){$('duplicate').textContent='Already sampled · '+new Date(prev.capturedAt).toLocaleDateString()+' · Last quote ₹'+prev.Rate;$('duplicate').hidden=false}
    const ref=await previousPaid(v,d,rev);if(rev!==historyRev)return;
-   reference=ref;$('paidStatus').textContent=ref.source?'Previous purchase ₹'+ref.rate+' · '+ref.source:ref.multiple?'Multiple purchase rates in master':'No verified purchase rate';
-   $('useMaster').hidden=ref.source!=='entered locally';updateDelta();
+   reference=ref;
+   const available=!!ref.source&&Number.isFinite(ref.rate);
+   $('comparison').hidden=!available;
+   $('paidStatus').textContent=available?'Comparison rate · ₹'+ref.rate+' · '+ref.source:'';
+   updateDelta();
   }catch(e){notice('Unable to read rate history')}
  },300);
 }
 $('form').addEventListener('input',e=>{
- if(e.target.id==='paid')return;
  if(e.target.id==='dgn')queueHistory();
  if(e.target.id==='rate')updateDelta();
  editDraft();
 });
-$('storePaid').onclick=async()=>{
- const value=$('paid').value;
- if(!value||!Number.isFinite(Number(value))||Number(value)<0)return notice('Enter a valid purchase rate');
- try{await store('settings',paidKey(),value);$('paid').value='';queueHistory()}catch(e){notice('Unable to store rate')}
-};
-$('useMaster').onclick=async()=>{await store('settings',paidKey(),null);queueHistory()};
 $('discardDraft').onclick=()=>$('clear').click();
 window.addEventListener('pagehide',()=>{flushDraft();stopLive()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flushDraft();stopLive()}});
