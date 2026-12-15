@@ -53,7 +53,7 @@ article,.fold,.brand{margin:8px 0;padding:14px}
 .brand .badge{height:60px;width:60px;margin:0}.brand svg{width:41px;height:30px}.brand strong{display:block;font-size:16px;margin-bottom:4px}
 .fold{padding:0;overflow:hidden}.fold summary,.brand{list-style:none}
 summary::-webkit-details-marker{display:none}
-.fold summary{display:flex;gap:12px;align-items:center;padding:10px 14px;font-size:14px;font-weight:650;background:linear-gradient(120deg,var(--panel),var(--wash))}
+.fold summary{display:flex;gap:12px;align-items:center;padding:10px 14px;font-size:14px;font-weight:650;background:transparent}
 .fold summary:after,.brand:after{content:"›";font-size:21px;font-weight:400;margin-left:auto}
 .fold[open]>summary:after{transform:rotate(-90deg)}.fold summary small{display:block;margin-top:4px}
 .fold summary svg{color:var(--accent)}.fold>div{padding:0 14px 14px}
@@ -104,7 +104,7 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 #home .hero{min-height:112px}
 #home .quickGrid{position:relative;margin-top:-2px}
 #home .quick .tileIcon{margin-bottom:5px}
-#home .quick:first-child .tileIcon{box-shadow:inset 0 1px 0 #fff9}
+#home .quick:first-child .tileIcon{box-shadow:none}
 .light .quickGrid{background:radial-gradient(ellipse at 68% 39%,#c59d7480,transparent 70%)}
 body[data-screen=sample] main{padding-bottom:0}
 body[data-screen=sample] .sticky{bottom:0}
@@ -133,8 +133,8 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
 #qrVideo{max-height:45dvh;object-fit:contain;background:#12100f;border-radius:14px}
 #qrCanvas{image-rendering:pixelated}
 #qrHelp{font-size:13px;color:var(--sub);line-height:1.4}
-body{--satin:url(satin1.webp);--linen:url(linen1.webp);--glass:linear-gradient(140deg,#635b56c9,#262327d9,#524944c4);--rim:#ffffff75;--gold:linear-gradient(145deg,#fff0cf,#d0a66d 44%,#885722 78%,#ebc287);background:linear-gradient(#14101440,#14101440),var(--satin) center/cover}
-body.light{--satin:url(satin0.webp);--linen:url(linen0.webp);--glass:linear-gradient(140deg,#fffcfbea,#efe2d4ad,#fffaf3c9);--rim:#ffffffdf;background:linear-gradient(#fffaf52b,#fffaf52b),var(--satin) center/cover}
+body{--satin:url(satin1.webp);--linen:url(linen1.webp);--glass:linear-gradient(140deg,#4b4544e9,#2d292ae5,#3e3938e7);--cardEdge:#ffffff36;--rim:#ffffff75;--gold:linear-gradient(145deg,#fff0cf,#d0a66d 44%,#885722 78%,#ebc287);background:linear-gradient(#14101440,#14101440),var(--satin) center/cover}
+body.light{--satin:url(satin0.webp);--linen:url(linen0.webp);--glass:linear-gradient(140deg,#fffcfaf5,#f7eee6e8,#fffbf6ed);--cardEdge:#906b432d;--rim:#ffffffdf;background:linear-gradient(#fffaf52b,#fffaf52b),var(--satin) center/cover}
 main{background:none}body:not([data-screen=home]) main{background:#17131755}body.light:not([data-screen=home]) main{background:#fffaf580}
 #bell{background:none}
 #home .hero{min-height:67px;padding:7px 5px 12px}
@@ -145,7 +145,7 @@ main{background:none}body:not([data-screen=home]) main{background:#17131755}body
 #home .quick{position:relative;min-height:0;align-items:center;background:none;border:none;padding:3px;box-shadow:none;text-align:center;gap:2px}
 #home .quick small{display:none}
 #home .quick strong{font-size:14px;line-height:1.15;max-width:75px}
-#home .quick .tileIcon,#home .quick:first-child,#home #dailyCard,nav#ribbon,#home .metric,.fold,article,.libraryLink{background:var(--glass);border:1px solid var(--rim);box-shadow:inset 0 1px 1px #fff6,0 5px 10px var(--shade)}
+#home .quick .tileIcon,#home .quick:first-child,#home #dailyCard,nav#ribbon,#home .metric,.fold,article,.libraryLink{background:var(--glass);border:1px solid var(--rim);box-shadow:none;border-color:var(--cardEdge)}
 #home .quick .tileIcon{width:64px;height:64px;border-radius:50%;margin:0 auto 6px}
 #home .quick:first-child{grid-column:1/-1;min-height:clamp(137px,39vw,176px);border-radius:24px;text-align:left;align-items:flex-start;padding:12px 7%;margin-bottom:9px}
 #home .quick:first-child:after{content:"";position:absolute;right:0;top:-16%;height:128%;width:56%;background:var(--linen) center/contain no-repeat}

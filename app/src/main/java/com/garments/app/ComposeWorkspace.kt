@@ -345,7 +345,7 @@ private val LocalLight=compositionLocalOf{false}
     var hover by remember{mutableStateOf(-1)}
     val currentPage by rememberUpdatedState(page)
     BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp).fillMaxWidth()){
-    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,Color.White.copy(alpha=if(light).9f else .4f)),color=if(light)Color(0xCCFFF9F3)else Color(0xCB312D2B)){
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=if(light)Color(0xCCFFF9F3)else Color(0xCB312D2B)){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
             awaitEachGesture{
@@ -464,9 +464,12 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 private val Gold=Brush.linearGradient(listOf(Color(0xFFFFECCA),Color(0xFFD5A254),Color(0xFF88531F),Color(0xFFEECA8B)))
+// Elevation can bleed through translucent faces. Use a single gradient rim.
+private val PearlEdge=Brush.linearGradient(listOf(Color(0xB3FFFFFF),Color(0x50FFFFFF),Color(0x29785031)))
+private val MidnightEdge=Brush.linearGradient(listOf(Color(0x60FFFFFF),Color(0x21FFFFFF),Color(0x34D6BD9F)))
 private val Cream=Brush.linearGradient(listOf(Color(0xCEFFFCFA),Color(0x68F9E9D8),Color(0xABFFF9F1)))
-private val Porcelain=Brush.linearGradient(listOf(Color(0xEDFFFCFA),Color(0xBDEDDDD0),Color(0xDDFFFBF6)))
-private val Graphite=Brush.linearGradient(listOf(Color(0xC5635C59),Color(0xCB242124),Color(0xB74A4240)))
+private val Porcelain=Brush.linearGradient(listOf(Color(0xF5FFFCFA),Color(0xE8F7EEE6),Color(0xEDFFFBF6)))
+private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D292A),Color(0xE73E3938)))
 @Composable private fun studioInk()=if(LocalLight.current)Color(0xFF111215) else Color(0xFFFFF9F0)
 @Composable private fun brass()=if(LocalLight.current)Color(0xFF8B540F) else Color(0xFFFFD897)
 @Composable private fun StudioMark(index:Int,dpSize:Int=28,tint:Color=brass()){
@@ -499,7 +502,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xC5635C59),Color(0xCB242
     val light=LocalLight.current
     val shape=RoundedCornerShape(17.dp)
     val brush=if(!light)Graphite else if(featured)Cream else Porcelain
-    Box(m.shadow(if(light)5.dp else 2.dp,shape,clip=false,ambientColor=Color(0xFF825127),spotColor=Color(0xFF84522E)).clip(shape).background(brush).border(1.dp,Color.White.copy(alpha=if(light).82f else .33f),shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
+    Box(m.clip(shape).background(brush).border(1.dp,if(light)PearlEdge else MidnightEdge,shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
 }
@@ -862,7 +865,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xC5635C59),Color(0xCB242
         listOf(Triple(3,"Barcode\nMaster","Barcode"),Triple(2,"Scan\nBarcode","Scan"),Triple(4,"Sync\nData","Masters")).forEach{(i,title,destination)->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable{a.navigate(destination)}.padding(bottom=3.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 val circle=RoundedCornerShape(50)
-                Box(Modifier.size(65.dp).shadow(6.dp,circle).background(if(light)Porcelain else Graphite,circle).border(1.dp,Color.White.copy(alpha=if(light).96f else .48f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
+                Box(Modifier.size(65.dp).clip(circle).background(if(light)Porcelain else Graphite,circle).border(1.dp,Color.White.copy(alpha=if(light).75f else .28f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
                 Text(title,Modifier.padding(top=5.dp),fontSize=14.sp,lineHeight=16.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.SemiBold)
             }
         }
