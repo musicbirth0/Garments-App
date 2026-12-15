@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49484370300 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '4e8158836899790d3bea2527f654e29dc62d66c179f57722c805c46e10d101ed  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49497109516 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo 'f1ad94488d78a6b9f61ab93fc4542cb51ac7d75d0b11f10d7f4dfd131b6bc28e  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49497109516 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49543726351 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -103,67 +103,54 @@ jobs:
             adb shell pidof com.garments.app
           done
           timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Check new sample workflows
+      - name: Offline job waits, process exits, connectivity triggers catch-up
+        timeout-minutes: 5
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          trap 'adb logcat -b crash -d | tail -70; adb exec-out screencap -p > last.png' EXIT
-          adb shell am force-stop com.garments.app
+          pkg=com.garments.app
+          base=/data/data/$pkg
+          adb shell am force-stop $pkg
           adb root
           adb wait-for-device
-          python - <<'PY' | adb shell sqlite3 /data/data/com.garments.app/databases/cloth_fit_v1.db
-          import datetime,json
-          for i in range(5):
-              when=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=0 if i>2 else 3)
-              data=json.dumps(dict(id=str(i),Design='CF-100'+str(i),Brand='Atelier',Dept='Shirt',Category='Shirt',Section='Formal',Division='Mens',Vendor='Studio',sizes=['S','M'],colors=['Sand'],Rate=599,capturedAt=when.isoformat(),synced=i%2==1))
-              print("INSERT INTO samples(data) VALUES ('"+data+"');")
+          adb shell svc wifi disable
+          adb shell svc data disable
+          sleep 5
+          adb shell "cat $base/shared_prefs/master_sources.xml" > prefs.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as E
+          p=E.parse('prefs.xml')
+          E.SubElement(p.getroot(),'string',name='uri101').text='file:///data/data/com.garments.app/daily.csv'
+          E.SubElement(p.getroot(),'long',name='last_ms101',value='1')
+          p.write('prefs.xml')
           PY
-          adb shell am start -W -n com.garments.app/.MainActivity
+          adb shell "cat > $base/shared_prefs/master_sources.xml" < prefs.xml
+          printf 'barcode,division,section,vendor,dept,category1\nNIGHT66,Mens,Formal,A,Shirt,Demo\n' | adb shell "cat > $base/daily.csv; chmod 644 $base/daily.csv; restorecon $base/daily.csv"
+          trap 'adb logcat -b crash -d | tail -50; adb shell dumpsys jobscheduler |grep -A12 "com.garments.app/" | tail -80' EXIT
+          adb shell am start -W -n $pkg/.MainActivity
           sleep 6
-          adb exec-out screencap -p > dashboard.png
-          python action.py 'Pending Sync'
+          adb shell input keyevent 3
           sleep 3
-          adb exec-out screencap -p > pending.png
-          python action.py CF-1004 check
-          if python action.py CF-1003 check;then exit 1;fi
-          python action.py All
-          sleep 1
-          python action.py CF-1003 check
-          python action.py Grid
-          sleep 1
-          adb exec-out screencap -p > grid.png
-          python action.py CF-1004
-          sleep 2
-          adb exec-out screencap -p > detail.png
-          python action.py 'Duplicate sample'
-          sleep 2
-          python action.py Duplicate
-          sleep 2
-          adb exec-out screencap -p > create.png
-          python action.py '✓   Save Sample'
-          sleep 2
-          adb exec-out screencap -p > validate.png
-          python action.py 'DGN No. *' check
-          adb shell input keyevent 4
-          sleep 2
-          python action.py 'Sample library' check
-          python action.py Barcode
-          sleep 2
-          python action.py Browse check
-          adb exec-out screencap -p > browse.png
-          adb shell pidof com.garments.app
-      - name: Save emulator views
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: form-preview
-          path: "*.png"
-          retention-days: 2
+          adb shell am kill $pkg
+          adb shell cmd jobscheduler get-job-state $pkg 4101 | tee offline
+          grep -E 'waiting|pending' offline
+          count_rows(){ adb shell "sqlite3 $base/databases/cloth_fit_v1.db \"select count(*) from items where code='NIGHT66';\"" | tr -d '\r'; }
+          test "$(count_rows)" = 0
+          adb shell svc wifi enable
+          adb shell svc data enable
+          for i in {1..40}; do
+            sleep 4
+            if test "$(count_rows)" = 1; then break; fi
+          done
+          test "$(count_rows)" = 1
+          adb shell cmd jobscheduler get-job-state $pkg 4102 | tee tomorrow
+          grep 'waiting' tomorrow
+          echo 'PASS offline wait, background import after connectivity, next job scheduled'
   web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ad554f063e439e030a2380c7e326a668c6a69420
+          ref: 14d5f8c4c04e9c8c6a5a45fcdd8b7c1f75c7fe50
           persist-credentials: false
       - run: |
           npm install --no-save playwright-core
@@ -207,6 +194,20 @@ jobs:
           assert.equal(await p.evaluate(async()=>{const i=$('preview');await i.decode();const c=document.createElement('canvas'),x=c.getContext('2d');x.drawImage(i,0,0);return x.getImageData(0,0,1,1).data[0]<10&&!!thumb}),true)
           await p.click('#quickWhite');await p.waitForSelector('#paper[aria-pressed=true]');await p.click('#leaveEdit')
           await p.screenshot({path:'webedited.png'})
+          await p.evaluate(async()=>{
+            const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+            cfg.url='https://script.google.com/macros/s/fixture/exec';cfg.key='x'.repeat(36)
+            masterMeta={id:'fixture',modified:1,size:50};master=[{}];groups.divisions=['Mens']
+            let calls=0
+            api=async()=>{calls++;if(calls===1)throw Error('offline');return {masters:{item:masterMeta}}}
+            lastMasterCheck=new Date().setHours(0,0,0,0)-1
+            await checkDailyMaster();check(calls===1&&nextMasterRetry>Date.now(),'failed refresh backoff')
+            await checkDailyMaster();check(calls===1,'avoid duplicate retry')
+            window.dispatchEvent(new Event('online'))
+            await new Promise(r=>setTimeout(r,500))
+            await checkDailyMaster()
+            check(calls===2&&lastMasterCheck>=new Date().setHours(0,0,0,0),'reconnect success once per day')
+          })
           assert.deepEqual(errors,[])
           }finally{await b.close()}
           })()
