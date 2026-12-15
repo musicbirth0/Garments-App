@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49467701573 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo 'bea2a175431fe3ea93e13f33f4fb4416817b66961c9ecd4999b244172cde0363  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49469939087 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '88363fb067709459529a7592ca1119ed48eef833407a73d7d3388db40804e546  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49469939087 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49472403952 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -144,17 +144,36 @@ jobs:
           python action.py jacket.png || adb shell input tap 150 540
           sleep 4
           python action.py 'Garment photo'
-          python action.py 'Cutout · white or black'
-          python action.py 'Remove background'
-          sleep 12
-          if python action.py 'Auto cut unavailable. Check Play services and internet, retry Auto cut or use Erase.' check; then
-            python action.py 'Auto cut'
-            sleep 12
-          fi
+          python action.py 'Edit photo'
+          python action.py 'Cutout & straighten'
+          python action.py 'Auto cut'
+          sleep 10
           adb exec-out screencap -p > white.png
           python action.py Black
           sleep 2
           adb exec-out screencap -p > black.png
+          python action.py Straighten
+          python action.py 'Straightening angle' check
+          python - <<'PY'
+          import xml.etree.ElementTree as E,subprocess,re
+          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
+          node=next(n for n in root.iter() if n.get('class')=='android.widget.SeekBar')
+          x,y,u,v=map(int,re.findall(r'\d+',node.get('bounds')))
+          subprocess.check_call(['adb','shell','input','swipe',str((x+u)//2),str((y+v)//2),str(x+(u-x)*64//100),str((y+v)//2),'650'])
+          PY
+          sleep 1
+          adb exec-out screencap -p > tilt.png
+          python action.py Apply
+          sleep 2
+          python action.py 'Garment photo'
+          python action.py 'Edit photo'
+          python action.py 'Cutout & straighten'
+          sleep 1
+          adb exec-out screencap -p > applied.png
+          python action.py Straighten
+          python action.py 'Reset tilt'
+          python action.py '0.0°' check
+          python action.py Erase
           adb shell input swipe 410 900 510 1100 600
           python action.py Restore
           adb shell input swipe 410 900 510 1100 600
