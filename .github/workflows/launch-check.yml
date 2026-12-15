@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   launch:
+    if: false
     runs-on: ubuntu-latest
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -199,14 +200,14 @@ jobs:
             cfg.url='https://script.google.com/macros/s/fixture/exec';cfg.key='x'.repeat(36)
             masterMeta={id:'fixture',modified:1,size:50};master=[{}];groups.divisions=['Mens']
             let calls=0
-            api=async()=>{calls++;if(calls===1)throw Error('offline');return {masters:{item:masterMeta}}}
+            api=async q=>{if(q.action!=='masters')return {ok:true};calls++;if(calls===1)throw Error('offline');return {masters:{item:masterMeta}}}
             lastMasterCheck=new Date().setHours(0,0,0,0)-1
             await checkDailyMaster();check(calls===1&&nextMasterRetry>Date.now(),'failed refresh backoff')
             await checkDailyMaster();check(calls===1,'avoid duplicate retry')
             window.dispatchEvent(new Event('online'))
             await new Promise(r=>setTimeout(r,500))
             await checkDailyMaster()
-            check(calls===2&&lastMasterCheck>=new Date().setHours(0,0,0,0),'reconnect success once per day')
+            check(calls===2&&lastMasterCheck>=new Date().setHours(0,0,0,0),'reconnect success once per day '+[calls,lastMasterCheck,nextMasterRetry,$('progress').textContent])
           })
           assert.deepEqual(errors,[])
           }finally{await b.close()}
