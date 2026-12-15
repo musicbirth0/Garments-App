@@ -38,6 +38,8 @@ jobs:
             sleep 3
           done
           adb shell wm dismiss-keyguard
+          adb shell wm size 900x2000
+          adb shell wm density 350
           adb install prev/Cloth-O-Fit.apk
           adb logcat -c
           sleep 4
@@ -81,9 +83,10 @@ jobs:
           done
           exit 1
       - name: Upgrade and verify Create Sample fields
+        timeout-minutes: 4
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb install -r fix/Cloth-O-Fit.apk
+          timeout 60 adb install -r fix/Cloth-O-Fit.apk
           adb logcat -c
           sleep 3
           adb shell dumpsys package com.garments.app | head -70
@@ -99,15 +102,16 @@ jobs:
             python action.py Barcode check
             adb shell pidof com.garments.app
           done
-          adb exec-out screencap -p > home.png
+          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
           python action.py Create
           sleep 3
           python - <<'PY'
           import xml.etree.ElementTree as E,subprocess,time
-          def adb(*cmd):return subprocess.check_output(['adb',*cmd])
+          def adb(*cmd):return subprocess.check_output(['adb',*cmd],timeout=20)
           fields=[]
           for i in range(6):
-              open(f"form{i}.png","wb").write(adb("exec-out","screencap","-p"))
+              adb("shell","screencap","-p","/sdcard/form.png")
+              adb("pull","/sdcard/form.png",f"form{i}.png")
               adb("shell","uiautomator","dump","/sdcard/screen.xml")
               root=E.fromstring(adb("exec-out","cat","/sdcard/screen.xml"))
               for e in root.iter():
