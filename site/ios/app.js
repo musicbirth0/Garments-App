@@ -376,7 +376,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>61){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.0.7 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go('home');$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>62){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.0.8 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -479,6 +479,36 @@ $('form').addEventListener('input',e=>{
 $('discardDraft').onclick=()=>$('clear').click();
 window.addEventListener('pagehide',()=>{flushDraft();stopLive()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flushDraft();stopLive()}});
+const recentKey='cloth.home.recentThrough';
+let recentThrough='',lastRecent='',undoRecentTimer;
+try{recentThrough=localStorage.getItem(recentKey)||''}catch{}
+function setRecentThrough(value){
+ try{localStorage.setItem(recentKey,value);recentThrough=value;return true}
+ catch{notice('Could not update the recent list. Check device storage.');return false}
+}
+$('clearRecent').onclick=()=>{
+ if(!lastRecent||$('clearRecent').disabled)return;
+ if(!confirm('Clear recent samples from Home on this device? Saved samples, photos and pending uploads will stay in your library.'))return;
+ const previous=recentThrough;
+ if(!setRecentThrough(lastRecent))return;
+ $('clearRecent').disabled=true;
+ $('latest').classList.add('sweeping');
+ clearTimeout(undoRecentTimer);
+ setTimeout(()=>{
+  $('latest').classList.remove('sweeping');
+  if(lastRecent<=recentThrough){
+   $('latest').replaceChildren();$('clearRecent').hidden=true;lastRecent='';
+   $('recentLabel').textContent='Open sample library';
+  }
+  $('clearRecent').disabled=false;
+  $('recentUndo').hidden=false;
+  $('undoRecent').onclick=()=>{
+   if(!setRecentThrough(previous))return;
+   clearTimeout(undoRecentTimer);$('recentUndo').hidden=true;status()
+  };
+  undoRecentTimer=setTimeout(()=>{$('recentUndo').hidden=true},8000);
+ },120);
+};
 function daily(rows){
  const list=rows.filter(todayRow),v=new Set(list.map(r=>clean(r.sample.Vendor)).filter(Boolean));
  const variants=list.reduce((n,r)=>n+(r.sample.sizes?.length||1)*(r.sample.colors?.length||1),0);
@@ -488,6 +518,7 @@ function daily(rows){
  for(const row of rows){
   const when=new Date(row.sample.capturedAt),ago=end-day(when);
   if(ago>=0&&ago<7)counts[6-ago]++;
+  if(recentThrough&&row.sample.capturedAt<=recentThrough)continue;
   if(recent.length<3||row.sample.capturedAt>recent[2].sample.capturedAt){
    recent.push(row);recent.sort((a,b)=>String(b.sample.capturedAt).localeCompare(String(a.sample.capturedAt)));recent.length=Math.min(3,recent.length)
   }
@@ -500,6 +531,8 @@ function daily(rows){
    if(!r.thumbnail&&!r.photo)return el('span',r.sample.Design||'Sample');
    const image=el('img');image.alt=r.sample.Design||'Sample';image.decoding='async';image.src='data:image/jpeg;base64,'+(r.thumbnail||r.photo);return image
  }));
+ lastRecent=recent[0]?.sample.capturedAt||'';
+ $('clearRecent').hidden=!recent.length;
  $('recentLabel').textContent=recent.length?'Recent Samples':'Open sample library';
  $('daily').textContent='Today · '+list.length+' samples';
  $('dailyDetail').textContent=v.size+' vendors · '+variants+' variants · '+list.filter(r=>!r.synced).length+' pending';

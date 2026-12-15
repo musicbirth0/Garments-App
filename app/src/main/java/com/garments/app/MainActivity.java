@@ -140,6 +140,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void navigateFromRibbon(String p){if(page.equals(p))return;dismissPicker();page=p;WHITE=light?0xff12283d:0xfff2faff;MUTED=light?0xff526b80:0xffb4cddd;scanCode=null;scanLookup=null;status=null;ComposeWorkspace.mountRibbon(this,p,light);}
     public String metric(String table){return number(table.equals("pending")?pending():count(table));}
     public void loadMetrics(java.util.function.Consumer<Map<String,String>> callback){metricsIo.execute(()->{Map<String,String> m=new HashMap<>();for(String t:new String[]{"samples","vendors","items","pending"})m.put(t,metric(t));runOnUiThread(()->{if(!isDestroyed())callback.accept(m);});});}
+    // A local Home preference only. The sample library and upload queue use all rows.
+    public long recentCutoff(){return sources.getLong("recent_hidden_through",0L);}
+    public void setRecentCutoff(long id){sources.edit().putLong("recent_hidden_through",id).apply();}
     public void studioMetrics(boolean month,java.util.function.Consumer<Map<String,String>> done){
         metricsIo.execute(()->{
             java.time.Instant start=java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
@@ -148,10 +151,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             long total=0,waiting=0;
             Map<String,String> m=new HashMap<>();
             int[] days=new int[7];int recent=0;
-            try(Cursor c=db.rawQuery("SELECT data FROM samples ORDER BY id DESC",null)){
+            try(Cursor c=db.rawQuery("SELECT data,id FROM samples ORDER BY id DESC",null)){
                 while(c.moveToNext())try{
                     JSONObject row=new JSONObject(c.getString(0));
                     if(recent<3){
+                        m.put("recentId"+recent,Long.toString(c.getLong(1)));
                         m.put("design"+recent,row.optString("Design","Sample"));
                         m.put("photo"+recent,row.optString("Photo",""));recent++;
                     }

@@ -835,6 +835,83 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         }
     }
 }
+@Composable private fun RecentSamples(a:MainActivity,metrics:Map<String,String>){
+    var cutoff by remember(a){mutableStateOf(a.recentCutoff())}
+    var undoTo by remember{mutableStateOf<Long?>(null)}
+    var prompt by remember{mutableStateOf<Long?>(null)}
+    var clearing by remember{mutableStateOf(false)}
+    val sweep=remember{Animatable(0f)}
+    val scope=rememberCoroutineScope()
+    val newest=metrics["recentId0"]?.toLongOrNull()?:0L
+    val hasRecent=newest>cutoff
+    LaunchedEffect(undoTo,cutoff){
+        if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.weight(1f).heightIn(min=48.dp).clickable{a.navigate("Samples")},verticalAlignment=Alignment.CenterVertically){
+            Text("Recent Samples",fontWeight=FontWeight.Bold,fontSize=17.sp)
+            Icon(Icons.Default.KeyboardArrowRight,"Open sample library")
+        }
+        if(hasRecent){
+            Surface(onClick={prompt=newest},enabled=!clearing,shape=RoundedCornerShape(50),
+                color=brass().copy(alpha=.09f),contentColor=brass(),border=BorderStroke(1.dp,brass().copy(alpha=.26f))){
+                Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text("✦",fontSize=15.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Clear",fontSize=14.sp,fontWeight=FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+    if(prompt!=null)AlertDialog(
+        onDismissRequest={prompt=null},shape=RoundedCornerShape(26.dp),
+        icon={Text("✦",fontSize=30.sp,color=brass())},
+        title={Text("Clear recent samples?")},
+        text={Text("Hide recent samples from Home on this device. Your saved samples, photos and pending uploads stay in the library.")},
+        dismissButton={TextButton(onClick={prompt=null}){Text("Cancel")}},
+        confirmButton={Button(onClick={
+            val through=prompt?:return@Button
+            prompt=null;clearing=true
+            a.setRecentCutoff(through)
+            scope.launch{
+                sweep.animateTo(1f,tween(120))
+                undoTo=cutoff;cutoff=through
+                sweep.snapTo(0f);clearing=false
+            }
+        }){Text("Clear list")}}
+    )
+    if(hasRecent){
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))){
+            Row(Modifier.fillMaxWidth().clickable(enabled=!clearing){a.navigate("Samples")},horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                repeat(3){i->
+                    val visible=(metrics["recentId$i"]?.toLongOrNull()?:0L)>cutoff
+                    val design=metrics["design$i"]
+                    val photo=metrics["photo$i"].orEmpty()
+                    Box(Modifier.weight(1f).height(90.dp).graphicsLayer{
+                        alpha=1f-(sweep.value*2f-i*.5f).coerceIn(0f,1f)
+                    }.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)),contentAlignment=Alignment.Center){
+                        if(visible&&photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize())
+                        else if(visible&&design!=null)Column(horizontalAlignment=Alignment.CenterHorizontally){
+                            StudioMark(0,25);Text(design,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=12.sp)
+                        }
+                    }
+                }
+            }
+            if(clearing)Box(Modifier.fillMaxWidth(.22f).height(90.dp).graphicsLayer{
+                translationX=size.width*(5.55f*sweep.value-1f)
+            }.background(Brush.horizontalGradient(listOf(Color.Transparent,Color(0xAAFFD582),Color.Transparent))))
+        }
+    }
+    if(undoTo!=null){
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brass().copy(alpha=.09f)).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
+            Text("Recent list cleared",Modifier.weight(1f),fontSize=14.sp)
+            TextButton(onClick={undoTo?.let{a.setRecentCutoff(it);cutoff=it};undoTo=null}){Text("Undo")}
+        }
+    }else if(!hasRecent&&metrics.isNotEmpty()){
+        Text("New samples will appear here.",Modifier.clickable{a.navigate("Samples")}.padding(6.dp),fontSize=13.sp)
+    }
+}
+
 @Composable private fun Dashboard(a:MainActivity,displayName:String){
     val light=LocalLight.current
     var metrics by remember{mutableStateOf<Map<String,String>>(emptyMap())}
@@ -896,21 +973,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             }
         }
     }
-    Row(Modifier.fillMaxWidth().clickable{a.navigate("Samples")}.padding(horizontal=6.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
-        Text("Recent Samples",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=17.sp)
-        Icon(Icons.Default.KeyboardArrowRight,null)
-    }
-    Row(Modifier.fillMaxWidth().clickable{a.navigate("Samples")},horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        if(metrics.isNotEmpty()&&!metrics.containsKey("design0"))Text("Your saved samples will appear here.",fontSize=13.sp)
-        else repeat(3){i->
-            val design=metrics["design$i"]
-            val photo=metrics["photo$i"].orEmpty()
-            Box(Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)),contentAlignment=Alignment.Center){
-                if(photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize())
-                else if(design!=null)Column(horizontalAlignment=Alignment.CenterHorizontally){StudioMark(0,25);Text(design,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=12.sp)}
-            }
-        }
-    }
+    RecentSamples(a,metrics)
     Text("Last 7 days  ·  "+(metrics["variants"]?:"—")+" variants today",fontSize=12.sp)
     Row(Modifier.fillMaxWidth().padding(top=8.dp,start=5.dp),verticalAlignment=Alignment.CenterVertically){
         Text("At a Glance",fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
