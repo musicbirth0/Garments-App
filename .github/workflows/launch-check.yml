@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49473179703 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '8e6cb07a72e50bbc562a9dcce8cd0e13780c19ca51339a8ac918d43277618a6d  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49478265589 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '3b37af0c486fc2e897bbd40aede7cb239d3cb8d60a18c906bf8fb49c950e3bad  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49478265589 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49481927665 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -127,72 +127,54 @@ jobs:
           assert "Notes" not in fields and "No verified purchase rate" not in fields
           PY
 
-      - name: Exercise photo import and cutout corrections
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Confirm, undo and persist a clear on the disposable test device
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          trap 'adb logcat -b crash -d | tail -100; adb exec-out screencap -p > last.png' EXIT
-          gh api "repos/$GITHUB_REPOSITORY/contents/site/ios/jacket.png?ref=main" --jq .content | base64 -d > jacket.png
-          adb push jacket.png /sdcard/Pictures/jacket.png
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/jacket.png
-          for i in 1 2 3; do adb shell input swipe 500 550 500 1700 260; sleep 1; done
-          python action.py 'Photo (optional)'
-          python action.py Gallery
-          sleep 4
-          adb exec-out screencap -p > picker.png
-          python action.py jacket.png || adb shell input tap 150 540
-          sleep 4
-          python action.py Black
-          sleep 11
-          adb exec-out screencap -p > quickblack.png
-          python action.py White
-          sleep 1
-          adb exec-out screencap -p > quickwhite.png
-          python action.py 'Auto Cut'
-          sleep 11
-          adb exec-out screencap -p > quickauto.png
-          python action.py 'Garment photo'
-          python action.py 'Edit photo'
-          python action.py 'Cutout & straighten'
-          sleep 1
-          adb exec-out screencap -p > white.png
-          python action.py Black
-          sleep 2
-          adb exec-out screencap -p > black.png
-          python action.py Straighten
-          python action.py 'Straightening angle' check
-          python - <<'PY'
-          import xml.etree.ElementTree as E,subprocess,re
-          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
-          node=next(n for n in root.iter() if n.get('class')=='android.widget.SeekBar')
-          x,y,u,v=map(int,re.findall(r'\d+',node.get('bounds')))
-          subprocess.check_call(['adb','shell','input','swipe',str((x+u)//2),str((y+v)//2),str(x+(u-x)*64//100),str((y+v)//2),'650'])
+          trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
+          adb shell am force-stop com.garments.app
+          adb root
+          adb wait-for-device
+          db=/data/data/com.garments.app/databases/cloth_fit_v1.db
+          cat > fixture.py <<'PY'
+          import json,sys,datetime
+          for n in sys.argv[1:]:
+              data=json.dumps(dict(Design="TEST-"+n,Vendor="Studio",capturedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),synced=False,id=n))
+              print("INSERT INTO samples (data) VALUES ('"+data+"');")
           PY
+          python fixture.py 1 2 3 4 5 | adb shell sqlite3 "$db"
+          home_recent(){
+            adb shell am start -W -n com.garments.app/.MainActivity
+            sleep 5
+            adb shell input swipe 480 1450 480 650 500
+            sleep 1
+          }
+          home_recent
+          python action.py TEST-5 check
+          adb exec-out screencap -p > recent.png
+          python action.py Clear
           sleep 1
-          adb exec-out screencap -p > tilt.png
-          python action.py Apply
-          sleep 2
-          python action.py White
+          adb exec-out screencap -p > prompt.png
+          python action.py Cancel
+          python action.py TEST-5 check
+          python action.py Clear
+          python action.py 'Clear list'
           sleep 1
-          adb exec-out screencap -p > quicktilt.png
-          python action.py 'Garment photo'
-          python action.py 'Edit photo'
-          python action.py 'Cutout & straighten'
-          sleep 1
-          adb exec-out screencap -p > applied.png
-          python action.py Straighten
-          python action.py 'Reset tilt'
-          python action.py '0.0°' check
-          python action.py Erase
-          adb shell input swipe 410 900 510 1100 600
-          python action.py Restore
-          adb shell input swipe 410 900 510 1100 600
+          adb exec-out screencap -p > undo.png
           python action.py Undo
-          python action.py Apply
+          python action.py TEST-5 check
+          python action.py Clear
+          python action.py 'Clear list'
           sleep 2
-          python action.py 'Garment photo' check
-          adb shell pidof com.garments.app
+          adb shell am force-stop com.garments.app
+          home_recent
+          python action.py 'New samples will appear here.' check
+          adb shell am force-stop com.garments.app
+          echo 'select count(*) from samples;' | adb shell sqlite3 "$db" | grep -q 5
+          python fixture.py 6 | adb shell sqlite3 "$db"
+          home_recent
+          python action.py TEST-6 check
+          if python action.py TEST-5 check; then exit 1; fi
+          adb exec-out screencap -p > new.png
 
       - name: Save emulator views
         if: always()
