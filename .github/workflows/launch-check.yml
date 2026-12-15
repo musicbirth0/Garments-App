@@ -76,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49467368130 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49467701573 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -99,6 +99,7 @@ jobs:
             python action.py Barcode check
             adb shell pidof com.garments.app
           done
+          adb exec-out screencap -p > home.png
           python action.py Create
           sleep 3
           python - <<'PY'
@@ -106,6 +107,7 @@ jobs:
           def adb(*cmd):return subprocess.check_output(['adb',*cmd])
           fields=[]
           for i in range(6):
+              open(f"form{i}.png","wb").write(adb("exec-out","screencap","-p"))
               adb("shell","uiautomator","dump","/sdcard/screen.xml")
               root=E.fromstring(adb("exec-out","cat","/sdcard/screen.xml"))
               for e in root.iter():
@@ -120,3 +122,11 @@ jobs:
           assert sorted(order,key=fields.index)==order
           assert "Notes" not in fields and "No verified purchase rate" not in fields
           PY
+
+      - name: Save emulator views
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: form-preview
+          path: "*.png"
+          retention-days: 2
