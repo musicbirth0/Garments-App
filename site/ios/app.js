@@ -53,14 +53,29 @@ try{for(const k of Object.keys(localStorage))if(k.startsWith('cloth.scene.'))loc
 function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918'}
 $('theme').onclick=async()=>{cfg.mode=document.body.classList.contains('light')?'Dark':'Light';$('mode').value=cfg.mode;theme();await store('settings','config',cfg)};
 $('mode').onchange=async()=>{cfg.mode=$('mode').value;theme();await store('settings','config',cfg)};
-let countedMaster,vendorCount=0;
-async function status(){if(!db)return;let allRows=await all('samples'),now=new Date(),rows=$('period').selectedIndex===0?allRows.filter(r=>new Date(r.sample.capturedAt)>=new Date(now.getFullYear(),now.getMonth(),1)):allRows,pending=allRows.filter(r=>!r.synced).length,connected=validConfig(cfg.url,cfg.key),vendors=countedMaster===master?vendorCount:new Set(master.map(r=>val(r,'vendor')).filter(Boolean)).size;daily(allRows);
+let vendorMaster=null,vendorCatalog=[],catalogSource,catalogItems;
+function allVendors(){
+ if(catalogSource===vendorMaster&&catalogItems===master)return vendorCatalog;
+ const names=new Map()
+ function add(x){if(x){const key=vendorKey(x);if(!names.has(key))names.set(key,x)}}
+ for(const x of vendorMaster?.names||[])add(x);
+ for(const r of master)add(val(r,'vendor'));
+ catalogItems=master;catalogSource=vendorMaster;
+ vendorCatalog=[...names.values()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+ return vendorCatalog
+}
+function vendorKey(x){return x.trim().toLowerCase().replace(/\s+/g,' ')}
+function vendorSummary(){
+ const available=allVendors().length.toLocaleString();
+ return vendorMaster?'Vendor Master · '+vendorMaster.records.toLocaleString()+' records · '+vendorMaster.names.length.toLocaleString()+' unique names'+(vendorMaster.blank?' · '+vendorMaster.blank+' blank names':'')+' · '+available+' available including item vendors':'Item Master only · '+available+' vendors. Refresh or import the Vendor Master.'
+}
+async function status(){if(!db)return;let allRows=await all('samples'),now=new Date(),rows=$('period').selectedIndex===0?allRows.filter(r=>new Date(r.sample.capturedAt)>=new Date(now.getFullYear(),now.getMonth(),1)):allRows,pending=allRows.filter(r=>!r.synced).length,connected=validConfig(cfg.url,cfg.key),vendors=vendorMaster?.names.length??allVendors().length;daily(allRows);
  $('onlineBadge').textContent=!navigator.onLine?'Offline':!connected?'Set up':pending?pending+' pending':'Online';
  $('createLabel').textContent=changed||!$('draftFlag').hidden||await get('settings','form35')?'Continue draft':'Create Sample';
  const dates=['lastUpload','lastRefresh'].map(k=>{try{return Number(localStorage.getItem(k))}catch{return 0}});
  $('syncDates').textContent=['Last upload','Master refresh'].map((k,i)=>k+' · '+(dates[i]?new Date(dates[i]).toLocaleString():'Not recorded')).join('\n');
  $('syncError').textContent=allRows.filter(r=>r.error&&!r.synced).slice(0,3).map(r=>r.sample.Design+' · '+r.error).join('\n');
- countedMaster=master;vendorCount=vendors;$('profileName').textContent=$('greeting').textContent=cfg.name||'Your workspace';$('connection').textContent=connected?'Configured':'Setup required';$('masterStatus').textContent=master.length.toLocaleString();$('totalSamples').textContent=rows.length;$('vendorCount').textContent=vendors;$('pending').textContent=rows.filter(r=>!r.synced).length;$('sampleStatus').textContent=pending?pending+' samples pending sync':'All samples synced';$('masterConnection').textContent=connected?'Connection configured':'Setup required';$('masterPending').textContent=pending+' pending samples';$('noticeSync').textContent=pending?pending+' samples pending sync':'No pending samples'}
+ $('vendorInfo').textContent=vendorSummary();$('profileName').textContent=$('greeting').textContent=cfg.name||'Your workspace';$('connection').textContent=connected?'Configured':'Setup required';$('masterStatus').textContent=master.length.toLocaleString();$('totalSamples').textContent=rows.length;$('vendorCount').textContent=vendors;$('pending').textContent=rows.filter(r=>!r.synced).length;$('sampleStatus').textContent=pending?pending+' samples pending sync':'All samples synced';$('masterConnection').textContent=connected?'Connection configured':'Setup required';$('masterPending').textContent=pending+' pending samples';$('noticeSync').textContent=pending?pending+' samples pending sync':'No pending samples'}
 function makeField(label,key){const l=el('div',undefined,'field'),i=el('input'),d=el('datalist'),b=el('button',undefined,'field');i.id='f_'+key;i.type='hidden';d.id='l_'+key;b.type='button';b.id='b_'+key;b.append(el('small',label),el('span','Select'));b.onclick=()=>openFieldPicker(label,key);l.style.display='contents';l.append(i,d,b);return l}
 for(const [label,key] of fields)$('fields').append(makeField(label,key));
 for(const [label,key] of detailFields)$('details').append(makeField(label,key));
@@ -68,7 +83,12 @@ function selected(k){return trim($('f_'+k).value)}
 function valuesFor(k){const div=selected('division'),sec=selected('section'),vendor=selected('vendor'),dept=selected('dept');let arr;
 if(k==='division')arr=groups.divisions||[];
 else if(k==='section')arr=groups.sections?.[div]||[];
-else if(k==='vendor'||k==='dept')arr=groups[k]?.[JSON.stringify([div,sec])]||[];
+else if(k==='vendor'){
+ const section=groups.vendor?.[JSON.stringify([div,sec])]||[],byKey=new Map();
+ for(const x of [...section,...allVendors()])if(!byKey.has(vendorKey(x)))byKey.set(vendorKey(x),x);
+ arr=[...byKey.values()]
+}
+else if(k==='dept')arr=groups[k]?.[JSON.stringify([div,sec])]||[];
 else if(k==='category2'||k==='category4')arr=groups[k]?.[vendor]||[];
 else arr=groups[k]?.[JSON.stringify([div,sec,dept])]||[];
 return arr}
@@ -78,18 +98,24 @@ function applyField(k,x){editDraft();$('f_'+k).value=x;if(k==='division')for(con
 function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
 $('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';forgetDraft();clearDetails();updateLists()};
 
-async function importBlob(blob,meta){
+async function importBlob(blob,meta,kind='item',backend=cfg.url){
  if(!blob.size)throw Error('Master file is empty');
  $('progress').textContent='Importing CSV…';
- const worker=new Worker('./master-worker.js?v=5');
+ const worker=new Worker('./master-worker.js?v=6');
  try{
  const result=await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Master indexing timed out')),240000);
   worker.onmessage=e=>{let d=e.data;if(d.stage){$('progress').textContent=d.stage+'…';return}clearTimeout(timeout);d.error?reject(Error(d.error)):resolve(d)};
   worker.onerror=e=>{clearTimeout(timeout);reject(Error(e.message||'Could not start master importer'))};
-  worker.postMessage(blob);
+  worker.postMessage(kind==='vendor'?{kind,blob}:blob);
  });
  $('progress').textContent='Saving offline master…';
+ if(backend!==cfg.url)throw Error('Connection changed during import');
+ if(kind==='vendor'){
+  const data={names:result.names,records:result.records,blank:result.blank,meta,backend};
+  await store('master','vendor',data);vendorMaster=data;
+  updateLists();await status();$('progress').textContent='Vendor Master saved offline';return
+ }
  await store('master','item',{rows:result.rows,groups:result.groups,meta});
  master=result.rows;try{localStorage.setItem("lastRefresh",Date.now())}catch{}groups=result.groups;masterMeta=meta;
  // The previous master and indexes are now unreachable; Safari manages physical reclamation.
@@ -99,7 +125,7 @@ async function importBlob(blob,meta){
  }
  updateLists();await status();
  $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+groups.divisions.length+' divisions'+($('progress').dataset.storageUsage?' · '+$('progress').dataset.storageUsage:'');
- notice('Master loaded successfully');
+ if(!meta)notice('Item Master loaded successfully');
  }finally{worker.terminate()}
 }
 let lastMasterCheck=0,nextMasterRetry=0,masterFailures=0;
@@ -113,44 +139,65 @@ async function masterChecked(){
  lastMasterCheck=Date.now();nextMasterRetry=masterFailures=0;
  await store('settings','masterCheckDay',lastMasterCheck).catch(()=>{})
 }
-async function refreshMaster(manual=true,verifiedItem=null){
- if(busy)return;
- if(!db){notice('Local storage is not ready');return}
- if(!validConfig(cfg.url,cfg.key)){if(manual)notice('Configure backend first');return}
- if(!navigator.onLine){if(manual)notice('Offline — using cached master');return}
- busy=true;$('refresh').disabled=true;
- let stage='Checking master';
- try{
- $('progress').textContent=stage+'…';
- const m=verifiedItem||(await api({action:'masters'})).masters.item;
- if(!m||!m.size)throw Error('No Item Master CSV found');
- if(masterMeta?.id===m.id&&masterMeta?.modified===m.modified&&master.length&&groups.divisions?.length){
- $('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';await masterChecked();if(manual)notice('Master is current');return;
- }
+async function fetchMasterFile(kind,m,backend){
+ if(!m?.id||!Number.isSafeInteger(m.size)||m.size<=0||!m.modified)throw Error('Master file unavailable');
+ const cached=kind==='vendor'?vendorMaster?.meta:masterMeta;
+ const populated=kind==='vendor'?vendorMaster?.backend===backend&&vendorMaster?.names.length:master.length&&groups.divisions?.length;
+ if(populated&&cached?.id===m.id&&cached?.modified===m.modified&&cached?.size===m.size)return;
  if(m.size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB); use smaller CSV');
  let chunks=[],offset=0,block=262144;
  // V10 supports larger range requests; V9 remains a compatible fallback.
  try{const info=await api({action:'web_master_info'});if(info.chunkSize===2097152)block=info.chunkSize}catch(e){}
- stage='Downloading';
+ 
  while(offset<m.size){
- $('progress').textContent='Downloading '+Math.floor(offset/m.size*100)+'% · '+(offset/1048576).toFixed(1)+' / '+(m.size/1048576).toFixed(1)+' MB';
- let r=await api({action:'web_master',kind:'item',id:m.id,modified:m.modified,offset,limit:block});
- if(r.offset!==offset||r.next<=offset||r.next>m.size||r.size!==m.size)throw Error('Invalid master response');
+ $('progress').textContent='Downloading '+kind+' master · '+Math.floor(offset/m.size*100)+'% · '+(offset/1048576).toFixed(1)+' / '+(m.size/1048576).toFixed(1)+' MB';
+ if(backend!==cfg.url)throw Error('Connection changed');
+ let r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:block});
+ if((r.kind&&r.kind!==kind)||(r.id&&r.id!==m.id)||r.offset!==offset||r.next<=offset||r.next>m.size||r.size!==m.size)throw Error('Invalid master response');
  const decoded=atob(r.data),bytes=new Uint8Array(decoded.length);
  for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);
  if(bytes.length!==r.next-offset)throw Error('Incomplete download chunk');
  chunks.push(bytes);offset=r.next;
  }
- stage='Importing / indexing';
+ 
  const blob=new Blob(chunks);chunks=[];
  if(blob.size!==m.size)throw Error('Incomplete master download');
- await importBlob(blob,m);await masterChecked();
+
+ await importBlob(blob,m,kind,backend)
+}
+async function refreshMaster(manual=true,verified=null){
+ if(busy)return;
+ if(!db){notice('Local storage is not ready');return}
+ if(!validConfig(cfg.url,cfg.key)){if(manual)notice('Configure backend first');return}
+ if(!navigator.onLine){if(manual)notice('Offline — using cached masters');return}
+ busy=true;$('refresh').disabled=true;
+ const backend=cfg.url;
+ try{
+  $('progress').textContent='Checking both master files…';
+  const files=verified||(await api({action:'masters'})).masters;
+  const errors=[];
+  for(const kind of ['vendor','item']){
+   try{await fetchMasterFile(kind,files?.[kind],backend)}
+   catch(e){errors.push((kind==='vendor'?'Vendor':'Item')+' Master · '+e.message)}
+  }
+  if(errors.length)throw Error(errors.join(' / '));
+  await masterChecked();
+  $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+vendorMaster.names.length.toLocaleString()+' vendor names';
+  if(manual)notice('Both masters are up to date')
  }catch(e){
- $('progress').textContent=stage+' failed: '+e.message+' · '+(master.length?'Existing master retained.':'No cached master. Import CSV manually.');
- nextMasterRetry=Date.now()+Math.min(3600000,60000*2**Math.min(masterFailures++,6));
- if(manual)notice(stage+' failed: '+e.message);
+  $('progress').textContent=e.message+' · Cached records remain available.';
+  nextMasterRetry=Date.now()+Math.min(3600000,60000*2**Math.min(masterFailures++,6));
+  if(manual)notice(e.message)
  }finally{busy=false;$('refresh').disabled=false}
 }
+$('vendorCsv').onchange=async()=>{
+ const input=$('vendorCsv'),file=input.files[0];input.value='';
+ if(!file||busy)return;
+ busy=true;$('refresh').disabled=true;
+ try{await importBlob(file,null,'vendor');notice('Vendor Master loaded')}
+ catch(e){$('progress').textContent=e.message;notice(e.message)}
+ finally{busy=false;$('refresh').disabled=false}
+};
 $('csv').onchange=async()=>{if(busy)return;const f=$('csv').files[0];if(!f)return;busy=true;$('refresh').disabled=true;try{await importBlob(f,null)}catch(e){$('progress').textContent='Import failed: '+e.message;notice(e.message)}finally{busy=false;$('refresh').disabled=false;$('csv').value=''}};
 $('refresh').onclick=()=>refreshMaster(true);
 function photoJPEG(image,max,q){const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(image,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
@@ -370,7 +417,7 @@ if(art){const img=el('img');img.src=art+'.png';img.alt='Category illustration';i
 const label=el('span');label.append(el('b',val(r,'category1')||r.code),document.createTextNode(name),el('small','▥  '+r.code));
 const stock=r.stock??r.currentstock??r.stockqty,known=trim(stock)!==''&&Number.isFinite(Number(stock)),available=Number(stock)>0;
 sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length>200?'200+ matches · narrow filters':matches.length?'':'No matching items'},60)}
-$('connect').onclick=async()=>{if(verifyingQR)return;const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync();refreshMaster(false)};
+$('connect').onclick=async()=>{if(verifyingQR)return;const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}if(cfg.url!==u)vendorMaster=null;Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync();refreshMaster(false)};
 let setupFeed=null,setupEpoch=0,setupFrame,verifyingQR=false;
 function stopSetup(){
  ++setupEpoch;clearTimeout(setupFrame);setupFeed?.getTracks().forEach(t=>t.stop());setupFeed=null;
@@ -413,12 +460,12 @@ async function activateQR(raw){
  try{
   if(changed&&(await all('samples')).some(r=>!r.synced))return qrMessage('Sync pending samples before switching connections.');
   qrMessage('Checking Drive connection…');
-  const m=(await api({action:'masters'},next)).masters?.item;
+  const files=(await api({action:'masters'},next)).masters,m=files?.item;
   if(!m?.id||!(m.size>0)||!m.modified||prev!==cfg.url||busy||syncing)throw Error();
   await store('settings','config',{...cfg,...next});
-  Object.assign(cfg,next);$('url').value=next.url;$('key').value=next.key;
+  if(cfg.url!==next.url)vendorMaster=null;Object.assign(cfg,next);$('url').value=next.url;$('key').value=next.key;
   $('qrHelp').textContent='Connection verified';go('masters');notice('Connected · Loading master data');
-  await refreshMaster(true,m);await status()
+  await refreshMaster(true,files);await status()
  }catch{qrMessage('Could not verify connection or load master data. Check your network and saved setup.')}
  finally{verifyingQR=false}
 }
@@ -463,8 +510,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSetup()
 
 const barcodeFilters={};let pickerState=null;
 function openPicker(title,values,selectedValues,multi,custom,apply){pickerState={values:[...new Set(values.filter(Boolean))],chosen:new Set(selectedValues),multi,custom,apply};$('pickerTitle').textContent='Select '+title;$('pickerQuery').value='';$('picker').hidden=false;$('pickerApply').hidden=!multi;document.body.style.overflow='hidden';renderPicker()}
-function closePicker(){$('picker').hidden=true;document.body.style.overflow='';document.activeElement?.blur();pickerState=null}
-function renderPicker(){let p=pickerState;if(!p)return;const raw=trim($('pickerQuery').value),q=raw.toLowerCase(),matches=q?p.values.filter(x=>x.toLowerCase().includes(q)):p.values;$('pickerCount').textContent=matches.length.toLocaleString()+' options';let f=document.createDocumentFragment();for(const x of matches.slice(0,250)){const b=el('button',x);b.type='button';if(p.multi)b.append(el('span',p.chosen.has(x)?'✓':'○'));b.onclick=()=>{if(p.multi){p.chosen.has(x)?p.chosen.delete(x):p.chosen.add(x);b.lastElementChild.textContent=p.chosen.has(x)?'✓':'○';$('pickerApply').textContent='Apply ('+p.chosen.size+')'}else{p.apply(x);closePicker()}};f.append(b)}$('pickerList').replaceChildren(f);$('pickerAdd').replaceChildren();if(p.custom&&raw&&raw.length<=200&&!p.values.some(x=>x.toLowerCase()===q)){const b=el('button','Add new: '+raw);b.type='button';b.onclick=()=>{if(p.multi){p.values.push(raw);p.chosen.add(raw);$('pickerQuery').value='';renderPicker()}else{p.apply(raw);closePicker()}};$('pickerAdd').append(b)}$('pickerApply').textContent='Apply ('+p.chosen.size+')'}
+function closePicker(){$('pickerList').onscroll=null;$('picker').hidden=true;document.body.style.overflow='';document.activeElement?.blur();pickerState=null}
+function renderPicker(){let p=pickerState;if(!p)return;const raw=trim($('pickerQuery').value),q=raw.toLowerCase(),matches=q?p.values.filter(x=>x.toLowerCase().includes(q)):p.values;$('pickerCount').textContent=matches.length.toLocaleString()+' options';const list=$('pickerList');list.replaceChildren();list.scrollTop=0;
+ let offset=0;
+ function more(){
+ let f=document.createDocumentFragment();for(const x of matches.slice(offset,offset+150)){const b=el('button',x);b.type='button';if(p.multi)b.append(el('span',p.chosen.has(x)?'✓':'○'));b.onclick=()=>{if(p.multi){p.chosen.has(x)?p.chosen.delete(x):p.chosen.add(x);b.lastElementChild.textContent=p.chosen.has(x)?'✓':'○';$('pickerApply').textContent='Apply ('+p.chosen.size+')'}else{p.apply(x);closePicker()}};f.append(b)}
+ if(offset===0)list.replaceChildren(f);else list.append(f);offset+=150;
+ if(offset<matches.length){
+  const next=el('button','Show more · '+(matches.length-offset).toLocaleString()+' remaining');next.type='button';
+  next.onclick=()=>{next.remove();more()};
+  list.append(next);list.onscroll=()=>{if(list.scrollTop+list.clientHeight>=list.scrollHeight-80)next.click()}
+ }else list.onscroll=null
+ }
+ more();$('pickerAdd').replaceChildren();if(p.custom&&raw&&raw.length<=200&&!p.values.some(x=>x.toLowerCase()===q)){const b=el('button','Add new: '+raw);b.type='button';b.onclick=()=>{if(p.multi){p.values.push(raw);p.chosen.add(raw);$('pickerQuery').value='';renderPicker()}else{p.apply(raw);closePicker()}};$('pickerAdd').append(b)}$('pickerApply').textContent='Apply ('+p.chosen.size+')'}
 let pickerFrame=0; $('pickerQuery').oninput=()=>{cancelAnimationFrame(pickerFrame);pickerFrame=requestAnimationFrame(renderPicker)};$('pickerClose').onclick=closePicker;$('picker').onclick=e=>{if(e.target===$('picker'))closePicker()};$('pickerApply').onclick=()=>{if(pickerState){pickerState.apply([...pickerState.chosen]);closePicker()}};
 function openFieldPicker(label,k){
  const custom=!['division','section','dept'].includes(k),options=valuesFor(k);
@@ -841,7 +899,7 @@ $('exportPdf').onclick=async()=>{
 };
 
 go("home");try{updateLists();theme()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=Number(await get('settings','masterCheckDay'))||0;
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
  checkDailyMaster();
  window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
  window.addEventListener('pageshow',checkDailyMaster);
