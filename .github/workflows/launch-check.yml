@@ -1,4 +1,4 @@
-name: iPhone layout review
+name: iPhone vendor verification
 on:
   push:
     branches: [qa/android-launch-54]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 904fdd1f517d4c2059d9bf582d060a615effeb0d
+          ref: 228e6fb5870e8999a81732562a2c11f1d49c3ac9
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -24,44 +24,46 @@ jobs:
           const b=await webkit.launch()
           const errors=[],out=[]
           try{
-          for(let [width,height] of [[375,812],[320,568],[390,844],[430,932],[844,390]]){
-          const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'})
-          p.setDefaultTimeout(6000);p.on('pageerror',e=>errors.push(e.message))
+          const p=await b.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+          p.on('pageerror',e=>errors.push(e.message))
           await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-          await p.evaluate(async w=>{
-            cfg.name='Rohit Gupta';cfg.mode=w===320?'Dark':'Light';theme();
-            const name='MensSupersoftFormalwearCollection2026Winter',vendor='Long Name Garments Pvt Ltd • Kolkata';
-            const c=document.createElement('canvas');c.width=100;c.height=140;const ctx=c.getContext('2d');ctx.fillStyle='#d9bd9d';ctx.fillRect(0,0,100,140);const img=c.toDataURL('image/jpeg').split(',')[1]
-            for(let i=0;i<4;i++)await store('samples',''+i,{sample:{Design:i===0?name:'CF-20'+i,id:''+i,Rate:1599,Vendor:vendor,Dept:'Shirt',Brand:'Pearl',capturedAt:new Date(Date.now()-i*86400000).toISOString()},thumbnail:i===1?'':img,synced:i%2===1})
-            master=[{code:'8901234567890123',category1:name,dept:'Shirt',itemname:'Premium Cotton Shirt',stock:'0'}]
-            await status()
-          },width)
-          async function snap(id){
-            await p.waitForTimeout(300)
-            const r=await p.evaluate(()=>{const a=[];for(const n of document.querySelectorAll('body *')){
-              if(!n.clientWidth||n.closest('[hidden],dialog:not([open])')||n.matches('.chips,input,textarea,svg,svg *,script,style'))continue;
-              const b=n.getBoundingClientRect()
-              if(!b.height)continue
-              if(n.scrollWidth>n.clientWidth+2||(!n.closest('.chips')&&(b.right>innerWidth+2||b.left< -2)))a.push([n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,Math.round(b.left),n.textContent.trim().slice(0,26)])
-            }return a})
-            if(r.length)out.push([width,id,r.slice(0,15)])
-            if([320,375,390,430,844].includes(width))await p.screenshot({path:'views/'+width+id+'.png',scale:'css'})
-          }
-          for(const id of ['home','sample','barcode','library','masters','settings']){
-            await p.evaluate(id=>{go(id);document.querySelector('main').scrollTop=0},id)
-            await snap(id)
-            if(id==='barcode'){await p.waitForSelector('#results summary');await p.evaluate(()=>$('refine').click());await snap('filters')}
-            if(id==='sample'){
-              await p.evaluate(()=>{for(const n of document.querySelectorAll('#fields button span'))n.textContent='RoyalSupersoftFormalwearCollection2026';$('preview').src=document.querySelector('#latest img').src;$('preview').hidden=false;photo=$('preview').src.split(',')[1];$('fields').scrollIntoView()})
-              await snap('fields');await p.evaluate(()=>$('photoTile').scrollIntoView());await snap('photo')
-              await p.evaluate(()=>openStudio());await snap('studio');await p.evaluate(()=>$('studio').close())
-              await p.evaluate(()=>openPicker('Vendor',['ExtendedNameApparelInternationalPrivateLimitedCompany','Sample'],[],false,true,()=>{}));await snap('picker');await p.evaluate(()=>closePicker())
-            }
-            if(id==='library'){await p.evaluate(()=>$('gridSwitch').click());await snap('grid');await p.evaluate(()=>$('samples').lastElementChild.scrollIntoView());await snap('gridEnd');await p.evaluate(()=>$('samples').querySelector('button').click());await snap('detail');await p.evaluate(()=>$('sampleDialog').close())}
-            if(id==='settings'){await p.evaluate(()=>{$('connectionEdit').open=true;$('connectionEdit').scrollIntoView()});await snap('connection')}
-          }
-          await p.close()
-          }
+          await p.evaluate(async()=>{
+           const check=(ok,msg)=>{if(!ok)throw Error(msg+' / '+$('progress').textContent)}
+           const data={
+            vendor:'Vendor Code,Vendor Name,Address\r\n'+Array.from({length:1650},(_,i)=>i+',Vendor '+(i+1)+',"South, Block '+('x'.repeat(145))+'"').join('\r\n'),
+            item:'item_code,division,section,vendor,product,category4\n'+Array.from({length:800},(_,i)=>i+',Mens,Tops,Vendor '+(i+1)+',Shirt,XL').join('\n')
+           }
+           let modified=1,calls=[],broken=false
+           cfg.url='https://script.google.com/macros/s/test/exec';cfg.key='x'.repeat(40);await store('settings','config',cfg)
+           api=async q=>{
+            if(q.action==='masters')return {masters:Object.fromEntries(['vendor','item'].map(k=>[k,{id:k,size:data[k].length,modified:k==='vendor'?modified:1}]))}
+            if(q.action==='web_master_info')return {chunkSize:262144}
+            const {kind,offset,limit}=q;calls.push(kind)
+            const all=data[kind],bytes=all.slice(offset,offset+limit)
+            return {offset,next:offset+bytes.length,size:all.length,data:btoa(broken?'':bytes)}
+           }
+           await refreshMaster()
+           check(master.length===800&&vendorMaster?.names.length===1650&&$('vendorCount').textContent==='1650','counts')
+           check(calls.filter(x=>x==='vendor').length===2,'multi-chunk')
+           applyField('division','Mens');applyField('section','Tops')
+           openFieldPicker('Vendor','vendor')
+           check(pickerState.values.length===1650,'all vendors')
+           while($('pickerList').children.length<1650){const button=$('pickerList').lastElementChild;check(button.textContent.startsWith('Show more'),'paging');button.click()}
+           check($('pickerList').lastElementChild.textContent==='Vendor 1650','last entry')
+           $('pickerQuery').value='Vendor 1650';renderPicker();$('pickerList').firstElementChild.click()
+           check(selected('vendor')==='Vendor 1650','selection')
+           calls=[];await refreshMaster();check(!calls.length,'unchanged files')
+           modified++;broken=true;await refreshMaster();check(vendorMaster.names.length===1650&&$('progress').textContent.includes('Incomplete'),'failed chunk')
+           calls=[];broken=false;data.vendor+='\r\n1651,Vendor 1651,New';await refreshMaster()
+           check(vendorMaster.names.length===1651&&!calls.includes('item'),'independent change')
+           go('masters')
+          })
+          await p.screenshot({path:'views/masters.png'})
+          await p.reload();await p.waitForFunction(()=>draftReady)
+          await p.context().setOffline(true)
+          await p.evaluate(()=>{if(vendorMaster.names.length!==1651||!valuesFor('vendor').includes('Vendor 1651'))throw Error('offline cache')})
+          if(errors.length)throw Error(errors.join(','))
+          console.log('PASS 1650 vendors, 800 items, chunk integrity, search, paging, independent update, offline cache')
           }finally{fs.writeFileSync('views/report.json',JSON.stringify({errors,out}));await b.close()}
           })()
           EOF
