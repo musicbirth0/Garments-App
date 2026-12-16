@@ -1,17 +1,147 @@
-name: iPhone vendor verification
+name: Android cold start upgrade check
 on:
   push:
     branches: [qa/android-launch-54]
 permissions:
+  actions: read
   contents: read
 jobs:
+  launch:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      ANDROID_USER_HOME: /home/runner/.android
+    timeout-minutes: 20
+    steps:
+      - name: Collect previous signed build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49543726351 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '41b04bc08ba566d561f837de8082befb6bf78be48743222100acc8d352703bcb  prev/Cloth-O-Fit.apk' | sha256sum -c -
+      - name: Install Android API 34
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"
+          sudo setfacl -m u:"$USER":rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /tmp/install.log
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone -d pixel_5 -k "system-images;android-34;google_apis;x86_64"
+          find /home/runner -iname 'phone.ini' 2>/dev/null || true
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+      - name: Boot test device
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -memory 3072 > /tmp/emu.log 2>&1 &
+          pid=$!
+          for i in {1..100}; do
+            kill -0 "$pid" || { tail -50 /tmp/emu.log; exit 1; }
+            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell wm dismiss-keyguard
+          adb shell wm size 900x2000
+          adb shell wm density 350
+          adb install prev/Cloth-O-Fit.apk
+          adb logcat -c
+          sleep 4
+          adb shell dumpsys package com.garments.app | head -70
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
+          sleep 3
+          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; fi
+          sleep 6
+          cat > action.py <<'PY'
+          import xml.etree.ElementTree as E,subprocess,re,sys
+          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
+          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
+          print([e.get('text') for e in root.iter() if e.get('text')])
+          for e in root.iter():
+              if e.get('content-desc')==sys.argv[1] or e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
+                  if len(sys.argv)==2:
+                      x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
+                      subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
+                  sys.exit(0)
+          sys.exit(1)
+          PY
+          python action.py LATER || true
+          sleep 2
+          python action.py android.widget.EditText || true
+          sleep 1
+          adb shell input text Test
+          sleep 1
+          python action.py Continue || true
+          sleep 6
+          python action.py Barcode check || true
+          adb logcat -b crash -d | tail -80
+          adb shell am force-stop com.garments.app
+
+      - name: Fetch signed fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..36}; do
+            if gh run download 49796465352 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - name: Upgrade and verify Create Sample fields
+        timeout-minutes: 4
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 60 adb install -r fix/Cloth-O-Fit.apk
+          adb logcat -c
+          sleep 3
+          adb shell dumpsys package com.garments.app | head -70
+          trap 'adb logcat -b crash -d | tail -100' EXIT
+          for i in 1; do
+            adb shell am force-stop com.garments.app
+            adb shell input keyevent 3
+            sleep 2
+            adb shell input swipe 540 1900 540 300 450
+            sleep 2
+            python action.py "Cloth 'O' Fit"
+            sleep 7
+            python action.py Today check
+            adb shell pidof com.garments.app
+          done
+          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
+      - name: Verify garment menu and vector resources
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb shell am force-stop com.garments.app
+          adb root
+          adb wait-for-device
+          python - <<'PY' | adb shell sqlite3 /data/data/com.garments.app/databases/cloth_fit_v1.db
+          import json
+          for i,desc in enumerate(['Cotton Shirt','Linen Trousers','Travel Jacket','Summer Dress','Kurta','T-shirt','Shorts','Other']):
+              code='MB100'+str(i)
+              data=json.dumps(dict(itemname=desc,category1='CF-120'+str(i),stock=5))
+              print("INSERT INTO items VALUES ('"+code+"','"+data+"');")
+              print("INSERT INTO barcode_search VALUES ('"+code+"','DGN','Studio','499','"+code+"');")
+          PY
+          trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
+          adb shell am start -W -n com.garments.app/.MainActivity
+          sleep 6
+          python action.py Barcode
+          sleep 3
+          adb exec-out screencap -p > catalogue.png
+          python action.py 'Cotton Shirt' check
+          python action.py 'All garments'
+          sleep 1
+          python action.py Jackets
+          sleep 2
+          python action.py 'Travel Jacket' check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-catalogue
+          path: "*.png"
+          retention-days: 2
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 228e6fb5870e8999a81732562a2c11f1d49c3ac9
+          ref: 99c2e5d1a6f399225e5267b6123109dc83937452
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -24,46 +154,31 @@ jobs:
           const b=await webkit.launch()
           const errors=[],out=[]
           try{
-          const p=await b.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,serviceWorkers:'block'})
-          p.on('pageerror',e=>errors.push(e.message))
-          await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-          await p.evaluate(async()=>{
-           const check=(ok,msg)=>{if(!ok)throw Error(msg+' / '+$('progress').textContent)}
-           const data={
-            vendor:'Vendor Code,Vendor Name,Address\r\n'+Array.from({length:1650},(_,i)=>i+',Vendor '+(i+1)+',"South, Block '+('x'.repeat(145))+'"').join('\r\n'),
-            item:'item_code,division,section,vendor,product,category4\n'+Array.from({length:800},(_,i)=>i+',Mens,Tops,Vendor '+(i+1)+',Shirt,XL').join('\n')
-           }
-           let modified=1,calls=[],broken=false
-           cfg.url='https://script.google.com/macros/s/test/exec';cfg.key='x'.repeat(40);await store('settings','config',cfg)
-           api=async q=>{
-            if(q.action==='masters')return {masters:Object.fromEntries(['vendor','item'].map(k=>[k,{id:k,size:data[k].length,modified:k==='vendor'?modified:1}]))}
-            if(q.action==='web_master_info')return {chunkSize:262144}
-            const {kind,offset,limit}=q;calls.push(kind)
-            const all=data[kind],bytes=all.slice(offset,offset+limit)
-            return {offset,next:offset+bytes.length,size:all.length,data:btoa(broken?'':bytes)}
-           }
-           await refreshMaster()
-           check(master.length===800&&vendorMaster?.names.length===1650&&$('vendorCount').textContent==='1650','counts')
-           check(calls.filter(x=>x==='vendor').length===2,'multi-chunk')
-           applyField('division','Mens');applyField('section','Tops')
-           openFieldPicker('Vendor','vendor')
-           check(pickerState.values.length===1650,'all vendors')
-           while($('pickerList').children.length<1650){const button=$('pickerList').lastElementChild;check(button.textContent.startsWith('Show more'),'paging');button.click()}
-           check($('pickerList').lastElementChild.textContent==='Vendor 1650','last entry')
-           $('pickerQuery').value='Vendor 1650';renderPicker();$('pickerList').firstElementChild.click()
-           check(selected('vendor')==='Vendor 1650','selection')
-           calls=[];await refreshMaster();check(!calls.length,'unchanged files')
-           modified++;broken=true;await refreshMaster();check(vendorMaster.names.length===1650&&$('progress').textContent.includes('Incomplete'),'failed chunk')
-           calls=[];broken=false;data.vendor+='\r\n1651,Vendor 1651,New';await refreshMaster()
-           check(vendorMaster.names.length===1651&&!calls.includes('item'),'independent change')
-           go('masters')
-          })
-          await p.screenshot({path:'views/masters.png'})
-          await p.reload();await p.waitForFunction(()=>draftReady)
-          await p.context().setOffline(true)
-          await p.evaluate(()=>{if(vendorMaster.names.length!==1651||!valuesFor('vendor').includes('Vendor 1651'))throw Error('offline cache')})
-          if(errors.length)throw Error(errors.join(','))
-          console.log('PASS 1650 vendors, 800 items, chunk integrity, search, paging, independent update, offline cache')
+          const assert=require('node:assert/strict')
+          for(const width of [375,320,430]){
+            const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+            p.on('pageerror',e=>errors.push(e.message))
+            await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
+            await p.evaluate(w=>{
+              cfg.mode=w===375?'Dark':'Light';theme()
+              master=Array.from({length:405},(_,i)=>({code:'8901001250'+i,category1:'CF-'+(2501+i),stock:i%3,itemname:['Cotton Shirt','Linen Trousers','Travel Jacket','Summer Dress','Kurta','T-shirt','Shorts','Other'][i%8]}));go('barcode')
+            },width)
+            await p.waitForSelector('#results .garment')
+            await p.waitForTimeout(700)
+            await p.screenshot({path:'views/catalogue'+width+'.png',scale:'css'})
+            assert.equal(await p.locator('#results img').count(),0)
+            assert.equal(await p.locator('#results .garment').count(),200)
+            assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
+            await p.evaluate(()=>$('nextResults').click())
+            await p.waitForFunction(()=>$('results').textContent.includes('CF-2701'))
+            await p.evaluate(()=>$('nextResults').click())
+            await p.waitForFunction(()=>$('results').children.length===5)
+            await p.selectOption('#garmentGroup','Jackets')
+            await p.waitForFunction(()=>$('results').children.length===51)
+            assert.equal(await p.locator('#results .coat').count(),51)
+            await p.close()
+          }
+          assert.deepEqual(errors,[])
           }finally{fs.writeFileSync('views/report.json',JSON.stringify({errors,out}));await b.close()}
           })()
           EOF
