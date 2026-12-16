@@ -654,21 +654,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())success.accept(list);});
         }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeOptionGeneration.get())failure.accept(e.getMessage()==null?"Search failed":e.getMessage());});}});
     }
-    private volatile long categoryGeneration=-1;
-    private volatile Map<String,String> categoryTotals=Collections.emptyMap();
-    public void catalogueCounts(java.util.function.Consumer<Map<String,String>> done){
+    public void barcodeTotal(java.util.function.Consumer<String> done){
         metricsIo.execute(()->{
             long gen=itemGeneration.get();
-            if(gen!=categoryGeneration){
-                String[] labels={"All","Shirt","Trousers","Jacket"};
-                Map<String,String> result=new HashMap<>();
-                try(Cursor c=db.rawQuery("SELECT count(*),sum(instr(lower(data),'shirt')>0),sum(instr(lower(data),'trousers')>0),sum(instr(lower(data),'jacket')>0) FROM items",null)){
-                    if(c.moveToFirst())for(int i=0;i<labels.length;i++)result.put(labels[i],number(c.getLong(i)));
-                }catch(Exception ignored){return;}
-                if(gen!=itemGeneration.get())return;
-                categoryTotals=Collections.unmodifiableMap(result);categoryGeneration=gen;
-            }
-            runOnUiThread(()->{if(!isDestroyed()&&gen==itemGeneration.get())done.accept(categoryTotals);});
+            String total=number(count("items"));
+            runOnUiThread(()->{if(!isDestroyed()&&gen==itemGeneration.get())done.accept(total);});
         });
     }
     public void searchBarcodes(Map<String,String> filters,java.util.function.Consumer<List<Map<String,String>>> success,java.util.function.Consumer<String> failure){
@@ -677,8 +667,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             ensureSampleIndex();String cacheKey=searchCacheKey("results",filters,"");List<Map<String,String>> cached=barcodeResultsCache.get(cacheKey);if(cached!=null){runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())success.accept(cached);});return;}List<String> args=new ArrayList<>();StringBuilder where=new StringBuilder(" WHERE 1=1");barcodeWhere(filters,"",args,where);
             List<Map<String,String>> rows=new ArrayList<>();String q=filters.get("_text"),dept=filters.get("_dept");
             if(q!=null&&!q.isEmpty()){where.append(" AND (instr(lower(i.code),lower(?))>0 OR instr(lower(i.data),lower(?))>0)");args.add(q);args.add(q);}
-            if(dept!=null&&!dept.isEmpty()){where.append(" AND instr(lower(i.data),lower(?))>0");args.add(dept);}
+            if(dept!=null&&!dept.isEmpty()){
+                String[] terms=dept.split("[|]");
+                where.append(" AND (");
+                for(int n=0;n<terms.length;n++){
+                    if(n>0)where.append(" OR ");
+                    where.append("instr(lower(i.data),lower(?))>0");args.add(terms[n]);
+                }
+                where.append(")");
+            }
             String sql="SELECT i.code,i.data FROM barcode_search b JOIN items i ON i.code=b.code"+where.toString().replace(" AND (code="," AND (b.code=")+" ORDER BY b.code LIMIT 201";
+            if(filters.containsKey("_offset")){sql+=" OFFSET ?";args.add(filters.get("_offset"));}
             try(Cursor c=db.rawQuery(sql,args.toArray(new String[0]))){while(c.moveToNext()){JSONObject o=new JSONObject(c.getString(1));Map<String,String> row=new LinkedHashMap<>();row.put("_lookup_code",c.getString(0));Iterator<String> keys=o.keys();while(keys.hasNext()){String key=keys.next();row.put(key,o.optString(key,""));}rows.add(row);}}
             barcodeResultsCache.put(cacheKey,Collections.unmodifiableList(rows));
             runOnUiThread(()->{if(!isDestroyed()&&token==barcodeResultGeneration.get())success.accept(rows);});

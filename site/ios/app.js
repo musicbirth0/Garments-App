@@ -393,30 +393,35 @@ for(const key of ['libSearch','libScope','libFrom','libTo','todayOnly'])$(key).o
 $('gridSwitch').onclick=()=>{gridView=!gridView;$('samples').classList.toggle('two',gridView);$('gridSwitch').textContent=gridView?'List':'Grid'};
 $('libReset').onclick=()=>libraryOpen();
 $('more').onclick=()=>{pageSize+=30;renderSamples()};
-let deptFilter='All',catalogueSource=null;
+let deptFilter='All',resultPage=0;
+const garmentGroups={"Shirts": ["shirt"], "Trousers": ["trouser", "pant", "jean", "chino", "legging"], "Jackets": ["jacket", "blazer", "coat"], "Dresses": ["dress", "gown", "frock"], "Kurtas": ["kurt"], "Shorts": ["shorts", "bermuda"], "T-shirts": ["t-shirt", "tshirt", "t shirt", "tee "]};
 const categoryText=r=>[r.dept,r.product,r.department,r.description,r.itemname,r.itemdescription].filter(Boolean).join(' ').toLowerCase();
-async function countChips(rows){
- if(catalogueSource===rows)return;
- catalogueSource=rows;
- const counts={All:rows.length,Shirt:0,Trousers:0,Jacket:0};
- for(let i=0;i<rows.length;i++){
-  if(i%1200===1199){await new Promise(resolve=>setTimeout(resolve,0));if(master!==rows)return}
-  const d=categoryText(rows[i]);if(d.includes('shirt'))counts.Shirt++;if(d.includes('trousers'))counts.Trousers++;if(d.includes('jacket'))counts.Jacket++;
- }
- document.querySelectorAll('[data-dept]').forEach(b=>{const x=b.dataset.dept;b.textContent=x+' ('+counts[x].toLocaleString()+')'});
+const isGroup=(text,group)=>garmentGroups[group].some(word=>text.includes(word));
+function illustration(r){
+ const text=categoryText(r);
+ for(const [group,key] of [['Jackets','coat'],['Shorts','shorts'],['Trousers','pants'],['Kurtas','kurta'],['Dresses','dress'],['T-shirts','tee'],['Shirts','shirt']])if(isGroup(text,group))return key;
+ return 'hanger'
 }
+$('garmentGroup').onchange=()=>{deptFilter=$('garmentGroup').value;renderSearch()};
+$('prevResults').onclick=()=>renderSearch(resultPage-1);
+$('nextResults').onclick=()=>renderSearch(resultPage+1);
 $('refine').onclick=()=>{$('refinements').hidden=!$('refinements').hidden};
 $('find').oninput=()=>{if(recentCodes.includes(barcodeFilters.code)){delete barcodeFilters.code;paintFilters()}renderSearch()};
-document.querySelectorAll('[data-dept]').forEach(b=>b.onclick=()=>{deptFilter=b.dataset.dept;renderSearch()});
-function renderSearch(){
-countChips(master);
+function renderSearch(page=0){
+resultPage=Number.isInteger(page)&&page>0?page:0;
+$('garmentGroup').value=deptFilter;
+$('resultPages').hidden=true;
 const term=trim($('find').value).toLowerCase();
-document.querySelectorAll('[data-dept]').forEach(b=>b.classList.toggle('selected',b.dataset.dept===deptFilter));
-const token=++searchToken;setTimeout(async()=>{if(token!==searchToken)return;let matches=[],n=0;const rows=master;for(const r of rows){if(++n%1000===0){await new Promise(done=>setTimeout(done,0));if(token!==searchToken||rows!==master)return}if(matchFilters(r,'')&&(!term||Object.values(r).some(v=>String(v).toLowerCase().includes(term)))&&(deptFilter==='All'||categoryText(r).includes(deptFilter.toLowerCase()))){matches.push(r);if(matches.length>200)break}}let frag=document.createDocumentFragment();for(const r of matches.slice(0,200)){const a=el('article'),d=el('details'),sum=el('summary'),name=r.itemname||r.description||r.itemdescription||val(r,'dept')||val(r,'category2'),art=/jacket/i.test(name)?'coat':/trouser|pant/i.test(name)?'pants':/shirt/i.test(name)?'shirt':'';
-if(art){const img=el('img');img.src=art+'.png';img.alt='Category illustration';img.loading='lazy';sum.append(img)}
+const token=++searchToken;setTimeout(async()=>{if(token!==searchToken)return;let matches=[],n=0,skip=resultPage*200;const rows=master;for(const r of rows){if(++n%1000===0){await new Promise(done=>setTimeout(done,0));if(token!==searchToken||rows!==master)return}if(matchFilters(r,'')&&(!term||Object.values(r).some(v=>String(v).toLowerCase().includes(term)))&&(deptFilter==='All'||isGroup(categoryText(r),deptFilter))){if(skip>0){skip--;continue}matches.push(r);if(matches.length>200)break}}let frag=document.createDocumentFragment();for(const r of matches.slice(0,200)){const a=el('article'),d=el('details'),sum=el('summary'),name=r.itemname||r.description||r.itemdescription||val(r,'dept')||val(r,'category2');
+const icon=el('i',undefined,'garment '+illustration(r));icon.setAttribute('aria-hidden','true');sum.append(icon);
 const label=el('span');label.append(el('b',val(r,'category1')||r.code),document.createTextNode(name),el('small','▥  '+r.code));
 const stock=r.stock??r.currentstock??r.stockqty,known=trim(stock)!==''&&Number.isFinite(Number(stock)),available=Number(stock)>0;
-sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length>200?'200+ matches · narrow filters':matches.length?'':'No matching items'},60)}
+sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length?'':'No matching items';
+$('resultPages').hidden=!resultPage&&matches.length<=200;
+$('prevResults').disabled=!resultPage;$('nextResults').disabled=matches.length<=200;
+$('resultRange').textContent=(resultPage*200+1)+'–'+(resultPage*200+Math.min(200,matches.length));
+if(page>0||page===0)document.querySelector('main').scrollTop=0;
+},60)}
 $('connect').onclick=async()=>{if(verifyingQR)return;const u=trim($('url').value),k=trim($('key').value);if(!validConfig(u,k)){notice('Enter a valid Apps Script URL and private access key');return}if(cfg.url&&cfg.url!==u&&(await all('samples')).some(r=>!r.synced)&&!confirm('Pending samples belong to the original connection. Change backend anyway?'))return;try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'masters',key:k}),credentials:'omit',redirect:'follow',cache:'no-store'});const data=await r.json();if(!data.ok)throw Error(data.error||'Connection rejected');}catch(e){notice('Connection could not be verified: '+e.message);return}if(cfg.url!==u)vendorMaster=null;Object.assign(cfg,{url:u,key:k,name:trim($('name').value)});await store('settings','config',cfg);notice('Connection saved locally');status();sync();refreshMaster(false)};
 let setupFeed=null,setupEpoch=0,setupFrame,verifyingQR=false;
 function stopSetup(){
@@ -678,7 +683,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>66){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>67){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.2 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.

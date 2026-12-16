@@ -629,11 +629,13 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
     var closing by remember{mutableStateOf(false)}
     var scanning by remember{mutableStateOf(false)}
     val scope=rememberCoroutineScope()
-    fun lookup(){
+    var resultPage by remember{mutableStateOf(0)}
+    fun lookup(page:Int=0){
+        resultPage=page
         val token=++sequence;error="";selected=null;searched=true
         
         loading=true
-        a.searchBarcodes(filters.toMap(),{if(sequence==token){rows=it;loading=false;if(it.size==1&&filters.isNotEmpty())selected=it[0]}},{if(sequence==token){error=it;loading=false;rows=emptyList()}})
+        a.searchBarcodes(if(page==0)filters.toMap() else filters.toMap()+("_offset" to (page*200).toString()),{if(sequence==token){rows=it;loading=false;if(page==0&&it.size==1&&filters.isNotEmpty())selected=it[0]}},{if(sequence==token){error=it;loading=false;rows=emptyList()}})
     }
     var cameraVisible by remember{mutableStateOf(false)}
     var cameraError by remember{mutableStateOf("")}
@@ -683,8 +685,10 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
     LaunchedEffect(Unit){if(autoScan){listState.scrollToItem(0);requestScanner()}}
     androidx.activity.compose.BackHandler(enabled=scanning){closeScanner()}
     
-    var counts by remember{mutableStateOf<Map<String,String>>(emptyMap())}
-    LaunchedEffect(masterUpdating){if(!masterUpdating)a.catalogueCounts{counts=it}}
+    var total by remember{mutableStateOf("")}
+    var menuOpen by remember{mutableStateOf(false)}
+    val garments=remember{linkedMapOf("All garments" to "","Shirts" to "shirt","Trousers" to "trouser|pant|jean|chino|legging","Jackets" to "jacket|blazer|coat","Dresses" to "dress|gown|frock","Kurtas" to "kurt","Shorts" to "shorts|bermuda","T-shirts" to "t-shirt|tshirt|t shirt|tee ")}
+    LaunchedEffect(masterUpdating){if(!masterUpdating)a.barcodeTotal{total=it}}
     var refine by remember{mutableStateOf(false)}
     LaunchedEffect(masterUpdating,phrase){
         if(!masterUpdating){
@@ -703,13 +707,25 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             }
         }
         if(!autoScan)item{
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                listOf("All","Shirt","Trousers","Jacket").forEach{dept->
-                    val active=(filters["_dept"]?:"All")==dept
-                    Surface(onClick={if(dept=="All")filters.remove("_dept")else filters["_dept"]=dept;lookup()},color=if(active)Color(0xFF99601B)else MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(12.dp)){
-                        Text(dept+(counts[dept]?.let{" ("+it+")"}?:""),Modifier.padding(horizontal=14.dp,vertical=8.dp),fontSize=13.sp,color=if(active)Color.White else studioInk())
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                Box{
+                    Surface(onClick={menuOpen=true},color=brass().copy(alpha=.10f),shape=RoundedCornerShape(16.dp)){
+                        Row(Modifier.heightIn(min=44.dp).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
+                            Text(garments.entries.firstOrNull{it.value==filters["_dept"]}?.key?:"All garments",color=brass(),fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+                            Icon(Icons.Default.ArrowDropDown,"Choose garment type",tint=brass())
+                        }
+                    }
+                    DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false}){
+                        garments.forEach{(label,terms)->
+                            DropdownMenuItem(text={Text(label)},onClick={
+                                menuOpen=false
+                                if(terms.isEmpty())filters.remove("_dept")else filters["_dept"]=terms
+                                lookup()
+                            })
+                        }
                     }
                 }
+                if(total.isNotBlank())Text("$total items",fontSize=13.sp,color=studioInk())
             }
         }
         if(scanning||closing||autoScan)item{
@@ -797,8 +813,20 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                         val item=remember(row){row.mapKeys{it.key.lowercase().replace("_","")}}
                         val title=item["category1"]?:item["dgnno"]?:row["_lookup_code"].orEmpty()
                         val desc=listOf("itemname","description","itemdescription","dept","category2").mapNotNull{item[it]}.firstOrNull{it.isNotBlank()}.orEmpty()
-                        val art=when{desc.contains("trouser",true)||desc.contains("pant",true)->R.drawable.pants;desc.contains("jacket",true)->R.drawable.coat;desc.contains("shirt",true)->R.drawable.shirt;else->0}
-                        if(art!=0)Image(painterResource(art),"Category illustration",Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)))else StudioMark(0,30)
+                        val art=remember(row){
+                            val text=listOf("dept","product","department","description","itemname","itemdescription").joinToString(" "){item[it].orEmpty()}.lowercase()
+                            when{
+                                text.contains("jacket")||text.contains("blazer")||text.contains("coat")->R.drawable.atelier_coat
+                                text.contains("shorts")||text.contains("bermuda")->R.drawable.atelier_shorts
+                                text.contains("trouser")||text.contains("pant")||text.contains("jean")||text.contains("chino")||text.contains("legging")->R.drawable.atelier_pants
+                                text.contains("kurt")->R.drawable.atelier_kurta
+                                text.contains("dress")||text.contains("gown")||text.contains("frock")->R.drawable.atelier_dress
+                                text.contains("t-shirt")||text.contains("tshirt")||text.contains("t shirt")||text.contains("tee ")->R.drawable.atelier_tee
+                                text.contains("shirt")->R.drawable.atelier_shirt
+                                else->R.drawable.atelier_hanger
+                            }
+                        }
+                        Image(painterResource(art),null,Modifier.size(56.dp).background(if(LocalLight.current)Color(0xFFF6E9D6)else Color(0xFF4A3C30),RoundedCornerShape(16.dp)).padding(5.dp))
                         Column(Modifier.weight(1f)){
                             Text(title,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Text(desc,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -810,6 +838,13 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                         else Text(if(balance>0)"In Stock" else "Out of Stock",Modifier.background(if(balance>0)Color(0xFFB8ECBE)else Color(0xFFFFD9B4),RoundedCornerShape(50)).padding(horizontal=7.dp,vertical=4.dp),fontSize=11.sp,color=Color(0xFF17271A))
                     }
                 }
+            }
+        }
+        if(!autoScan&&!loading&&selected==null&&(resultPage>0||rows.size>200))item{
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                TextButton(enabled=resultPage>0,onClick={lookup(resultPage-1);scope.launch{listState.scrollToItem(0)}}){Text("Previous")}
+                Text("Page "+(resultPage+1),fontSize=13.sp)
+                TextButton(enabled=rows.size>200,onClick={lookup(resultPage+1);scope.launch{listState.scrollToItem(0)}}){Text("Next")}
             }
         }
     }
