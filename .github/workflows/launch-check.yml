@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 14d5f8c4c04e9c8c6a5a45fcdd8b7c1f75c7fe50
+          ref: 778ba0f9547f99e4a06500f3d1ec26b5782c193d
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -39,7 +39,7 @@ jobs:
           async function snap(id){
             await p.waitForTimeout(300)
             const r=await p.evaluate(()=>{const a=[];for(const n of document.querySelectorAll('body *')){
-              if(!n.clientWidth||n.closest('[hidden]')||n.matches('.chips,input,textarea,svg,svg *,script,style'))continue;
+              if(!n.clientWidth||n.closest('[hidden],dialog:not([open])')||n.matches('.chips,input,textarea,svg,svg *,script,style'))continue;
               const b=n.getBoundingClientRect()
               if(!b.height)continue
               if(n.scrollWidth>n.clientWidth+2||(!n.closest('.chips')&&(b.right>innerWidth+2||b.left< -2)))a.push([n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,Math.round(b.left),n.textContent.trim().slice(0,26)])
@@ -50,11 +50,12 @@ jobs:
           for(const id of ['home','sample','barcode','library','masters','settings']){
             await p.evaluate(id=>{go(id);document.querySelector('main').scrollTop=0},id)
             await snap(id)
+            if(id==='barcode'){await p.evaluate(()=>$('refine').click());await snap('filters')}
             if(id==='sample'){
-              await p.evaluate(()=>{for(const n of document.querySelectorAll('#fields button span'))n.textContent='RoyalSupersoftFormalwearCollection2026';$('preview').src=$('latest img').src;$('preview').hidden=false;photo=$('preview').src.split(',')[1];$('fields').scrollIntoView()})
+              await p.evaluate(()=>{for(const n of document.querySelectorAll('#fields button span'))n.textContent='RoyalSupersoftFormalwearCollection2026';$('preview').src=document.querySelector('#latest img').src;$('preview').hidden=false;photo=$('preview').src.split(',')[1];$('fields').scrollIntoView()})
               await snap('fields')
               await p.evaluate(()=>openStudio());await snap('studio');await p.evaluate(()=>$('studio').close())
-              await p.evaluate(()=>openPicker('Vendor',['ExtendedNameApparelInternationalPrivateLimitedCompany','Sample'],[],false,true,()=>{}));await snap('picker');await p.evaluate(()=>$('picker').hidden=true)
+              await p.evaluate(()=>openPicker('Vendor',['ExtendedNameApparelInternationalPrivateLimitedCompany','Sample'],[],false,true,()=>{}));await snap('picker');await p.evaluate(()=>closePicker())
             }
             if(id==='library'){await p.evaluate(()=>$('gridSwitch').click());await snap('grid');await p.evaluate(()=>$('samples').querySelector('button').click());await snap('detail');await p.evaluate(()=>$('sampleDialog').close())}
             if(id==='settings'){await p.evaluate(()=>{$('connectionEdit').open=true;$('connectionEdit').scrollIntoView()});await snap('connection')}
