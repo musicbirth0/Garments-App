@@ -1,222 +1,73 @@
-name: Android cold start upgrade check
+name: iPhone layout review
 on:
   push:
     branches: [qa/android-launch-54]
 permissions:
-  actions: read
   contents: read
 jobs:
-  launch:
-    if: false
-    runs-on: ubuntu-latest
-    env:
-      ANDROID_AVD_HOME: /home/runner/.android/avd
-      ANDROID_USER_HOME: /home/runner/.android
-    timeout-minutes: 20
-    steps:
-      - name: Collect previous signed build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 49497109516 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo 'f1ad94488d78a6b9f61ab93fc4542cb51ac7d75d0b11f10d7f4dfd131b6bc28e  prev/Cloth-O-Fit.apk' | sha256sum -c -
-      - name: Install Android API 34
-        run: |
-          mkdir -p "$ANDROID_AVD_HOME"
-          sudo setfacl -m u:"$USER":rw /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /tmp/install.log
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone -d pixel_5 -k "system-images;android-34;google_apis;x86_64"
-          find /home/runner -iname 'phone.ini' 2>/dev/null || true
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-      - name: Boot test device
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -memory 3072 > /tmp/emu.log 2>&1 &
-          pid=$!
-          for i in {1..100}; do
-            kill -0 "$pid" || { tail -50 /tmp/emu.log; exit 1; }
-            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
-            sleep 3
-          done
-          adb shell wm dismiss-keyguard
-          adb shell wm size 900x2000
-          adb shell wm density 350
-          adb install prev/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 4
-          adb shell dumpsys package com.garments.app | head -70
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
-          sleep 3
-          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; fi
-          sleep 6
-          cat > action.py <<'PY'
-          import xml.etree.ElementTree as E,subprocess,re,sys
-          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
-          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
-          print([e.get('text') for e in root.iter() if e.get('text')])
-          for e in root.iter():
-              if e.get('content-desc')==sys.argv[1] or e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
-                  if len(sys.argv)==2:
-                      x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
-                      subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
-                  sys.exit(0)
-          sys.exit(1)
-          PY
-          python action.py LATER || true
-          sleep 2
-          python action.py android.widget.EditText || true
-          sleep 1
-          adb shell input text Test
-          sleep 1
-          python action.py Continue || true
-          sleep 6
-          python action.py Barcode check || true
-          adb logcat -b crash -d | tail -80
-          adb shell am force-stop com.garments.app
-
-      - name: Fetch signed fix
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in {1..36}; do
-            if gh run download 49543726351 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
-            sleep 10
-          done
-          exit 1
-      - name: Upgrade and verify Create Sample fields
-        timeout-minutes: 4
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 60 adb install -r fix/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 3
-          adb shell dumpsys package com.garments.app | head -70
-          trap 'adb logcat -b crash -d | tail -100' EXIT
-          for i in 1; do
-            adb shell am force-stop com.garments.app
-            adb shell input keyevent 3
-            sleep 2
-            adb shell input swipe 540 1900 540 300 450
-            sleep 2
-            python action.py "Cloth 'O' Fit"
-            sleep 7
-            python action.py Today check
-            adb shell pidof com.garments.app
-          done
-          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Offline job waits, process exits, connectivity triggers catch-up
-        timeout-minutes: 5
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          pkg=com.garments.app
-          base=/data/data/$pkg
-          adb shell am force-stop $pkg
-          adb root
-          adb wait-for-device
-          adb shell svc wifi disable
-          adb shell svc data disable
-          sleep 5
-          adb shell "cat $base/shared_prefs/master_sources.xml" > prefs.xml
-          python - <<'PY'
-          import xml.etree.ElementTree as E
-          p=E.parse('prefs.xml')
-          E.SubElement(p.getroot(),'string',name='uri101').text='file:///data/data/com.garments.app/daily.csv'
-          E.SubElement(p.getroot(),'long',name='last_ms101',value='1')
-          p.write('prefs.xml')
-          PY
-          adb shell "cat > $base/shared_prefs/master_sources.xml" < prefs.xml
-          printf 'barcode,division,section,vendor,dept,category1\nNIGHT66,Mens,Formal,A,Shirt,Demo\n' | adb shell "cat > $base/daily.csv; chmod 644 $base/daily.csv; restorecon $base/daily.csv"
-          trap 'adb logcat -b crash -d | tail -50; adb shell dumpsys jobscheduler |grep -A12 "com.garments.app/" | tail -80' EXIT
-          adb shell am start -W -n $pkg/.MainActivity
-          sleep 6
-          adb shell input keyevent 3
-          sleep 3
-          adb shell am kill $pkg
-          adb shell cmd jobscheduler get-job-state $pkg 4101 | tee offline
-          grep -E 'waiting|pending' offline
-          count_rows(){ adb shell "sqlite3 $base/databases/cloth_fit_v1.db \"select count(*) from items where code='NIGHT66';\"" | tr -d '\r'; }
-          test "$(count_rows)" = 0
-          adb shell svc wifi enable
-          adb shell svc data enable
-          for i in {1..40}; do
-            sleep 4
-            if test "$(count_rows)" = 1; then break; fi
-          done
-          test "$(count_rows)" = 1
-          adb shell cmd jobscheduler get-job-state $pkg 4102 | tee tomorrow
-          grep 'waiting' tomorrow
-          echo 'PASS offline wait, background import after connectivity, next job scheduled'
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           ref: 14d5f8c4c04e9c8c6a5a45fcdd8b7c1f75c7fe50
           persist-credentials: false
       - run: |
-          npm install --no-save playwright-core
+          npm install --no-save playwright
+          npx playwright install --with-deps webkit >/tmp/install.log
           python -m http.server 8090 --directory site/ios >/tmp/http.log 2>&1 &
+          mkdir views
           cat > ui.cjs <<'EOF'
-          const {chromium}=require("playwright-core"),assert=require("node:assert/strict");
+          const {webkit}=require('playwright'),fs=require('fs');
           (async()=>{
-          const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+          const b=await webkit.launch()
+          const errors=[],out=[]
           try{
-          const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});p.setDefaultTimeout(5000);
-          const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+          for(let [width,height] of [[375,812],[320,568],[390,844],[430,932],[844,390]]){
+          const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+          p.setDefaultTimeout(6000);p.on('pageerror',e=>errors.push(e.message))
           await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-          await p.evaluate(async()=>{for(let i=0;i<4;i++)await store('samples',''+i,{sample:{Design:'Design'+i,id:''+i,Rate:20,Vendor:'Cotton',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date(Date.now()-i*86400000).toISOString()},synced:i%2===1});await status()})
-          for(let id of ['home','sample','barcode','settings','masters','library']){
-            await p.evaluate(id=>go(id),id);await p.waitForTimeout(350)
-            await p.screenshot({path:'web'+id+'.png'})
-            console.log(id,await p.evaluate(()=>[document.querySelector('main').scrollWidth,innerWidth]))
+          await p.evaluate(async w=>{
+            cfg.name='Rohit Gupta';cfg.mode=w===320?'Dark':'Light';theme();
+            const name='MensSupersoftFormalwearCollection2026Winter',vendor='Long Name Garments Pvt Ltd • Kolkata';
+            const c=document.createElement('canvas');c.width=100;c.height=140;const ctx=c.getContext('2d');ctx.fillStyle='#d9bd9d';ctx.fillRect(0,0,100,140);const img=c.toDataURL('image/jpeg').split(',')[1]
+            for(let i=0;i<4;i++)await store('samples',''+i,{sample:{Design:i===0?name:'CF-20'+i,id:''+i,Rate:1599,Vendor:vendor,Dept:'Shirt',Brand:'Pearl',capturedAt:new Date(Date.now()-i*86400000).toISOString()},thumbnail:i===1?'':img,synced:i%2===1})
+            master=[{code:'8901234567890123',category1:name,dept:'Shirt',itemname:'Premium Cotton Shirt',stock:'0'}]
+            await status()
+          },width)
+          async function snap(id){
+            await p.waitForTimeout(300)
+            const r=await p.evaluate(()=>{const a=[];for(const n of document.querySelectorAll('body *')){
+              if(!n.clientWidth||n.closest('[hidden]')||n.matches('.chips,input,textarea,svg,svg *,script,style'))continue;
+              const b=n.getBoundingClientRect()
+              if(!b.height)continue
+              if(n.scrollWidth>n.clientWidth+2||(!n.closest('.chips')&&(b.right>innerWidth+2||b.left< -2)))a.push([n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,Math.round(b.left),n.textContent.trim().slice(0,26)])
+            }return a})
+            if(r.length)out.push([width,id,r.slice(0,15)])
+            if([320,375,390,844].includes(width))await p.screenshot({path:'views/'+width+id+'.png',scale:'css'})
           }
-          await p.locator('#todayOnly').check()
-          await p.waitForTimeout(500)
-          assert.equal(await p.locator('#samples article').count(),1)
-          await p.locator('#todayOnly').uncheck()
-          await p.selectOption('#libScope','Pending')
-          await p.waitForTimeout(500);assert.equal(await p.locator('#samples article').count(),2)
-          await p.fill('#libSearch','Design2')
-          await p.waitForTimeout(500);assert.equal(await p.locator('#samples article').count(),1)
-          await p.locator('#samples input').first().check()
-          await p.click('#exportPdf');await p.waitForTimeout(1500)
-          assert.equal(await p.evaluate(()=>$('pdfLink').hidden),false)
-          await p.evaluate(()=>go('sample'))
-          await p.evaluate(async()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const ctx=c.getContext('2d');ctx.fillStyle='#dad8ce';ctx.fillRect(0,0,600,800);ctx.fillStyle='#84522a';ctx.fillRect(150,140,300,550);ctx.fillRect(75,140,450,180);photo=c.toDataURL('image/jpeg').split(',')[1];$('preview').src=c.toDataURL();$('preview').hidden=false})
-          await p.click('#quickBlack')
-          await p.waitForSelector('#ink[aria-pressed=true]')
-          await p.click('#align')
-          await p.evaluate(()=>{$('tilt').value=5;$('tilt').dispatchEvent(new Event('input'));$('tilt').dispatchEvent(new Event('change'))})
-          await p.click('#stepBack');assert.equal(await p.inputValue('#tilt'),'0')
-          await p.click('#stepNext');assert.equal(await p.inputValue('#tilt'),'5')
-          await p.click('#toggleBefore');await p.click('#toggleBefore')
-          await p.screenshot({path:'webstudio.png'})
-          await p.click('#useEdit')
-          assert.equal(await p.evaluate(async()=>{const i=$('preview');await i.decode();const c=document.createElement('canvas'),x=c.getContext('2d');x.drawImage(i,0,0);return x.getImageData(0,0,1,1).data[0]<10&&!!thumb}),true)
-          await p.click('#quickWhite');await p.waitForSelector('#paper[aria-pressed=true]');await p.click('#leaveEdit')
-          await p.screenshot({path:'webedited.png'})
-          await p.evaluate(async()=>{
-            const check=(ok,msg)=>{if(!ok)throw Error(msg)}
-            cfg.url='https://script.google.com/macros/s/fixture/exec';cfg.key='x'.repeat(36)
-            masterMeta={id:'fixture',modified:1,size:50};master=[{}];groups.divisions=['Mens']
-            let calls=0
-            api=async q=>{if(q.action!=='masters')return {ok:true};calls++;if(calls===1)throw Error('offline');return {masters:{item:masterMeta}}}
-            lastMasterCheck=new Date().setHours(0,0,0,0)-1
-            await checkDailyMaster();check(calls===1&&nextMasterRetry>Date.now(),'failed refresh backoff')
-            await checkDailyMaster();check(calls===1,'avoid duplicate retry')
-            window.dispatchEvent(new Event('online'))
-            await new Promise(r=>setTimeout(r,500))
-            await checkDailyMaster()
-            check(calls===2&&lastMasterCheck>=new Date().setHours(0,0,0,0),'reconnect success once per day '+[calls,lastMasterCheck,nextMasterRetry,$('progress').textContent])
-          })
-          assert.deepEqual(errors,[])
-          }finally{await b.close()}
+          for(const id of ['home','sample','barcode','library','masters','settings']){
+            await p.evaluate(id=>{go(id);document.querySelector('main').scrollTop=0},id)
+            await snap(id)
+            if(id==='sample'){
+              await p.evaluate(()=>{for(const n of document.querySelectorAll('#fields button span'))n.textContent='RoyalSupersoftFormalwearCollection2026';$('preview').src=$('latest img').src;$('preview').hidden=false;photo=$('preview').src.split(',')[1];$('fields').scrollIntoView()})
+              await snap('fields')
+              await p.evaluate(()=>openStudio());await snap('studio');await p.evaluate(()=>$('studio').close())
+              await p.evaluate(()=>openPicker('Vendor',['ExtendedNameApparelInternationalPrivateLimitedCompany','Sample'],[],false,true,()=>{}));await snap('picker');await p.evaluate(()=>$('picker').hidden=true)
+            }
+            if(id==='library'){await p.evaluate(()=>$('gridSwitch').click());await snap('grid');await p.evaluate(()=>$('samples').querySelector('button').click());await snap('detail');await p.evaluate(()=>$('sampleDialog').close())}
+            if(id==='settings'){await p.evaluate(()=>{$('connectionEdit').open=true;$('connectionEdit').scrollIntoView()});await snap('connection')}
+          }
+          await p.close()
+          }
+          }finally{fs.writeFileSync('views/report.json',JSON.stringify({errors,out}));await b.close()}
           })()
           EOF
           node ui.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: web-preview
-          path: "web*.png"
+          name: ios-layout
+          path: views
           retention-days: 2
