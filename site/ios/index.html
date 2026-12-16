@@ -89,7 +89,7 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 #logo svg{width:100%;height:100%}
 #fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
 #b_dept{grid-column:1/-1}
-#fields button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 #fields button small{margin-top:8px}
 #sample .fold:not([open]) summary:after{transform:rotate(90deg)}
 #sample .fold summary{padding-block:8px}
@@ -162,7 +162,7 @@ main{background:none}body:not([data-screen=home]) main{background:#17131755}body
 #latest{width:100%;gap:8px;padding:0;background:none}
 #latest>*{width:100%;height:clamp(75px,23vw,116px);object-fit:cover;display:grid;place-items:center;border-radius:14px;background:var(--glass);border:1px solid var(--rim);overflow:hidden;overflow-wrap:anywhere}
 #latest:empty{display:none}#dailyDetail{display:block;padding:9px 4px;font-size:12px;color:var(--ink)}
-nav#ribbon{border-radius:36px;margin:6px 8px calc(6px + env(safe-area-inset-bottom));padding:6px 5px}
+nav#ribbon{border-radius:36px;margin:6px auto calc(6px + env(safe-area-inset-bottom));padding:6px 5px}
 nav#ribbon button.active{background:none}
 nav#ribbon button:nth-child(3) .navIcon{margin:-7px 0 0;border:1px solid var(--rim);box-shadow:0 4px 8px var(--shade)}
 @media(min-width:620px){#home{max-width:550px;margin:auto}}
@@ -238,9 +238,134 @@ dialog::backdrop{background:#14100bb0}
 #studio canvas{display:block;margin:8px auto;max-width:100%;max-height:38dvh;touch-action:none;border-radius:12px}
 #studio #useEdit,#studio [aria-pressed=true]{background:var(--accent);color:var(--bg)}
 #studio small{display:block;text-align:center;color:var(--sub)}
+
+/* Keep controls inside the safe area in Safari and standalone mode. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);--foot:env(safe-area-inset-bottom,0px);overflow-wrap:anywhere;line-height:1.32}
+body>header,nav#ribbon{flex:none;align-self:center;max-width:min(430px,calc(100% - var(--left) - var(--right)))}
+body>header{padding-inline:12px}
+.headTitle,.row>*,.filterGrid>*,.sheet,.screen,.quickGrid>*,#dailyCard>*,#samples span{min-width:0}
+.headIcon,#refine{flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0}
+#notifications{width:min(310px,100% - 24px);max-height:70dvh;overflow:auto}
+main{padding-inline:calc(12px + var(--left)) calc(12px + var(--right));scroll-padding-block:12px 20px}
+nav#ribbon{width:calc(100% - 16px - var(--left) - var(--right));margin-inline:auto;align-items:center}
+nav#ribbon button{min-height:46px;justify-content:center;line-height:1.15}
+nav#ribbon button:nth-child(3) .navIcon{width:clamp(46px,13.5vw,54px);height:clamp(46px,13.5vw,54px)}
+button,summary{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+:is(input,select,textarea):not([type=checkbox],[type=range],[type=hidden]){font-size:16px;min-height:44px;min-width:0}
+#home .quickGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#home .quick:not(:first-child){justify-content:flex-start}
+#home .quick:not(:first-child) strong{min-height:2.35em}
+#home .quick:first-child:after{pointer-events:none}
+#dailyCard{grid-template-columns:minmax(0,1fr)}
+#dailyStats button{padding-inline:3px;font-size:clamp(12px,3.4vw,14px)}
+#dailyStats button+button{border-left:1px solid var(--edge);border-radius:0}
+#dailyStats b{font-size:clamp(19px,5.8vw,24px)}
+#latest button{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#latest button span{padding:0 6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#latest img{min-width:0;min-height:0}
+#notice{width:min(360px,calc(100% - 32px));min-width:0;bottom:calc(85px + var(--foot));max-height:45dvh;overflow:auto}
+#startup{grid-template-columns:minmax(0,1fr);padding:20px}
+body[data-screen=sample] main{scroll-padding-bottom:82px}
+body[data-screen=sample] .sticky{padding:8px 2px;z-index:1}
+#fields,.filterGrid{align-items:start}
+#fields button span,.field span,.filter span{white-space:normal;overflow:visible;line-height:1.32;position:relative;min-height:43px;padding:11px 24px 10px 10px;overflow-wrap:anywhere}
+.field span:after,.filter span:after{content:'';position:absolute;right:10px;top:16px;width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+.sampleHeading>*{max-width:54%}
+#photoTile{display:grid;place-items:center;gap:5px}
+#form .fold>div:has(#preview:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:6px 10px}
+#photoTile:has(img:not([hidden])){float:none;margin:0;grid-row:span 2}
+#preview{max-width:100%;max-height:none;width:100%;height:142px;object-fit:contain}
+.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+#removePhoto{min-height:40px;padding:4px}
+.overlay{grid-template-columns:minmax(0,1fr);padding-inline:var(--left) var(--right)}
+.sheet{width:100%;max-width:480px;margin:auto auto 0}
+#pickerList button{min-height:44px;gap:10px;align-items:center;padding-inline:6px}
+#pickerList button span{flex:none}
+#pickerClose,#gridSwitch,#libReset,#stopLive{flex:none}
+#barcode .chips button{flex:none;min-height:38px}
+#liveCamera .row,.catalogue .row{flex-wrap:wrap;margin-top:8px}
+#results summary{gap:9px;align-items:center}
+#results summary span{flex:1;min-width:0}
+#results summary img{flex:none;width:clamp(44px,14vw,60px);height:auto}
+#results summary em{flex:none;white-space:nowrap}
+#results dd{margin:2px 0 8px}
+#library>.row{margin-block:8px}
+#library>.row :is(input,select){margin:0}
+#library>.row>label{flex:1 1 0;margin-top:0}
+#library>.row>label input[type=date]{margin-top:4px;min-width:0;width:100%;padding-inline:6px}
+#library input::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+#libReset,#gridSwitch{min-width:68px;min-height:44px}
+#samples article{margin-block:0}
+#samples{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+#samples button{width:100%}
+#samples button span{max-width:100%;display:block;overflow-wrap:anywhere}
+#samples img,#samples input{flex:none}
+#samples.two article{flex-direction:column;align-items:stretch;justify-content:flex-start}
+#samples.two input{align-self:flex-end;margin:3px}
+#samples.two button{align-items:stretch;flex:auto;justify-content:flex-start}
+#samples.two img{height:clamp(96px,30vw,140px)}
+#detailBody p{line-height:1.5}
+#detailBody h2{margin-block:10px}
+#masters{padding-top:14px;margin-top:8px}
+#masters article+article{margin-top:16px;padding-top:1px}
+#settings #mode{max-width:65%}
+#settings .pref,#settings .pref small,#syncError,#detailBody{overflow-wrap:anywhere}
+#connect,#saveName{margin-top:10px}
+#studio header,#studio>div{width:100%;flex-wrap:wrap}
+#studio>div button{flex:1 0 55px}
+#studio input[type=range]{min-width:0;margin:0;padding:0}
+#studio label{min-height:36px}
+#studio canvas{width:auto;height:auto;object-fit:contain}
+@media(max-width:360px){
+ #home #dailyCard{padding-inline:9px}
+ #fields,.filterGrid{grid-template-columns:minmax(0,1fr)}
+ .directory,#masters{padding-inline:12px}
+ #studio{padding:9px}
+ #studio input[type=range]{width:57%}
+ #studio header button{padding-inline:5px}
+ #studio>div button{font-size:12px}
+ #library>.row>label input[type=date]{font-size:16px}
+}
+@media(orientation:landscape) and (max-height:500px){
+ body>header{padding-block:1px;min-height:44px}
+ nav#ribbon{margin-block:2px calc(2px + var(--foot));padding-block:2px}
+ nav#ribbon button:nth-child(3) .navIcon{width:44px;height:44px;margin:0}
+ body[data-screen=sample] .sticky{position:static}
+ #studio header{position:sticky;top:0;z-index:1;background:var(--panel)}
+}
+/* Keep native disclosure markers, cached list sizes and focus rings from moving rows. */
+#settings details[open]>.pref:after{right:7px;display:grid;place-items:center;width:18px;height:18px;line-height:1}
+#samples.two article,#results article:nth-child(-n+6),#samples article:nth-child(-n+6){content-visibility:visible;contain-intrinsic-size:none}
+#samples.two article{min-width:0}
+#samples.two button:not(:has(img))::before{content:"No photo";display:grid;place-items:center;height:clamp(96px,30vw,140px);border-radius:12px;background:var(--wash);color:var(--sub);font-size:12px;font-weight:500}
+#samples.two button span{flex:none}
+#barcode .chips:not(#scanHistory){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:visible}
+#barcode .chips button[data-dept]{padding:7px 4px;white-space:normal;line-height:1.3}
+#barcode .chips button.selected,#sync,#lookup{background:var(--accent);color:var(--bg)}
+#barcode .searchBar input{font-size:16px;min-height:44px}
+#barcode .row:first-of-type{margin-top:8px}
+#barcode .row:first-of-type button{flex:1;min-height:44px}
+#masters>h2{display:none}
+#masters>p{line-height:1.5}
+#masters #syncDates{margin-top:0}
+#settings .pref small{margin-top:2px}
+#home #onlineBadge{margin-top:8px;padding:7px 14px;min-height:36px}
+#home .hero{padding-bottom:4px}
+#home .quickGrid{margin-top:26px}
+@media(max-width:360px){
+ #samples.two article{padding:7px}
+ #samples.two button{font-size:13px}
+ #samples.two small{font-size:12px}
+ #results summary{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px}
+ #results summary img{grid-row:span 2}
+ #results summary em{margin:0;justify-self:start;grid-column:2}
+ #results summary:not(:has(img)){grid-template-columns:minmax(0,1fr)}
+ #results summary:not(:has(img)) em{grid-column:1}
+}
 </style><title>Cloth ‘O’ Fit — iOS</title></head><body><header><button id="back" class="headIcon" aria-label="Back home" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12 15 20"/></svg></button><div id="logo"><svg viewBox="0 0 46 30" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M18 8C18 0 30 1 27 9L23 13V15L44 27H2L23 15"/></svg></div><div class="headTitle"><h1 id="pageTitle">Cloth ‘O’ Fit</h1><small id="subtitle">GARMENT WORKSPACE</small></div><button id="bell" class="headIcon" aria-label="Notifications"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H19L17 13V9A5 5 0 0 0 7 9V13ZM10 20H14"/></svg></button><button data-go="scan" class="headIcon" id="openCamera" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></button><aside id="notifications" class="pearl" hidden><h3>Notifications</h3><p id="noticeSync">No recent updates</p><button data-go="library">View sample sync</button><button id="theme" class="headIcon" aria-label="Change theme">◐</button><button id="headerRefresh" class="headIcon" aria-label="Refresh master"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7A9 9 0 1 0 21 15M20 2V8H14"/></svg></button></aside></header><main><section id="home" class="screen"><div class="hero"><div><span id="salute">Welcome,</span> <span id="greeting">Your workspace</span><strong hidden id="clock"></strong><span id="today"></span><button id="onlineBadge" data-go="masters">Sync</button></div></div><div class="quickGrid"><button class="quick pearl" data-go="sample"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><strong id="createLabel">Create Sample</strong><small>Add new garment</small></button><button class="quick pearl" data-go="barcode"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><strong>Barcode Master</strong><small>View & manage</small></button><button class="quick pearl" data-go="scan"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><strong>Scan Barcode</strong><small>Quick scan</small></button><button class="quick pearl" data-go="masters"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><strong>Sync Data</strong><small>Drive & offline</small></button></div><div class="libraryLink" id="dailyCard"><div class="row"><strong>At a Glance</strong><select id="period" aria-label="Sample period"><option value="today">Today</option><option value="month">Month</option><option value="all">All time</option></select></div><span id="daily" hidden></span><span id="dailyStats" role="group"><button id="statSamples"><b id="countToday">—</b>Samples</button><button id="statVendors"><b id="countVendors">—</b>Vendors</button><button id="statPending"><b id="countPending">—</b>Pending</button></span><svg id="trend" viewBox="0 0 300 24" role="img" aria-label="Samples per day over the last seven days"></svg></div>
 <div class="recentHead"><button id="recentTitle" data-go="library"><span id="recentLabel">Recent Samples</span>›</button><button id="clearRecent" hidden><span aria-hidden="true">✦</span> Clear</button></div><div id="recentUndo" role="status" hidden>Recent list cleared<button id="undoRecent">Undo</button></div><div id="latest" aria-label="Recent samples"></div><span id="dailyDetail"></span>
-<div hidden><strong id="totalSamples"></strong><strong id="pending"></strong></div><button data-go="barcode" class="plain">Barcoded · <span id="masterStatus"></span></button><button class="libraryLink" data-go="library">Sample library <span>›</span></button></section><section id="sample" class="screen" hidden><form id="form"><div hidden id="draftFlag">Draft restored <button id="discardDraft" type="button">Discard</button></div><div id="duplicate" hidden></div><button id="duplicateLast" type="button">Duplicate previous</button><div class="sampleHeading"><h2>Create Sample</h2><small>Add a new garment sample</small></div><details class="fold" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg><span>Photo</span></summary><div><button type="button" id="photoTile" class="pearl" aria-label="Add optional garment photo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H8L10 4H14L16 7H21V20H3ZM12 16A4 4 0 1 0 12 8A4 4 0 1 0 12 16"/></svg><small>Photo (optional)</small><img id="preview" hidden alt="Selected garment"></button><div class="tools"><button type="button" id="editPhoto">Edit photo</button><button type="button" id="quickWhite">White</button><button type="button" id="quickBlack">Black</button></div><button type="button" id="removePhoto">Remove photo</button><input id="photo" type="file" accept="image/*" hidden></div></details><details class="fold" open><summary><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg><span>Basic Details</span></summary><div><div id="fields"></div></div></details><details class="fold" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>Specifications</span></summary><div><label>DGN No. *<input id="dgn" required maxlength="200"></label><label>Sizes (comma separated)<input id="sizes" required placeholder="S, M, L" list="sizeList"><datalist id="sizeList"></datalist></label><label>Colours (comma separated)<input id="colors" required placeholder="Blue, White or 3"></label><div id="details"></div></div></details><details class="fold" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg><span>Pricing</span></summary><div><div id="comparison" hidden><p id="paidStatus"></p><p id="delta"></p></div><label>Rate (INR)<input id="rate" type="number" min="0" step="0.01" required inputmode="decimal"></label></div></details><div class="clearRow"><button type="button" id="clear" class="outline">Clear all</button></div><p class="inlineStatus" id="sampleStatus">Offline ready</p><div class="sticky"><button id="save" type="submit">✓ &nbsp; Save Sample</button></div></form></section><section id="barcode" class="screen" hidden><button id="scanner" hidden></button><input id="scanImage" type="file" accept="image/*" hidden><div class="row"><button data-go="scan">Scan</button><button data-go="barcode">Browse</button></div><div id="liveCamera" hidden><div class="lens"><video id="liveVideo" muted autoplay playsinline></video></div><div class="row"><label><input type="checkbox" id="beep">Sound</label><label><input type="checkbox" checked id="buzz">Vibrate</label><button id="torch" hidden>Flashlight</button></div><p id="lastRead"></p><div class="row"><label><input type="checkbox" id="multiScan" checked>Continuous scanning</label><button id="stopLive">Stop camera</button></div></div><div class="chips" id="scanHistory"></div><div class="searchBar"><input type="search" id="find" placeholder="⌕  Search style, barcode or description" aria-label="Search master"><button id="refine" aria-label="Filters">☷</button></div><div class="chips"><button data-dept="All">All</button><button data-dept="Shirt">Shirt</button><button data-dept="Trousers">Trousers</button><button data-dept="Jacket">Jacket</button></div><article hidden id="refinements"><div class="filterGrid"><button class="filter" data-filter="category1"><small>DGN No.</small><span id="filter_category1">Select / search</span></button><button class="filter" data-filter="category2"><small>Brand</small><span id="filter_category2">Select / search</span></button><button class="filter" data-filter="mrp"><small>MRP</small><span id="filter_mrp">Select / search</span></button><button class="filter" data-filter="code"><small>Barcode / Item Code</small><span id="filter_code">Select / search</span></button></div><div class="row sectionGap"><button id="clearFilters" class="secondary">Clear filters</button><button id="lookup">Search</button></div><input id="query" hidden><select id="searchField" hidden><option value="code">Code</option><option value="category1">DGN</option><option value="category2">Brand</option><option value="mrp">MRP</option></select></article><p id="resultCount"></p><button id="refreshMissing" hidden>Refresh master data</button><button id="fromFile">Scan an image</button><div id="results"></div></section><section id="library" class="screen" hidden><div class="row"><h2>Saved samples</h2><button id="sync">Sync now</button></div><div class="row"><input id="libSearch" type="search" aria-label="Search samples" placeholder="DGN, vendor, brand or product"><button id="gridSwitch">Grid</button></div>
+<div hidden><strong id="totalSamples"></strong><strong id="pending"></strong></div><button data-go="barcode" class="plain">Barcoded · <span id="masterStatus"></span></button><button class="libraryLink" data-go="library">Sample library <span>›</span></button></section><section id="sample" class="screen" hidden><form id="form"><div hidden id="draftFlag">Draft restored <button id="discardDraft" type="button">Discard</button></div><div id="duplicate" hidden></div><button id="duplicateLast" type="button">Duplicate previous</button><div class="sampleHeading"><h2>Create Sample</h2><small>Add a new garment sample</small></div><details class="fold" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg><span>Photo</span></summary><div><button type="button" id="photoTile" class="pearl" aria-label="Add optional garment photo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H8L10 4H14L16 7H21V20H3ZM12 16A4 4 0 1 0 12 8A4 4 0 1 0 12 16"/></svg><small>Photo (optional)</small><img id="preview" hidden alt="Selected garment"></button><div class="tools"><button type="button" id="editPhoto">Edit photo</button><button type="button" id="quickWhite">White</button><button type="button" id="quickBlack">Black</button></div><button type="button" id="removePhoto">Remove photo</button><input id="photo" type="file" accept="image/*" hidden></div></details><details class="fold" open><summary><svg viewBox="0 3 24 17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7a2.3 2.3 0 1 1 3 2.1L12 10v1L1 18h22L12 11"/></svg><span>Basic Details</span></summary><div><div id="fields"></div></div></details><details class="fold" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg><span>Specifications</span></summary><div><label>DGN No. *<input id="dgn" required maxlength="200"></label><label>Sizes (comma separated)<input id="sizes" required placeholder="S, M, L" list="sizeList"><datalist id="sizeList"></datalist></label><label>Colours (comma separated)<input id="colors" required placeholder="Blue, White or 3"></label><div id="details"></div></div></details><details class="fold" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg><span>Pricing</span></summary><div><div id="comparison" hidden><p id="paidStatus"></p><p id="delta"></p></div><label>Rate (INR)<input id="rate" type="number" min="0" step="0.01" required inputmode="decimal"></label></div></details><div class="clearRow"><button type="button" id="clear" class="outline">Clear all</button></div><p class="inlineStatus" id="sampleStatus">Offline ready</p><div class="sticky"><button id="save" type="submit">✓ &nbsp; Save Sample</button></div></form></section><section id="barcode" class="screen" hidden><button id="scanner" hidden></button><input id="scanImage" type="file" accept="image/*" hidden><div class="row"><button data-go="scan">Scan</button><button data-go="barcode">Browse</button></div><div id="liveCamera" hidden><div class="lens"><video id="liveVideo" muted autoplay playsinline></video></div><div class="row"><label><input type="checkbox" id="beep">Sound</label><label><input type="checkbox" checked id="buzz">Vibrate</label><button id="torch" hidden>Flashlight</button></div><p id="lastRead"></p><div class="row"><label><input type="checkbox" id="multiScan" checked>Continuous scanning</label><button id="stopLive">Stop camera</button></div></div><div class="chips" id="scanHistory"></div><div class="searchBar"><input type="search" id="find" placeholder="Style or barcode" aria-label="Search master"><button id="refine" aria-label="Filters">☷</button></div><div class="chips"><button data-dept="All">All</button><button data-dept="Shirt">Shirt</button><button data-dept="Trousers">Trousers</button><button data-dept="Jacket">Jacket</button></div><article hidden id="refinements"><div class="filterGrid"><button class="filter" data-filter="category1"><small>DGN No.</small><span id="filter_category1">Select / search</span></button><button class="filter" data-filter="category2"><small>Brand</small><span id="filter_category2">Select / search</span></button><button class="filter" data-filter="mrp"><small>MRP</small><span id="filter_mrp">Select / search</span></button><button class="filter" data-filter="code"><small>Barcode / Item Code</small><span id="filter_code">Select / search</span></button></div><div class="row sectionGap"><button id="clearFilters" class="secondary">Clear filters</button><button id="lookup">Search</button></div><input id="query" hidden><select id="searchField" hidden><option value="code">Code</option><option value="category1">DGN</option><option value="category2">Brand</option><option value="mrp">MRP</option></select></article><p id="resultCount"></p><button id="refreshMissing" hidden>Refresh master data</button><button id="fromFile">Scan an image</button><div id="results"></div></section><section id="library" class="screen" hidden><div class="row"><h2>Saved samples</h2><button id="sync">Sync now</button></div><div class="row"><input id="libSearch" type="search" aria-label="Search samples" placeholder="Search samples"><button id="gridSwitch">Grid</button></div>
 <div class="row"><select id="libScope" aria-label="Upload status"><option>All</option><option>Pending</option><option>Synced</option></select><button id="libReset">Reset</button></div><div class="row"><label>From<input type="date" id="libFrom"></label><label>To<input type="date" id="libTo"></label></div><div class="catalogue"><div class="row"><label><input type="checkbox" id="todayOnly">Today only</label><button id="exportPdf">Photo PDF</button></div><a id="pdfLink" hidden target="_blank" rel="noopener">Open last catalogue</a></div><div id="samples"></div><button id="more" hidden>Load more</button></section><section id="masters" class="screen" hidden><h2>Sync Centre</h2><p id="syncDates"></p><p id="syncError"></p><button id="pendingList">Review pending uploads</button><article><h3>Backend connection</h3><p id="masterConnection">Setup required</p><button data-go="settings">Manage connection</button></article><article><h3>Master data</h3><p>Checks daily after midnight when active and online. Reopen to catch up.</p><button id="refresh">Refresh master</button><p id="progress"></p><label>Import Item Master CSV manually<input id="csv" type="file" accept=".csv,text/csv"></label></article><article><h3>Sample upload</h3><p id="masterPending"></p><button id="masterSync">Retry pending uploads</button></article></section><section id="settings" class="screen" hidden><div class="settingsSearch"><input id="settingsFind" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></div>
 <div class="directory">
 <div data-group="workspace"><h3>Workspace</h3>
@@ -1033,7 +1158,10 @@ function daily(rows){
  $('countToday').textContent=list.length;$('countVendors').textContent=v.size;$('countPending').textContent=list.filter(r=>!r.synced).length;
  $('latest').replaceChildren(...recent.map(r=>{
    const tile=el('button',r.sample.Design||'Sample');tile.onclick=()=>showSample(r);
-   if(!r.thumbnail&&!r.photo)return tile;
+   if(!r.thumbnail&&!r.photo){
+    const label=el('span',r.sample.Design||'Sample');
+    tile.replaceChildren(label);return tile
+   }
    const image=el('img');image.alt=r.sample.Design||'Sample';image.decoding='async';image.src='data:image/jpeg;base64,'+(r.thumbnail||r.photo);tile.replaceChildren(image);return tile
  }));
  lastRecent=recent[0]?.sample.capturedAt||'';

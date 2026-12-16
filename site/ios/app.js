@@ -773,7 +773,10 @@ function daily(rows){
  $('countToday').textContent=list.length;$('countVendors').textContent=v.size;$('countPending').textContent=list.filter(r=>!r.synced).length;
  $('latest').replaceChildren(...recent.map(r=>{
    const tile=el('button',r.sample.Design||'Sample');tile.onclick=()=>showSample(r);
-   if(!r.thumbnail&&!r.photo)return tile;
+   if(!r.thumbnail&&!r.photo){
+    const label=el('span',r.sample.Design||'Sample');
+    tile.replaceChildren(label);return tile
+   }
    const image=el('img');image.alt=r.sample.Design||'Sample';image.decoding='async';image.src='data:image/jpeg;base64,'+(r.thumbnail||r.photo);tile.replaceChildren(image);return tile
  }));
  lastRecent=recent[0]?.sample.capturedAt||'';
