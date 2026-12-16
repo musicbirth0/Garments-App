@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 778ba0f9547f99e4a06500f3d1ec26b5782c193d
+          ref: 904fdd1f517d4c2059d9bf582d060a615effeb0d
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -45,19 +45,19 @@ jobs:
               if(n.scrollWidth>n.clientWidth+2||(!n.closest('.chips')&&(b.right>innerWidth+2||b.left< -2)))a.push([n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,Math.round(b.left),n.textContent.trim().slice(0,26)])
             }return a})
             if(r.length)out.push([width,id,r.slice(0,15)])
-            if([320,375,390,844].includes(width))await p.screenshot({path:'views/'+width+id+'.png',scale:'css'})
+            if([320,375,390,430,844].includes(width))await p.screenshot({path:'views/'+width+id+'.png',scale:'css'})
           }
           for(const id of ['home','sample','barcode','library','masters','settings']){
             await p.evaluate(id=>{go(id);document.querySelector('main').scrollTop=0},id)
             await snap(id)
-            if(id==='barcode'){await p.evaluate(()=>$('refine').click());await snap('filters')}
+            if(id==='barcode'){await p.waitForSelector('#results summary');await p.evaluate(()=>$('refine').click());await snap('filters')}
             if(id==='sample'){
               await p.evaluate(()=>{for(const n of document.querySelectorAll('#fields button span'))n.textContent='RoyalSupersoftFormalwearCollection2026';$('preview').src=document.querySelector('#latest img').src;$('preview').hidden=false;photo=$('preview').src.split(',')[1];$('fields').scrollIntoView()})
-              await snap('fields')
+              await snap('fields');await p.evaluate(()=>$('photoTile').scrollIntoView());await snap('photo')
               await p.evaluate(()=>openStudio());await snap('studio');await p.evaluate(()=>$('studio').close())
               await p.evaluate(()=>openPicker('Vendor',['ExtendedNameApparelInternationalPrivateLimitedCompany','Sample'],[],false,true,()=>{}));await snap('picker');await p.evaluate(()=>closePicker())
             }
-            if(id==='library'){await p.evaluate(()=>$('gridSwitch').click());await snap('grid');await p.evaluate(()=>$('samples').querySelector('button').click());await snap('detail');await p.evaluate(()=>$('sampleDialog').close())}
+            if(id==='library'){await p.evaluate(()=>$('gridSwitch').click());await snap('grid');await p.evaluate(()=>$('samples').lastElementChild.scrollIntoView());await snap('gridEnd');await p.evaluate(()=>$('samples').querySelector('button').click());await snap('detail');await p.evaluate(()=>$('sampleDialog').close())}
             if(id==='settings'){await p.evaluate(()=>{$('connectionEdit').open=true;$('connectionEdit').scrollIntoView()});await snap('connection')}
           }
           await p.close()
