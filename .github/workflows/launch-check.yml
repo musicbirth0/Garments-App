@@ -6,156 +6,13 @@ permissions:
   actions: read
   contents: read
 jobs:
-  launch:
-    runs-on: ubuntu-latest
-    env:
-      ANDROID_AVD_HOME: /home/runner/.android/avd
-      ANDROID_USER_HOME: /home/runner/.android
-    timeout-minutes: 20
-    steps:
-      - name: Collect previous signed build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 49995759153 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo 'f066ffd1ceb5b67df2d3dc199de7b81d26ed55c9cb41ab1116837b7c7364e8d6  prev/Cloth-O-Fit.apk' | sha256sum -c -
-      - name: Install Android API 34
-        run: |
-          mkdir -p "$ANDROID_AVD_HOME"
-          sudo setfacl -m u:"$USER":rw /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /tmp/install.log
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone -d pixel_5 -k "system-images;android-34;google_apis;x86_64"
-          find /home/runner -iname 'phone.ini' 2>/dev/null || true
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-      - name: Boot test device
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -memory 3072 > /tmp/emu.log 2>&1 &
-          pid=$!
-          for i in {1..100}; do
-            kill -0 "$pid" || { tail -50 /tmp/emu.log; exit 1; }
-            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
-            sleep 3
-          done
-          adb shell wm dismiss-keyguard
-          adb shell wm size 900x2000
-          adb shell wm density 350
-          adb install prev/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 4
-          adb shell dumpsys package com.garments.app | head -70
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
-          sleep 3
-          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; fi
-          sleep 6
-          cat > action.py <<'PY'
-          import xml.etree.ElementTree as E,subprocess,re,sys
-          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
-          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
-          print([e.get('text') for e in root.iter() if e.get('text')])
-          for e in root.iter():
-              if e.get('content-desc')==sys.argv[1] or e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
-                  if len(sys.argv)==2:
-                      x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
-                      subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
-                  sys.exit(0)
-          sys.exit(1)
-          PY
-          python action.py LATER || true
-          sleep 2
-          python action.py android.widget.EditText || true
-          sleep 1
-          adb shell input text Test
-          sleep 1
-          python action.py Continue || true
-          sleep 6
-          python action.py Barcode check || true
-          adb logcat -b crash -d | tail -80
-          adb shell am force-stop com.garments.app
-
-      - name: Fetch signed fix
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in {1..65}; do
-            if gh run download 49998960759 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
-            sleep 10
-          done
-          exit 1
-      - name: Upgrade and verify Create Sample fields
-        timeout-minutes: 4
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 60 adb install -r fix/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 3
-          adb shell dumpsys package com.garments.app | head -70
-          trap 'adb logcat -b crash -d | tail -100' EXIT
-          for i in 1; do
-            adb shell am force-stop com.garments.app
-            adb shell input keyevent 3
-            sleep 2
-            adb shell input swipe 540 1900 540 300 450
-            sleep 2
-            python action.py "Cloth 'O' Fit"
-            sleep 7
-            python action.py Today check
-            adb shell pidof com.garments.app
-          done
-          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Verify section toggles and sample photo actions
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          python action.py Settings
-          sleep 2
-          adb exec-out screencap -p > sections.png
-          python action.py 'Device setup'
-          sleep 1
-          python action.py 'Scan setup QR' check
-          python action.py Appearance
-          sleep 2
-          adb exec-out screencap -p > settings.png
-          python action.py Dark
-          sleep 2
-          if python action.py Atmosphere check; then exit 1; fi
-          python action.py Home
-          sleep 2
-          adb exec-out screencap -p > dark.png
-          adb shell wm size 720x1600
-          adb shell wm density 264
-          sleep 4
-          adb exec-out screencap -p > phone.png
-          python action.py Create
-          sleep 2
-          python action.py 'Photo (optional)'
-          sleep 1
-          adb exec-out screencap -p > menu.png
-          python action.py 'Take Photo' check
-          python action.py 'Choose File' check
-          python action.py Cancel
-          sleep 1
-          python action.py 'Photo (optional)'
-          sleep 1
-          python action.py 'Photo Library'
-          sleep 3
-          adb exec-out screencap -p > gallery.png
-          adb shell input keyevent 4
-          sleep 2
-          python action.py 'Create Sample' check
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: android-catalogue
-          path: "*.png"
-          retention-days: 2
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0d5c772079d6597cd99a18fc8a791afe428fd9e8
+          ref: fc97db07126449d53faa2ad6769277969f5cd2d3
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -169,7 +26,7 @@ jobs:
           const errors=[],out=[]
           try{
           const assert=require('node:assert/strict')
-          for(const width of [375,320,430]){
+          for(const width of [375,320,393,430]){
             const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'})
             p.on('pageerror',e=>errors.push(e.message))
             p.on('request',r=>{if(r.url().includes('api.met.no'))errors.push('Forecast requested')})
@@ -177,6 +34,7 @@ jobs:
             await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
             await p.evaluate(async()=>{
               await navigator.serviceWorker.ready
+              document.documentElement.style.setProperty('--status-inset','59px')
               cfg.name='Test'
               if(localStorage.getItem('atelier.climate')||localStorage.getItem('atelier.forecast')||document.querySelector('#climateRow,#air,#atmoChoice'))throw Error('Seasonal controls remain')
               for(let i=0;i<3;i++)await store('samples',''+i,{sample:{Design:'CF-20'+i,id:''+i,Rate:599,Vendor:'Studio',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date().toISOString()},synced:i===0})
@@ -187,7 +45,11 @@ jobs:
                 await p.evaluate(([i,mode])=>{cfg.mode=mode;theme();go('home')},[i,light])
                 await p.waitForTimeout(155)
                 assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
-                if(width===375)await p.screenshot({path:'views/'+light+i+'.png',scale:'css'})
+                assert.equal(await p.evaluate(mode=>{
+                  const header=document.querySelector('body>header'),body=document.body.getBoundingClientRect()
+                  return body.top===0 && body.height===window.innerHeight && parseFloat(getComputedStyle(header).paddingTop)>=59 && document.documentElement.dataset.appearance===mode.toLowerCase() && document.querySelector('meta[name=theme-color]').content===(mode==='Light'?'#faf5ee':'#1b1918')
+                },light),true)
+                if(width===393)await p.screenshot({path:'views/'+light+i+'.png',scale:'css'})
               }
             }
             for(const id of ['sample','barcode','library','masters','settings']){
@@ -246,7 +108,7 @@ jobs:
             await p.evaluate(async()=>{$('mode').value='Dark';await $('mode').onchange()})
             await p.context().setOffline(true)
             await p.reload();await p.waitForFunction(()=>draftReady)
-            assert.equal(await p.evaluate(()=>cfg.mode==='Dark'&&!document.body.classList.contains('light')&&!document.querySelector('#air,#climateRow')),true)
+            assert.equal(await p.evaluate(()=>cfg.mode==='Dark'&&document.documentElement.dataset.appearance==='dark'&&!document.body.classList.contains('light')&&!document.querySelector('#air,#climateRow')),true)
             await p.close()
           }
           assert.deepEqual(errors,[])
