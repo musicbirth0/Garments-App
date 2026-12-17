@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49796465352 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '7bda4239d45e124de6b97137c3d8964f97c4640f6f61e0fd893eb43568939ac1  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49995759153 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo 'f066ffd1ceb5b67df2d3dc199de7b81d26ed55c9cb41ab1116837b7c7364e8d6  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49995759153 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49997462023 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -103,34 +103,41 @@ jobs:
             adb shell pidof com.garments.app
           done
           timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Exercise atmosphere settings
+      - name: Verify section toggles and sample photo actions
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
           python action.py Settings
           sleep 2
-          python action.py android.widget.EditText
-          adb shell input text weather
-          adb shell input keyevent 4
+          adb exec-out screencap -p > sections.png
+          python action.py 'Device setup'
+          sleep 1
+          python action.py 'Scan setup QR' check
+          python action.py Appearance
           sleep 2
           adb exec-out screencap -p > settings.png
           python action.py Dark
           sleep 2
-          python action.py Automatic
-          sleep 1
-          python action.py Christmas
-          sleep 2
           python action.py Home
           sleep 2
-          adb exec-out screencap -p > christmas.png
-          adb shell am force-stop com.garments.app
-          adb shell am start -W -n com.garments.app/.MainActivity
-          sleep 5
-          python action.py Today check
-          adb exec-out screencap -p > restart.png
-          python action.py Barcode
+          adb exec-out screencap -p > winter.png
+          python action.py Create
+          sleep 2
+          python action.py 'Photo (optional)'
+          sleep 1
+          adb exec-out screencap -p > menu.png
+          python action.py 'Take Photo' check
+          python action.py 'Choose File' check
+          python action.py Cancel
+          sleep 1
+          python action.py 'Photo (optional)'
+          sleep 1
+          python action.py 'Photo Library'
           sleep 3
-          python action.py 'All garments' check
+          adb exec-out screencap -p > gallery.png
+          adb shell input keyevent 4
+          sleep 2
+          python action.py 'Create Sample' check
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -143,7 +150,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 112fb3707bd3afb13d15da07ad254a7bb46f75f4
+          ref: b76f2cb5614f7c9ee02cf0bcf3e5c14fe97e6c9b
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -180,11 +187,58 @@ jobs:
               }
             }
             for(const id of ['sample','barcode','library','masters','settings']){
-              await p.evaluate(id=>{$('atmoChoice').value='2';$('atmoChoice').onchange();go(id);if(id==='settings')$('climateRow').scrollIntoView()},id)
+              await p.evaluate(id=>{$('atmoChoice').value='2';$('atmoChoice').onchange();go(id);if(id==='settings'){settingsOpen='appearance';filterSettings();$('mode').value=cfg.mode;$('climateRow').scrollIntoView()}},id)
               await p.waitForTimeout(300)
               assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
               if(width===375)await p.screenshot({path:'views/'+id+'.png',scale:'css'})
             }
+            await p.evaluate(()=>go('settings'))
+            const heads=p.locator('.sectionToggle')
+            assert.equal(await heads.count(),4)
+            await heads.nth(1).tap()
+            assert(await p.locator('#qrStart').isVisible())
+            await heads.nth(2).tap()
+            assert(!(await p.locator('#qrStart').isVisible()))
+            assert(await p.locator('#mode').isVisible())
+            await p.fill('#settingsFind','qr')
+            assert(await p.locator('#qrStart').isVisible())
+            await p.fill('#settingsFind','')
+            if(width===375){
+              await p.evaluate(()=>{
+                master=Array.from({length:186042},(_,i)=>({barcode:String(10000000+i),itemcode:'SKU'+i,code:String(10000000+i),category1:'D'+i%20000,category2:'Brand'+i%75,mrp:String(i%600)}))
+                go('barcode');$('refinements').hidden=false
+              })
+              await p.waitForTimeout(180)
+              for(const k of ['code','category2','mrp','category1','code']){
+                const time=await p.evaluate(k=>{
+                  const t=performance.now();document.querySelector('[data-filter="'+k+'"]').click()
+                  if($('picker').hidden)throw Error('picker did not open')
+                  return performance.now()-t
+                },k)
+                await p.waitForFunction(()=>pickerState&&!pickerState.loading)
+                out.push([k,time,await p.locator('#pickerCount').innerText()])
+                if(k==='code'){
+                  await p.fill('#pickerQuery','SKU186041')
+                  await p.waitForFunction(()=>$('pickerList').firstElementChild?.textContent==='SKU186041')
+                }
+                await p.locator('#pickerClose').tap()
+              }
+              await p.locator('[data-filter="category2"]').tap()
+              await p.locator('#pickerList button').first().tap()
+              await p.locator('[data-filter="mrp"]').tap()
+              await p.waitForFunction(()=>pickerState&&!pickerState.loading)
+              assert.equal(await p.evaluate(()=>pickerState.values.length),8)
+              await p.setViewportSize({width:375,height:350})
+              await p.waitForTimeout(300)
+              await p.screenshot({path:'views/compact.png'})
+              assert(await p.evaluate(()=>$('pickerList').getBoundingClientRect().bottom<=innerHeight+1))
+              await p.locator('#pickerClose').tap()
+              await p.setViewportSize({width:844,height:390})
+              await p.waitForTimeout(300)
+              assert(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth))
+              await p.setViewportSize({width:375,height:844})
+            }
+            await p.evaluate(()=>go('settings'))
             await p.evaluate(()=>{$('motionToggle').checked=false;$('motionToggle').onchange()})
             await p.context().setOffline(true)
             await p.reload();await p.waitForFunction(()=>draftReady&&climateReady)
