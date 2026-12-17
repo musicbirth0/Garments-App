@@ -138,7 +138,8 @@ private val Navy=Color(0xFF29231F)
 private val LocalLight=compositionLocalOf{false}
 @Composable private fun BackgroundPlate(light:Boolean,home:Boolean){
     Image(painterResource(if(light)R.drawable.satin0 else R.drawable.satin1),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-    Box(Modifier.fillMaxSize().background((if(light)Color(0xFFFFFAF5) else Color(0xFF100F11)).copy(alpha=if(home).16f else .52f)))
+    val veil=animateFloatAsState(if(home).16f else .52f,tween(110,easing=MotionEase),label="Backdrop")
+    Box(Modifier.fillMaxSize().graphicsLayer{alpha=veil.value}.background(if(light)Color(0xFFFFFAF5) else Color(0xFF100F11)))
 }
 
 // A short, deterministic intro. Progress represents the intro sequence, not master synchronization.
@@ -230,6 +231,7 @@ private val LocalLight=compositionLocalOf{false}
 @OptIn(ExperimentalMaterial3Api::class,androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:androidx.compose.runtime.State<SyncState>,ribbon:Boolean,notices:kotlinx.coroutines.flow.Flow<String>){
     val snackbar=remember{SnackbarHostState()}
+    val homeMetrics=remember(a){mutableStateOf<Map<String,String>>(emptyMap())}
     val pageScroll=remember{mutableMapOf<String,androidx.compose.foundation.ScrollState>()}
     val libraryScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
     val barcodeScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
@@ -285,8 +287,7 @@ private val LocalLight=compositionLocalOf{false}
                 LaunchedEffect(page){motion.animateTo(1f,tween(110,easing=CubicBezierEasing(.2f,0f,0f,1f)))}
                 key(page,revision){
                     val frame=Modifier.padding(padding).fillMaxSize().graphicsLayer{
-                        translationY=(1f-motion.value)*3.dp.toPx()
-                        alpha=.88f+.12f*motion.value
+                        alpha=.72f+.28f*motion.value
                     }
                     when(page){
                         "More"->Settings(a,light,sync.value,displayName,frame){editName=true}
@@ -294,7 +295,7 @@ private val LocalLight=compositionLocalOf{false}
                         "Barcode","Scan"->BarcodeWorkspace(a,frame,sync.value.active,barcodeScroll,page=="Scan")
                         "Samples"->SampleLibrary(a,frame,libraryScroll)
                         else->Column(frame.verticalScroll(pageScroll.getOrPut(page){androidx.compose.foundation.ScrollState(0)}).padding(horizontal=12.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                            when(page){"Home"->Dashboard(a,displayName);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Dashboard(a,displayName)}
+                            when(page){"Home"->Dashboard(a,displayName,homeMetrics);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Dashboard(a,displayName,homeMetrics)}
                         }
                     }
                 }
@@ -364,9 +365,15 @@ private val LocalLight=compositionLocalOf{false}
                     while(true){
                         val event=awaitPointerEvent(PointerEventPass.Initial)
                         val change=event.changes.firstOrNull{it.id==down.id}?:break
-                        destination=at(change.position.x)
-                        if(kotlin.math.abs(change.position.x-start.x)>viewConfiguration.touchSlop)dragged=true
-                        if(dragged)hover=destination
+                        if(event.changes.size!=1)break
+                        val dx=kotlin.math.abs(change.position.x-start.x)
+                        val dy=kotlin.math.abs(change.position.y-start.y)
+                        if(!dragged&&dy>viewConfiguration.touchSlop&&dy>dx)break
+                        if(dx>viewConfiguration.touchSlop)dragged=true
+                        if(dragged){
+                            destination=at(change.position.x)
+                            hover=destination
+                        }
                         change.consume()
                         if(!change.pressed){
                             val valid=change.position.x>=-size.width*.05f&&change.position.x<=size.width*1.05f&&change.position.y>=-size.height&&change.position.y<=size.height*2f
@@ -382,8 +389,12 @@ private val LocalLight=compositionLocalOf{false}
         }){
             val cell=maxWidth/5
             val target=if(hover>=0)hover else selectedIndex
-            val indicator=animateFloatAsState(target.toFloat(),tween(if(hover>=0)100 else 110,easing=MotionEase),label="glide indicator")
-            Box(Modifier.width(cell).height(58.dp).graphicsLayer{translationX=indicator.value*cell.toPx()}.padding(horizontal=2.dp).background(if(light)Color(0xFFC58B34).copy(alpha=.13f)else Color(0xFFE4AC5D).copy(alpha=.11f),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){}
+            // Fade in place so a distant tap never lights up the intervening tabs.
+            navs.indices.forEach{index->
+                val highlight=animateFloatAsState(if(index==target)1f else 0f,tween(105,easing=MotionEase),label="selection")
+                Box(Modifier.offset(x=cell*index).width(cell).height(58.dp).graphicsLayer{alpha=highlight.value}
+                    .padding(horizontal=2.dp).background(if(light)Color(0xFFC58B34).copy(alpha=.13f)else Color(0xFFE4AC5D).copy(alpha=.11f),RoundedCornerShape(18.dp)))
+            }
             // A non-window overlay is drawn in the parent layout; no popup window steals the gesture.
             Row(Modifier.fillMaxWidth()){
                 navs.forEachIndexed{index,n->
@@ -395,7 +406,7 @@ private val LocalLight=compositionLocalOf{false}
                         Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.then(if(index==2)Modifier.offset(y=(-7).dp).size(52.dp).background(Gold,RoundedCornerShape(50))else Modifier.size(25.dp)),contentAlignment=Alignment.Center){
                             if(index==4) Icon(Icons.Default.Settings,null,tint=if(active)brass()else studioInk()) else NavArtwork(index,if(index==2)Color.White else if(active)brass() else studioInk())
                         }
-                        if(index!=2)Text(n.title,fontSize=11.sp,color=if(active)brass()else studioInk(),fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)
+                        if(index!=2)Text(n.title,fontSize=11.sp,color=if(active)brass()else studioInk(),fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                     }
                 }
             }
@@ -959,16 +970,16 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
     }
 }
 
-@Composable private fun Dashboard(a:MainActivity,displayName:String){
+@Composable private fun Dashboard(a:MainActivity,displayName:String,snapshot:MutableState<Map<String,String>>){
     val light=LocalLight.current
-    var metrics by remember{mutableStateOf<Map<String,String>>(emptyMap())}
+    var metrics by remember{mutableStateOf(snapshot.value)}
     var month by remember{mutableStateOf(true)}
     var period by remember{mutableStateOf("Today")}
     var online by remember{mutableStateOf(a.connectedNetwork())}
     LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(10000);online=a.connectedNetwork()}}
     LaunchedEffect(month){
         while(true){
-            if(a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))a.studioMetrics(month){if(it["range"]==month.toString())metrics=it}
+            if(a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))a.studioMetrics(month){if(it["range"]==month.toString()){metrics=it;if(month)snapshot.value=it}}
             kotlinx.coroutines.delay(60000)
         }
     }
@@ -1464,7 +1475,7 @@ private fun sizeRank(x:String):Int{
         a.lifecycle.addObserver(observer)
         onDispose{draft();a.lifecycle.removeObserver(observer);a.watchPhoto(null)}
     }
-    if(!ready){Box(modifier,contentAlignment=Alignment.Center){CircularProgressIndicator()};return}
+    // Mount the form immediately, keeping edits disabled until draft restoration completes.
     LaunchedEffect(values.toMap(),sizes.toList(),colours.toList(),price,photo,dirty){
         kotlinx.coroutines.delay(240);draft()
     }
@@ -1487,7 +1498,7 @@ private fun sizeRank(x:String):Int{
         }
     }
     if(enlarge)photo?.let{PhotoViewer(it){enlarge=false}}
-    duplicate?.let{r->
+    if(ready)duplicate?.let{r->
         AlertDialog(onDismissRequest={duplicate=null},title={Text("Duplicate "+r["Design"]+"?")},
             text={Text("Replace this form with the saved details and rate. Enter a new DGN and add a new photo. The saved sample stays unchanged.")},
             dismissButton={TextButton(onClick={duplicate=null}){Text("Cancel")}},
@@ -1518,7 +1529,7 @@ private fun sizeRank(x:String):Int{
             if(f.key in sticky){a.storeSampleDefaults(values.filterKeys{it in sticky});a.preloadEntryOptions(values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty())}
         }
     }
-    fun enabled(f:Field)=!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();"category2"->!values["vendor"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
+    fun enabled(f:Field)=ready&&!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();"category2"->!values["vendor"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     androidx.activity.compose.BackHandler(enabled=saving){}
     if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear sample form?")},text={Text("All current selections, entered details and the selected photo will be cleared. Saved samples will not be affected.")},confirmButton={TextButton(onClick={confirmClear=false;clearAll();attempt=0;dirty=false;recovered=false}){Text("Clear all")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Cancel")}})
     Column(modifier.fillMaxSize().imePadding()){
@@ -1526,7 +1537,7 @@ private fun sizeRank(x:String):Int{
         GarmentBanner()
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text("Required fields *",fontSize=12.sp,modifier=Modifier.weight(1f))
-            TextButton(enabled=!saving&&!cutting,onClick={a.latestSample{if(it.isEmpty())ComposeWorkspace.notice(a,"No previous sample")else duplicate=it}}){Text("Duplicate previous")}
+            TextButton(enabled=ready&&!saving&&!cutting,onClick={a.latestSample{if(it.isEmpty())ComposeWorkspace.notice(a,"No previous sample")else duplicate=it}}){Text("Duplicate previous")}
         }
         if(recovered)Row(verticalAlignment=Alignment.CenterVertically){
             Text("Draft restored",Modifier.weight(1f),fontWeight=FontWeight.Bold)
@@ -1549,7 +1560,7 @@ private fun sizeRank(x:String):Int{
         Fold("Photo",1,initial=true){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
                 Box{
-                    Surface(onClick={if(photo!=null)enlarge=true else {focus.clearFocus();photoMenu=true}},enabled=!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
+                    Surface(onClick={if(photo!=null)enlarge=true else {focus.clearFocus();photoMenu=true}},enabled=ready&&!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
                         if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
                         else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.semantics{contentDescription="Add garment photo"}){PhotoSourceIcon(1,BubbleInk)};Text("Photo (optional)",fontSize=9.sp)}
                     }
@@ -1557,9 +1568,9 @@ private fun sizeRank(x:String):Int{
                 }
                 if(photo!=null){
                     val chosen=a.quickBackground()
-                    val active=!saving&&!cutting
+                    val active=ready&&!saving&&!cutting
                     fun quick(color:Int){
-                        if(saving||cutting)return
+                        if(!ready||saving||cutting)return
                         cutting=true
                         a.quickPhoto(color){cutting=false}
                     }
@@ -1586,9 +1597,9 @@ private fun sizeRank(x:String):Int{
             }
         }
         if(photo!=null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-            TextButton(onClick={a.editComposePhoto()},enabled=!saving&&!cutting){Text("Edit photo")}
+            TextButton(onClick={a.editComposePhoto()},enabled=ready&&!saving&&!cutting){Text("Edit photo")}
             Box{
-                TextButton(onClick={focus.clearFocus();photoMenu=true},enabled=!saving&&!cutting){Text("Photo options")}
+                TextButton(onClick={focus.clearFocus();photoMenu=true},enabled=ready&&!saving&&!cutting){Text("Photo options")}
                 if(photoMenu)SamplePhotoMenu(a,true){photoMenu=false}
             }
         }
@@ -1598,7 +1609,7 @@ private fun sizeRank(x:String):Int{
             SelectBox(fields[3],Modifier.fillMaxWidth())
         }
         Fold("Specifications",5,initial=true,expand=attempt){
-            OutlinedTextField(isError="category1" in invalid,value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No. *")},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("category1")))
+            OutlinedTextField(isError="category1" in invalid,value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No. *")},singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("category1")))
             SelectBox(fields[4])
             SelectBox(fields[5])
             for(i in 6..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
@@ -1613,16 +1624,16 @@ private fun sizeRank(x:String):Int{
                     if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "")
                 }
             }
-            OutlinedTextField(isError="rate" in invalid,value=price,onValueChange={price=it},label={Text("Rate (INR) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("rate")))
+            OutlinedTextField(isError="rate" in invalid,value=price,onValueChange={price=it},label={Text("Rate (INR) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("rate")))
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
-            OutlinedButton(onClick={confirmClear=true},enabled=!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
+            OutlinedButton(onClick={confirmClear=true},enabled=ready&&!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
         }
         InlineUploadStatus(a)
     }
     Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp)){
-        Button(colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color.White),enabled=!saving&&!cutting,onClick={
-            if(saving||cutting)return@Button
+        Button(colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color.White),enabled=ready&&!saving&&!cutting,onClick={
+            if(!ready||saving||cutting)return@Button
             focus.clearFocus()
             if(required.any{missing(it)}){
                 attempt++
