@@ -1,7 +1,5 @@
 package com.garments.app
 import android.graphics.Bitmap
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -247,6 +245,8 @@ private val LocalLight=compositionLocalOf{false}
     LaunchedEffect(a){
         withFrameNanos { }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+            val retired=a.getSharedPreferences("atelier_atmosphere",0)
+            if(retired.all.isNotEmpty())retired.edit().clear().apply()
             val legacy=a.getSharedPreferences("studio_seasons",0)
             if(!legacy.getBoolean("shortcuts_repaired_55",false)){
                 runCatching{
@@ -256,13 +256,10 @@ private val LocalLight=compositionLocalOf{false}
             }
         }
     }
-    val atmosphere=rememberAtmosphere(a)
-    val homeScroll=pageScroll.getOrPut("Home"){androidx.compose.foundation.ScrollState(0)}
-    CompositionLocalProvider(LocalLight provides light,LocalAtmosphere provides atmosphere){
+    CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.backPage()}
-            if(atmosphere.index==14)BackgroundPlate(light,page=="Home")
-            else AtmosphereBackdrop(a,atmosphere,light,page=="Home",homeScroll)
+            BackgroundPlate(light,page=="Home")
             Scaffold(
                 snackbarHost={SnackbarHost(snackbar){data->Snackbar(snackbarData=data,containerColor=if(data.visuals.message.contains("Sample saved"))Color(0xFF246747) else if(light)Color(0xFF40332A)else Pearl,contentColor=if(light||data.visuals.message.contains("Sample saved"))Color.White else BubbleInk,shape=RoundedCornerShape(14.dp))}},
                 topBar={Column{
@@ -354,7 +351,7 @@ private val LocalLight=compositionLocalOf{false}
     var hover by remember{mutableStateOf(-1)}
     val currentPage by rememberUpdatedState(page)
     BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp).fillMaxWidth()){
-    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=seasonTint(if(light)Color(0xCCFFF9F3)else Color(0xCB312D2B))){
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=if(light)Color(0xCCFFF9F3)else Color(0xCB312D2B)){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
             awaitEachGesture{
@@ -438,7 +435,7 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun FastListCard(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current
     val shape=remember{RoundedCornerShape(15.dp)}
-    Column(Modifier.fillMaxWidth().trimSeason(20).clip(shape).background(seasonBrush(if(light)Porcelain else Graphite)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().clip(shape).then(if(light)Modifier.background(Color(0xFFFFFBF7))else Modifier.background(Graphite)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
 }
@@ -500,8 +497,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
 @Composable private fun StudioSurface(m:Modifier=Modifier,featured:Boolean=false,press:(()->Unit)?=null,content:@Composable ()->Unit){
     val light=LocalLight.current
     val shape=RoundedCornerShape(17.dp)
-    val brush=seasonBrush(if(!light)Graphite else if(featured)Cream else Porcelain)
-    Box(m.then(if(featured)Modifier else Modifier.trimSeason()).clip(shape).background(brush).border(1.dp,seasonEdge(),shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
+    val brush=if(!light)Graphite else if(featured)Cream else Porcelain
+    Box(m.clip(shape).background(brush).border(1.dp,if(light)PearlEdge else MidnightEdge,shape).then(if(press!=null)Modifier.clickable(onClick=press)else Modifier)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
 }
@@ -893,7 +890,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
     val scope=rememberCoroutineScope()
     val newest=metrics["recentId0"]?.toLongOrNull()?:0L
     val hasRecent=newest>cutoff
-    if(!hasRecent&&undoTo==null)return
     LaunchedEffect(undoTo,cutoff){
         if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
     }
@@ -938,7 +934,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                     if(!visible)return@repeat
                     val design=metrics["design$i"]
                     val photo=metrics["photo$i"].orEmpty()
-                    Box(Modifier.weight(1f).height(90.dp).trimSeason(27).clickable(enabled=visible&&!clearing){a.openLibrary("All","",metrics["recentId$i"].orEmpty())}.graphicsLayer{
+                    Box(Modifier.weight(1f).height(90.dp).clickable(enabled=visible&&!clearing){a.openLibrary("All","",metrics["recentId$i"].orEmpty())}.graphicsLayer{
                         alpha=1f-(sweep.value*2f-i*.5f).coerceIn(0f,1f)
                     }.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)),contentAlignment=Alignment.Center){
                         if(visible&&photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize())
@@ -958,6 +954,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             Text("Recent list cleared",Modifier.weight(1f),fontSize=14.sp)
             TextButton(onClick={undoTo?.let{a.setRecentCutoff(it);cutoff=it};undoTo=null}){Text("Undo")}
         }
+    }else if(!hasRecent&&metrics.isNotEmpty()){
+        Text("New samples will appear here.",Modifier.clickable{a.navigate("Samples")}.padding(6.dp),fontSize=13.sp)
     }
 }
 
@@ -983,30 +981,30 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         }
         val pending=metrics["allPending"]?.let{it!="0"}==true
         val label=when{!online->"Offline";!a.configured()->"Set up";pending->"Pending";else->"Online"}
-        Row(Modifier.clip(RoundedCornerShape(24.dp)).background(if(light)Color(0xFFF9EFE0)else Color(0xFF1C2634)).clickable{a.navigate("Masters")}.padding(horizontal=11.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.clip(RoundedCornerShape(24.dp)).background(brass().copy(alpha=.10f)).clickable{a.navigate("Masters")}.padding(horizontal=11.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.size(8.dp).background(when(label){"Online"->Color(0xFF439C70);"Offline"->Color(0xFFDC685D);else->Color(0xFFD79A38)},RoundedCornerShape(50)))
             Spacer(Modifier.width(6.dp));Text(label,fontSize=12.sp,fontWeight=FontWeight.Medium)
         }
     }
-    Box(Modifier.fillMaxWidth().trimSeason(56).clickable{a.navigate("New Sample")},contentAlignment=Alignment.Center){
-        StudioSurface(Modifier.fillMaxWidth().padding(vertical=7.dp).trimSeason(57),true){
-            Column(Modifier.fillMaxWidth().heightIn(min=144.dp).padding(start=22.dp,end=8.dp,top=14.dp,bottom=14.dp),verticalArrangement=Arrangement.Center){
+    Box(Modifier.fillMaxWidth().clickable{a.navigate("New Sample")},contentAlignment=Alignment.Center){
+        StudioSurface(Modifier.fillMaxWidth().padding(vertical=16.dp),true){
+            Column(Modifier.fillMaxWidth().heightIn(min=148.dp).padding(start=22.dp,end=8.dp,top=14.dp,bottom=14.dp),verticalArrangement=Arrangement.Center){
                 Box(Modifier.size(45.dp).shadow(4.dp,RoundedCornerShape(50)).background(Gold).border(1.dp,Color.White,RoundedCornerShape(50)),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White,modifier=Modifier.size(28.dp))}
                 Text(if(metrics["draft"]=="yes")"Continue\ndraft" else "Create\nSample",Modifier.padding(top=7.dp).fillMaxWidth(.43f),fontWeight=FontWeight.Bold,fontSize=23.sp,lineHeight=24.sp)
             }
         }
-        Image(painterResource(if(light||LocalAtmosphere.current.index==0)R.drawable.linen0 else R.drawable.linen1),null,Modifier.align(Alignment.CenterEnd).fillMaxWidth(.52f).height(155.dp),contentScale=ContentScale.Fit)
+        Image(painterResource(if(light)R.drawable.linen0 else R.drawable.linen1),null,Modifier.align(Alignment.CenterEnd).fillMaxWidth(.55f).height(180.dp),contentScale=ContentScale.Fit)
     }
     Row(Modifier.fillMaxWidth()){
         listOf(Triple(3,"Barcode\nMaster","Barcode"),Triple(2,"Scan\nBarcode","Scan"),Triple(4,"Sync\nData","Masters")).forEach{(i,title,destination)->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable{a.navigate(destination)}.padding(bottom=3.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 val circle=RoundedCornerShape(50)
-                Box(Modifier.size(59.dp).trimSeason(30).clip(circle).background(seasonBrush(if(light)Porcelain else Graphite),circle).border(1.dp,if(light)Color.White.copy(alpha=.75f)else brass().copy(alpha=.72f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
+                Box(Modifier.size(65.dp).clip(circle).background(if(light)Porcelain else Graphite,circle).border(1.dp,Color.White.copy(alpha=if(light).75f else .28f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
                 Text(title,Modifier.padding(top=5.dp),fontSize=14.sp,lineHeight=16.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.SemiBold)
             }
         }
     }
-    SettingsSheet(dashboard=true){
+    SettingsSheet{
         Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             ModeStrip(listOf("Today","Month","All time"),period){period=it;month=it!="All time"}
             val start=when(period){"Today"->now.toLocalDate().toString();"Month"->now.toLocalDate().withDayOfMonth(1).toString();else->""}
@@ -1020,10 +1018,9 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                     }
                 }
             }
-            Text("Samples · Last 7 days",fontSize=11.sp,color=studioInk().copy(alpha=.8f))
             val values=(0..6).map{metrics["day$it"]?.toFloatOrNull()?:0f}
             val ink=brass()
-            Canvas(Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=2.dp).height(20.dp).semantics{contentDescription="Samples per day, last seven days: "+values.joinToString{it.toInt().toString()}}){
+            Canvas(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp).height(22.dp).semantics{contentDescription="Samples per day, last seven days: "+values.joinToString{it.toInt().toString()}}){
                 val peak=values.maxOrNull()?.coerceAtLeast(1f)?:1f
                 val points=values.mapIndexed{i,v->Offset(size.width*i/6f,size.height*(.88f-.76f*v/peak))}
                 val line=Path().apply{
@@ -1036,17 +1033,17 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-        Text((metrics["variants"]?:"—")+" variants today",Modifier.weight(1f),fontSize=12.sp)
-        TextButton(onClick={a.navigate("Barcode")}){Text((metrics["items"]?:"—")+" barcodes",fontSize=12.sp)}
+        Text("Last 7 days · "+(metrics["variants"]?:"—")+" variants today",Modifier.weight(1f),fontSize=12.sp)
+        TextButton(onClick={a.navigate("Barcode")}){Text((metrics["items"]?:"—")+" Barcoded",fontSize=12.sp)}
     }
+    if(metrics.containsKey("design0"))RecentSamples(a,metrics)
     StudioSurface(Modifier.fillMaxWidth(),true,{a.navigate("Samples")}){
         Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
             Text("Sample library",Modifier.weight(1f),fontWeight=FontWeight.Bold)
             Icon(Icons.Default.KeyboardArrowRight,null)
         }
     }
-    if(metrics.containsKey("design0"))RecentSamples(a,metrics)
-    Spacer(Modifier.height(8.dp))
+
 }
 
 private data class SettingItem(val group:String,val title:String,val key:String,val words:String="",val icon:Int=5)
@@ -1060,15 +1057,15 @@ private val studioSettings=listOf(
     SettingItem("Device setup","Show setup QR","share","share private qr code",8),
     SettingItem("Device setup","Tap to Share","tap_share","nearby phone send receive transfer",9),
     SettingItem("Device setup","Connection settings","configure","google drive deployment url backend private access key apps script account"),
-    SettingItem("Appearance","Theme","theme","light dark adaptive colour color automatic mode weather seasons festival atmosphere motion winter christmas rain"),
+    SettingItem("Appearance","Theme","theme","light dark adaptive colour color automatic mode"),
     SettingItem("Appearance","High refresh rate","motion","smooth display 60 90 120 hz fps scrolling"),
     SettingItem("About","Check for updates","update","version apk install",10)
 )
-@Composable private fun SettingsSheet(dashboard:Boolean=false,content:@Composable ColumnScope.()->Unit){
+@Composable private fun SettingsSheet(content:@Composable ColumnScope.()->Unit){
     val shape=RoundedCornerShape(22.dp)
     val light=LocalLight.current
-    Column(Modifier.fillMaxWidth().trimSeason(if(dashboard&&LocalAtmosphere.current.index==0)58 else 26).clip(shape).background(seasonBrush(if(light)Porcelain else Graphite))
-        .border(1.dp,seasonEdge(),shape).padding(vertical=4.dp)){
+    Column(Modifier.fillMaxWidth().clip(shape).background(if(light)Porcelain else Graphite)
+        .border(1.dp,if(light)PearlEdge else MidnightEdge,shape).padding(vertical=4.dp)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
 }
@@ -1171,7 +1168,7 @@ private val studioSettings=listOf(
                     val caption=when(group){
                         "Workspace"->"Profile, samples & sync"
                         "Device setup"->"Setup QR & connection"
-                        "Appearance"->"Theme, weather & motion"
+                        "Appearance"->"Theme & refresh rate"
                         else->"Version & updates"
                     }
                     Row(Modifier.fillMaxWidth().clickable(enabled=!searching,role=Role.Button){
@@ -1244,7 +1241,6 @@ private val studioSettings=listOf(
             }
         }
     }
-    AtmosphereControls()
     if(mode=="Adaptive")Text("Light from 6 AM to 6 PM, then dark",Modifier.padding(horizontal=16.dp,vertical=4.dp),fontSize=12.sp)
 }
 @Composable private fun InlineUploadStatus(a:MainActivity){
@@ -1729,216 +1725,6 @@ private fun sizeRank(x:String):Int{
 @Composable private fun Notifications(a:MainActivity){
     Panel{Section("What's new");Text(a.versionLabel());Text("Silk-inspired light and dark backgrounds, selectable transitions, folded-shirt artwork and refined connection settings.")}
     Panel{Section("App updates");Text(a.updateMessage());Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={a.action("update")},modifier=Modifier.fillMaxWidth()){Text("Check for updates")};if(a.hasUpdate())OutlinedButton(onClick={a.installAvailableUpdate()}){Text("Download & install")}}
-}
-
-private val scenes=listOf("Winter","Monsoon","Christmas","Diwali","Holi","Eid","Durga Puja","Saraswati Puja","Independence Day","Summer","Cloudy","Spring","Night","New Year","Pearl Atelier","Automatic")
-private val cities=listOf("Howrah–Kolkata","Delhi","Mumbai","Bengaluru","Chennai","Hyderabad","Pune","Ahmedabad","Jaipur","Siliguri","Guwahati","Bhubaneswar","Season only")
-private val coordinates=listOf("22.59,88.31","28.61,77.21","19.08,72.88","12.97,77.59","13.08,80.27","17.39,78.49","18.52,73.86","23.02,72.57","26.91,75.79","26.73,88.43","26.14,91.74","20.30,85.82","")
-private val calendarDays=mapOf(20260123 to 7,20260321 to 5,20260304 to 4,20261108 to 3,20261017 to 6,20261018 to 6,20261019 to 6,20261020 to 6,20270211 to 7,20270310 to 5,20270322 to 4,20271028 to 3,20271005 to 6,20271006 to 6,20271007 to 6,20271008 to 6,20271009 to 6,20280131 to 7,20280227 to 5,20280311 to 4,20281017 to 3,20280924 to 6,20280925 to 6,20280926 to 6,20280927 to 6,20290119 to 7,20290215 to 5,20290301 to 4,20291105 to 3,20291012 to 6,20291013 to 6,20291014 to 6,20291015 to 6,20291016 to 6,20300207 to 7,20300205 to 5,20300320 to 4,20301026 to 3,20301002 to 6,20301003 to 6,20301004 to 6,20301005 to 6,20301006 to 6,20270323 to 4)
-private val nightGlass=listOf(Color(0xFF112B43),Color(0xFF093438),Color(0xFF0B3624),Color(0xFF441328),Color(0xFF461634),Color(0xFF063A32),Color(0xFF49191B),Color(0xFF503412),Color(0xFF26352B),Color(0xFF482A14),Color(0xFF293344),Color(0xFF492035),Color(0xFF162344),Color(0xFF37261C))
-private val dayGlass=listOf(Color(0xFFEAF4FF),Color(0xFFE3F3F4),Color(0xFFFFF6E7),Color(0xFFFFF0DB),Color(0xFFFFF1F6),Color(0xFFEAF7EF),Color(0xFFFFF2E8),Color(0xFFFFF6D6),Color(0xFFFFFAEC),Color(0xFFFFF3D9),Color(0xFFF1F3F7),Color(0xFFFFF1F4),Color(0xFFEBF1FF),Color(0xFFFFF1DF))
-private val edgeTint=listOf(Color(0xFFC7EAFF),Color(0xFFA5EAEC),Color(0xFFFFE09B),Color(0xFFFFBA6D),Color(0xFFFFB7EA),Color(0xFFB2EBDD),Color(0xFFFFB083),Color(0xFFFFDF77),Color(0xFFF3CC91),Color(0xFFFFDA9B),Color(0xFFC9DEFA),Color(0xFFFFCDD8),Color(0xFFBED7FF),Color(0xFFFFDA85))
-private class Atmosphere(a:MainActivity){
-    val prefs=a.getSharedPreferences("atelier_atmosphere",0)
-    var mode by mutableStateOf(prefs.getInt("mode",15).coerceIn(0,15))
-    var city by mutableStateOf(prefs.getInt("city",0).coerceIn(cities.indices))
-    var motion by mutableStateOf(prefs.getBoolean("motion",true))
-    var automatic by mutableStateOf(season(java.time.LocalDateTime.now(),null))
-    var active by mutableStateOf(true)
-    var power by mutableStateOf(false)
-    var forecast by mutableStateOf(false)
-    val index get()=if(mode==15)automatic else mode
-}
-private val LocalAtmosphere=compositionLocalOf<Atmosphere>{error("Atmosphere missing")}
-private fun festival(now:java.time.LocalDateTime):Int?{
-    val d=now.monthValue*100+now.dayOfMonth
-    return when(d){
-        in 1220..1226->2
-        1231,101->13
-        815->8
-        else->calendarDays[now.year*10000+d]
-    }
-}
-private fun season(now:java.time.LocalDateTime,sky:String?):Int{
-    festival(now)?.let{return it}
-    val s=sky.orEmpty()
-    return when{
-        "snow" in s||"sleet" in s->0
-        "rain" in s||"thunder" in s->1
-        now.monthValue in listOf(12,1,2)->0
-        "cloud" in s||"fog" in s->10
-        now.hour !in 6..17->12
-        now.monthValue==3->11
-        s.isEmpty()&&now.monthValue in 6..9->1
-        s.isEmpty()&&now.monthValue in 10..11->14
-        else->9
-    }
-}
-private suspend fun skyCode(state:Atmosphere,city:Int):String?{
-    val coords=coordinates[city].split(",")
-    if(coords.size!=2)return null
-    val prefs=state.prefs
-    val now=System.currentTimeMillis()
-    if(!state.power&&now-prefs.getLong("try$city",0) !in 0L..3600000L){
-        prefs.edit().putLong("try$city",now).apply()
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-            runCatching{
-                val conn=java.net.URL("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat="+coords[0]+"&lon="+coords[1]).openConnection() as java.net.HttpURLConnection
-                try{
-                    conn.connectTimeout=6000;conn.readTimeout=8000
-                    conn.setRequestProperty("User-Agent","ClothOFit/4.2 https://musicbirth0.github.io/Garments-App/")
-                    val json=org.json.JSONObject(conn.inputStream.bufferedReader().use{it.readText()})
-                    val symbol=json.getJSONObject("properties").getJSONArray("timeseries").getJSONObject(0).getJSONObject("data").getJSONObject("next_1_hours").getJSONObject("summary").getString("symbol_code")
-                    prefs.edit().putString("sky$city",symbol).putLong("time$city",now).apply()
-                }finally{conn.disconnect()}
-            }
-        }
-    }
-    return if(now-prefs.getLong("time$city",0) in 0L..21600000L)prefs.getString("sky$city",null)else null
-}
-@Composable private fun rememberAtmosphere(a:MainActivity):Atmosphere{
-    val state=remember(a){Atmosphere(a)}
-    DisposableEffect(a){
-        val observer=LifecycleEventObserver{_,_->state.active=a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
-        a.lifecycle.addObserver(observer)
-        onDispose{a.lifecycle.removeObserver(observer)}
-    }
-    LaunchedEffect(state.mode,state.city,state.active){
-        if(!state.active)return@LaunchedEffect
-        while(true){
-            state.power=a.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode||!android.animation.ValueAnimator.areAnimatorsEnabled()
-            if(state.mode==15){
-                val now=java.time.LocalDateTime.now()
-                val sky=if(festival(now)==null)skyCode(state,state.city)else null
-                state.forecast=sky!=null
-                state.automatic=season(now,sky)
-            }
-            kotlinx.coroutines.delay(60000)
-        }
-    }
-    return state
-}
-@Composable private fun seasonTint(fallback:Color):Color{
-    val i=LocalAtmosphere.current.index
-    return if(i==14)fallback else (if(LocalLight.current)dayGlass[i] else nightGlass[i]).copy(alpha=.96f)
-}
-@Composable private fun seasonBrush(fallback:Brush):Brush{
-    val i=LocalAtmosphere.current.index
-    if(i==14)return fallback
-    if(!LocalLight.current&&i==0)return Brush.linearGradient(listOf(Color(0xED18334B),Color(0xE6071626),Color(0xEE10293E)))
-    val c=if(LocalLight.current)dayGlass[i]else nightGlass[i]
-    return Brush.linearGradient(listOf(lerp(c,Color.White,.08f).copy(alpha=.97f),c.copy(alpha=.88f),lerp(c,Color.Black,.05f).copy(alpha=.96f)))
-}
-@Composable private fun seasonEdge():Brush{
-    val i=LocalAtmosphere.current.index
-    if(i==14)return if(LocalLight.current)PearlEdge else MidnightEdge
-    val edge=if(LocalLight.current)Color.White else edgeTint[i]
-    return Brush.linearGradient(listOf(edge,edge.copy(alpha=.28f),edge.copy(alpha=.8f)))
-}
-@Composable private fun Modifier.trimSeason(width:Int=26):Modifier{
-    val i=LocalAtmosphere.current.index
-    if(i==0&&(width==57||width==27||width==58)){
-        val frame=painterResource(R.drawable.snow_rim)
-        return this.drawWithContent{
-            drawContent()
-            val w=size.width
-            val h=size.height
-            withTransform({translate(-w*.011f,-h*.13f)}){
-                with(frame){draw(androidx.compose.ui.geometry.Size(w*1.022f,h*1.17f))}
-            }
-        }
-    }
-    if(i!=2||width==57)return this
-    val hat=painterResource(R.drawable.santa_cap)
-    return this.drawWithContent{
-        drawContent()
-        val w=width.dp.toPx()
-        withTransform({translate(size.width-w*.98f,if(width==56)0f else -w*.19f)}){
-            with(hat){draw(androidx.compose.ui.geometry.Size(w,w*.91f))}
-        }
-    }
-}
-@Composable private fun AtmosphereBackdrop(a:MainActivity,state:Atmosphere,light:Boolean,home:Boolean,scroll:androidx.compose.foundation.ScrollState){
-    val i=state.index
-    val resource=when(i){0->if(light)R.raw.winter_day else R.raw.winter_night;1->R.raw.monsoon;2->R.raw.christmas;3->R.raw.deepavali;in 4..8->R.raw.festivals;else->R.raw.skies}
-    val cols=if(i<4)4 else 5
-    val col=when(i){in 0..3->i;in 4..8->i-4;else->i-9}
-    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,i,light){
-        value=null
-        value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-            runCatching{
-                a.resources.openRawResource(resource).use{stream->
-                    @Suppress("DEPRECATION")
-                    val dec=android.graphics.BitmapRegionDecoder.newInstance(stream,false)!!
-                    try{
-                        if(i<=3){
-                            val x=if(i==0||light)0 else dec.width/2
-                            val w=if(i==0)dec.width else dec.width/2
-                            dec.decodeRegion(android.graphics.Rect(x+3,0,x+w-3,dec.height),null)!!.asImageBitmap()
-                        }else{
-                        val h=dec.height/2
-                        val y=if(light)0 else h
-                        dec.decodeRegion(android.graphics.Rect(col*dec.width/cols+3,y+3,(col+1)*dec.width/cols-3,y+h-3),null)!!.asImageBitmap()
-                        }
-                    }finally{dec.recycle()}
-                }
-            }.getOrNull()
-        }
-    }
-    bitmap?.let{Image(it,null,Modifier.fillMaxSize(),contentScale=if(i<=3)ContentScale.Crop else ContentScale.FillBounds)}
-    val veil=if(light)Color(0xFFFFFCF6) else Color(0xFF06090F)
-    val opacity=if(home).22f else .64f
-    if(home&&!light&&i<=3){
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to veil.copy(alpha=.16f),.15f to veil.copy(alpha=if(i==0).29f else .55f),.25f to veil.copy(alpha=.10f),.65f to veil.copy(alpha=.36f),1f to Color.Transparent)))
-    }else
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(veil.copy(alpha=.72f),veil.copy(alpha=if(home).48f else .72f),veil.copy(alpha=opacity),veil.copy(alpha=opacity)))))
-    if(home&&state.motion&&state.active&&!state.power&&!scroll.isScrollInProgress){
-        val phase=remember(i){mutableStateOf(0f)}
-        LaunchedEffect(i){
-            while(true){kotlinx.coroutines.delay(50);phase.value+=.05f}
-        }
-        Canvas(Modifier.fillMaxSize().graphicsLayer{}){
-            val t=phase.value
-            for(n in 0 until 24){
-                val x=size.width*((n*47%101)/101f)+kotlin.math.sin(t+n)*6.dp.toPx()
-                val y=size.height*((n*.371f+t*(if(i==1).37f else .044f+n%5*.008f))%1f)
-                val r=(1+n%3*.6f).dp.toPx()
-                when(i){
-                    1->drawLine(Color.White.copy(alpha=.62f),Offset(x,y),Offset(x-2.dp.toPx(),y+14.dp.toPx()),.85.dp.toPx())
-                    0,2->drawCircle(Color.White.copy(alpha=.92f),r,Offset(x,y))
-                    11,4->drawOval(if(n%2==0)Color(0xDDF98C9F)else Color(0xDDFFD28B),Offset(x,y),androidx.compose.ui.geometry.Size(r*3,r*1.7f))
-                    else->drawCircle(Color(0xFFFFDE91).copy(alpha=.45f+.38f*kotlin.math.sin(t*1.3f+n)),r,Offset(x,size.height*(n*.371f%1f)))
-                }
-            }
-        }
-    }
-}
-@Composable private fun AtmosphereControls(){
-    val state=LocalAtmosphere.current
-    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp)){
-        AtmosphereChoice("Atmosphere",scenes,state.mode){state.mode=it;state.prefs.edit().putInt("mode",it).apply()}
-        if(state.mode==15){
-            AtmosphereChoice("Weather area",cities,state.city){state.city=it;state.prefs.edit().putInt("city",it).apply()}
-            Text(scenes[state.index]+if(state.forecast)" · Forecast from MET Norway" else " · Local calendar",fontSize=13.sp)
-            if(state.city!=cities.lastIndex)Text("City forecast adapted from MET Norway · CC BY 4.0 · api.met.no",fontSize=11.sp,lineHeight=15.sp)
-        }
-        Row(verticalAlignment=Alignment.CenterVertically){
-            Text("Background motion",Modifier.weight(1f),fontSize=14.sp)
-            Switch(checked=state.motion,onCheckedChange={state.motion=it;state.prefs.edit().putBoolean("motion",it).apply()})
-        }
-    }
-}
-@Composable private fun AtmosphereChoice(title:String,options:List<String>,value:Int,change:(Int)->Unit){
-    var open by remember{mutableStateOf(false)}
-    Row(Modifier.fillMaxWidth().clickable{open=true}.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-        Text(title,Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.SemiBold)
-        Box{
-            TextButton(onClick={open=true}){Text(options[value],fontSize=13.sp);Icon(Icons.Default.ArrowDropDown,null)}
-            DropdownMenu(expanded=open,onDismissRequest={open=false},modifier=Modifier.heightIn(max=360.dp)){
-                options.forEachIndexed{n,label->DropdownMenuItem(text={Text(label)},onClick={change(n);open=false})}
-            }
-        }
-    }
 }
 
 @Composable private fun PhotoSourceIcon(index:Int,ink:Color){

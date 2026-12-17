@@ -378,40 +378,6 @@ body:not(.light) .garment{background-color:#4a3c30;border-color:#e8bb7750}
 .garment.tee{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M24%2010L15%2014L5%2027L15%2035L20%2029V54H44V29L49%2035L59%2027L49%2014L40%2010Q32%2018%2024%2010Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M24%2010Q32%2026%2040%2010Q32%2017%2024%2010ZM20%2049H44V54H20Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M15%2014L20%2029M49%2014L44%2029M8%2024L17%2031M56%2024L47%2031M35%2025H41V31L38%2033L35%2031Z%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
 .garment.shorts{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2014H48L53%2048L35%2050L32%2033L29%2050L11%2048Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M16%2014H48V20H16ZM16%2021H24Q22%2028%2014%2029ZM48%2021H40Q42%2028%2050%2029Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2020V33M35%2020V29L32%2031M12%2044L29%2046M35%2046L52%2044M23%2014V20M41%2014V20%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
 .garment.hanger{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M31%2025L7%2041Q3%2045%2010%2046H54Q61%2045%2057%2041L33%2025Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M31%2030L14%2041H50L33%2030Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M25%2018C25%208%2040%208%2039%2018Q39%2022%2032%2024V26M23%2040H41%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-#air{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
-body[data-atmosphere]:not([data-atmosphere="14"]){
- isolation:isolate;--glass:linear-gradient(140deg,color-mix(in srgb,var(--tone) 94%,white),color-mix(in srgb,var(--tone) 90%,transparent),var(--tone));--cardEdge:var(--trim);
- --veil:linear-gradient(#07090cc9,#07090c85 16%,#07090c40 32%,#07090c60);
- background:var(--veil),var(--atlas) var(--atlasX) var(--atlasY)/var(--atlasSize) no-repeat;
-}
-body.light[data-atmosphere]:not([data-atmosphere="14"]){--veil:linear-gradient(#fffaf5cc,#fffaf590 16%,#fffaf54d 32%,#fffaf563)}
-body[data-atmosphere]:not([data-atmosphere="14"]):not([data-screen=home]) main{background:#0b090b85}
-body.light[data-atmosphere]:not([data-atmosphere="14"]):not([data-screen=home]) main{background:#fffaf58c}
-body[data-atmosphere]:not([data-atmosphere="14"]) :is(#latest button,.directory,#masters,#onlineBadge){background:var(--glass);border:1px solid var(--trim)}
-body[data-atmosphere]:not([data-atmosphere="14"]) #home .quick:not(:first-child) strong{padding:3px;border-radius:9px;background:var(--glass);max-width:94px}
-body[data-atmosphere="2"] :is(#home .quick:first-child,#home .tileIcon,#dailyCard,#latest button,.fold,article,.directory,#masters){position:relative}
-body[data-atmosphere="2"] :is(#home .quick:first-child,#home .quick:not(:first-child) .tileIcon,#dailyCard,#latest button,.fold,article,.directory,#masters)::before{
- content:"";position:absolute;top:-4px;right:0;width:30px;aspect-ratio:64/58;background:url(santa.svg) center/contain no-repeat;pointer-events:none;z-index:1
-}
-body[data-atmosphere="2"] #home .quick:first-child::before{width:clamp(56px,16vw,75px);top:-12px;right:6%}
-body[data-atmosphere="2"] #latest button{overflow:visible}
-body[data-atmosphere="2"] #latest img{border-radius:inherit}
-body[data-atmosphere="2"] :is(article,.fold)::before{width:20px;top:0;right:0}
-body[data-atmosphere="2"] #dailyCard::before{right:5px;top:-11px}
-body[data-atmosphere="0"] :is(#home .quick:first-child,#home .tileIcon,#dailyCard,#latest button,article,.fold){box-shadow:inset 0 1px 4px #dcf2ff40;border-color:#effbffcf}
-#settings #climateRow{padding-block:8px}
-#climateRow label{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:14px;min-height:44px;margin:4px 0}
-#climateRow select{width:auto;max-width:58%;margin:0}
-#motionToggle{width:22px;height:22px}
-#metCredit a{color:inherit}
-body[data-screen="home"][data-moving="yes"]:not([data-atmosphere="14"]) #air{display:block}
-#air i{position:absolute;top:-12px;width:var(--particle);height:4px;background:white;border-radius:50%;animation:drift var(--speed) linear infinite}
-body[data-atmosphere="1"] #air i{height:18px;animation-duration:2.4s}
-body:is([data-atmosphere="4"],[data-atmosphere="11"]) #air i{background:#ff8baf;height:6px}
-body:not([data-atmosphere="0"],[data-atmosphere="1"],[data-atmosphere="2"],[data-atmosphere="4"],[data-atmosphere="11"]) #air i{background:#ffdc91;box-shadow:0 0 4px #ffc767;animation-direction:reverse}
-#air.paused i{animation-play-state:paused}
-@keyframes drift{0%{transform:translate(0,-20px)}50%{transform:translate(-10px,50vh)}100%{transform:translate(6px,110vh)}}
-@media(prefers-reduced-motion:reduce){#air{display:none!important}}
 
 /* The visual viewport changes as Safari's controls and keyboard move. */
 html{height:100%;overflow:hidden}
@@ -454,26 +420,10 @@ body>header{padding-top:calc(7px + env(safe-area-inset-top,0px))}
 #settings [data-group][data-open=true]{padding-bottom:8px}
 #settings [data-group][data-open=true]>[data-option]{margin-left:4px;width:calc(100% - 4px)}
 #settings [data-option] select{min-width:0;max-width:58%;text-overflow:ellipsis}
-#settings #mode,#settings #atmoChoice,#settings #areaChoice select,#dailyCard #period{font-size:16px}
+#settings #mode,#dailyCard #period{font-size:16px}
 @media(max-height:500px){#picker .sheet{padding-block:5px}#picker .handle{display:none}#picker .row{margin:0}#picker .sheet{gap:2px}#pickerClose{padding-block:4px}}
 #qrSection[data-open=false] #qrHelp{display:none}
 #picker .sheet{height:min(620px,100%)}
 #picker #pickerList{max-height:none}
 #pickerList button{white-space:normal;overflow-wrap:anywhere}
-
 html.keyboard body nav#ribbon{display:none}
-body[data-atmosphere="0"]:not(.light)[data-screen=home]{
- --glass:linear-gradient(160deg,#18364ede,#051321ec 65%,#11283ee8);
- --veil:linear-gradient(#030c1c33,#030c1c55 16%,#030c1c18 26%,#030c1c44 66%,transparent);
-}
-body[data-atmosphere="0"] #home :is(.quick:first-child,#dailyCard,#latest button){position:relative;overflow:visible;box-shadow:inset 0 0 10px #bfeaff44}
-body[data-atmosphere="0"] #home :is(.quick:first-child,#dailyCard,#latest button)::before{
- content:"";position:absolute;inset:-13% -1.1% -4%;background:url(snow_rim.webp) center/100% 100% no-repeat;pointer-events:none;z-index:1
-}
-body[data-atmosphere="0"] #home .quick:first-child::after{z-index:2;top:-9%;height:115%;width:51%}
-body[data-atmosphere="0"] #latest button img{border-radius:14px}
-body[data-atmosphere="0"] #home .tileIcon{box-shadow:inset 0 1px 3px #ffedc680;border-color:#ffe6b888}
-body[data-atmosphere="0"] #home .quick:not(:first-child) strong{text-shadow:0 1px 4px #0003}
-body[data-atmosphere="0"] #home #dailyCard{padding-bottom:14px;margin-top:16px}
-body[data-atmosphere="0"] #dailyCard svg{width:92%;margin:auto}
-body[data-atmosphere="0"]:not(.light) #home #onlineBadge{background:#0a1425e8;color:#ffdf9d}
