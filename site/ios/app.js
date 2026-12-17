@@ -37,8 +37,13 @@ if(window.visualViewport){
    const root=document.documentElement,active=document.activeElement;
    const editing=active?.matches('input,textarea,[contenteditable=true]');
    const keyboard=editing&&window.innerHeight-viewport.height>90;
-   root.style.setProperty('--visible-height',Math.round(viewport.height)+'px');
-   root.style.setProperty('--visible-top',Math.round(viewport.offsetTop)+'px');
+   if(keyboard){
+    root.style.setProperty('--visible-height',Math.round(viewport.height)+'px');
+    root.style.setProperty('--visible-top',Math.round(viewport.offsetTop)+'px')
+   }else{
+    root.style.removeProperty('--visible-height');
+    root.style.removeProperty('--visible-top')
+   }
    root.classList.toggle('keyboard',!!keyboard);
    if(keyboard&&active.closest('main')){
     const rect=active.getBoundingClientRect(),main=document.querySelector('main'),area=main.getBoundingClientRect();
@@ -90,7 +95,17 @@ function go(id,back=false){
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)theme()});
 try{localStorage.removeItem('atelier.climate');localStorage.removeItem('atelier.forecast');for(const k of Object.keys(localStorage))if(k.startsWith('cloth.scene.'))localStorage.removeItem(k)}catch{}
-function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918'}
+try{
+ const saved=localStorage.getItem('cloth.appearance');
+ if(['Light','Dark','Adaptive'].includes(saved))cfg.mode=saved
+}catch{}
+function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);
+ const root=document.documentElement;
+ if(root)root.dataset.appearance=light?'light':'dark';
+ const meta=document.querySelector('meta[name=theme-color]');
+ const tint=light?'#faf5ee':'#1b1918';
+ if(meta.content!==tint)meta.content=tint;
+ try{if(localStorage.getItem('cloth.appearance')!==cfg.mode)localStorage.setItem('cloth.appearance',cfg.mode)}catch{}}
 $('theme').onclick=async()=>{cfg.mode=document.body.classList.contains('light')?'Dark':'Light';$('mode').value=cfg.mode;theme();await store('settings','config',cfg)};
 $('mode').onchange=async()=>{cfg.mode=$('mode').value;theme();await store('settings','config',cfg)};
 let vendorMaster=null,vendorCatalog=[],catalogSource,catalogItems;
@@ -1048,8 +1063,8 @@ $('exportPdf').onclick=async()=>{
  }catch(e){notice('PDF creation failed. Try today only.')}finally{button.disabled=false;button.textContent='Photo PDF'}
 };
 
-go("home");try{updateLists();theme()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
+go("home");try{if(document.documentElement&&cfg.mode!=="Light")theme();updateLists()}catch(e){notice('Interface initialization: '+e.message)}
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});theme();vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
  checkDailyMaster();
  window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
  window.addEventListener('pageshow',checkDailyMaster);
