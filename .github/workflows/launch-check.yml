@@ -1,179 +1,16 @@
-name: Android cold start upgrade check
+name: WebKit appearance and usability
 on:
   push:
     branches: [qa/android-launch-54]
 permissions:
-  actions: read
   contents: read
 jobs:
-  launch:
-    runs-on: ubuntu-latest
-    env:
-      ANDROID_AVD_HOME: /home/runner/.android/avd
-      ANDROID_USER_HOME: /home/runner/.android
-    timeout-minutes: 20
-    steps:
-      - name: Collect previous signed build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 49998960759 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '77583b09490d2bd03ed9ef16e9ad4fb8cb0e8ecb6208e3eb5f8b5df23a432bdb  prev/Cloth-O-Fit.apk' | sha256sum -c -
-      - name: Install Android API 34
-        run: |
-          mkdir -p "$ANDROID_AVD_HOME"
-          sudo setfacl -m u:"$USER":rw /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /tmp/install.log
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone -d pixel_5 -k "system-images;android-34;google_apis;x86_64"
-          find /home/runner -iname 'phone.ini' 2>/dev/null || true
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-      - name: Boot test device
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -memory 3072 > /tmp/emu.log 2>&1 &
-          pid=$!
-          for i in {1..100}; do
-            kill -0 "$pid" || { tail -50 /tmp/emu.log; exit 1; }
-            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
-            sleep 3
-          done
-          adb shell wm dismiss-keyguard
-          adb shell wm size 900x2000
-          adb shell wm density 350
-          adb install prev/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 4
-          adb shell dumpsys package com.garments.app | head -70
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
-          sleep 3
-          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; fi
-          sleep 6
-          cat > action.py <<'PY'
-          import xml.etree.ElementTree as E,subprocess,re,sys
-          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
-          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
-          print([e.get('text') for e in root.iter() if e.get('text')])
-          for e in root.iter():
-              if e.get('content-desc')==sys.argv[1] or e.get('text')==sys.argv[1] or e.get('class')==sys.argv[1]:
-                  if len(sys.argv)==2:
-                      x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
-                      subprocess.run(['adb','shell','input','tap',str((x+u)//2),str((y+v)//2)])
-                  sys.exit(0)
-          sys.exit(1)
-          PY
-          python action.py LATER || true
-          sleep 2
-          python action.py android.widget.EditText || true
-          sleep 1
-          adb shell input text Test
-          sleep 1
-          python action.py Continue || true
-          sleep 6
-          python action.py Barcode check || true
-          adb logcat -b crash -d | tail -80
-          adb shell am force-stop com.garments.app
-
-      - name: Fetch signed fix
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in {1..68}; do
-            if gh run download 50002928015 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
-            sleep 10
-          done
-          exit 1
-      - name: Upgrade and verify Create Sample fields
-        timeout-minutes: 4
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 60 adb install -r fix/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 3
-          adb shell dumpsys package com.garments.app | head -70
-          trap 'adb logcat -b crash -d | tail -100' EXIT
-          for i in 1; do
-            adb shell am force-stop com.garments.app
-            adb shell input keyevent 3
-            sleep 2
-            adb shell input swipe 540 1900 540 300 450
-            sleep 2
-            python action.py "Cloth 'O' Fit"
-            sleep 7
-            python action.py Today check
-            adb shell pidof com.garments.app
-          done
-          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Check anchored photo bubble and providers
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          python action.py Create
-          sleep 2
-          python action.py 'Photo (optional)'
-          sleep 1
-          adb exec-out screencap -p > bubble.png
-          python action.py 'Photo Library' check
-          python action.py 'Take Photo' check
-          python action.py 'Choose File' check
-          adb shell input tap 810 300
-          sleep 1
-          python action.py 'Photo (optional)'
-          sleep 1
-          adb shell input keyevent 4
-          sleep 1
-          python action.py 'Photo (optional)'
-          sleep 1
-          python action.py 'Choose File'
-          sleep 3
-          adb exec-out screencap -p > files.png
-          adb shell dumpsys window | grep mCurrentFocus
-          adb shell input keyevent 4
-          sleep 2
-          python action.py 'Photo (optional)'
-          sleep 1
-          python action.py 'Photo Library'
-          sleep 3
-          adb exec-out screencap -p > gallery.png
-          adb shell dumpsys window | grep mCurrentFocus
-          adb shell input keyevent 4
-          sleep 2
-          python action.py 'Create Sample' check
-          adb shell input keyevent 4
-          sleep 2
-          python action.py Settings
-          sleep 1
-          python action.py About
-          sleep 1
-          python action.py "Made with care by Rohit MJ" check
-          adb exec-out screencap -p > about.png
-          python action.py Appearance
-          sleep 1
-          python action.py Dark
-          sleep 2
-          python action.py Home
-          sleep 2
-          python action.py Create
-          sleep 2
-          python action.py 'Photo (optional)'
-          sleep 1
-          adb exec-out screencap -p > dark.png
-          python action.py 'Take Photo'
-          sleep 3
-          adb exec-out screencap -p > camera.png
-          adb shell dumpsys window | grep mCurrentFocus
-          adb shell pidof com.garments.app
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: android-catalogue
-          path: "*.png"
-          retention-days: 2
   web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 60f95c7c384605a2b3947f146abe863cdff09c7e
+          ref: 7ea81f7d8effb6ace6c360213dd5e60ca3a49b31
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -185,23 +22,88 @@ jobs:
           ;(async()=>{
             const b=await webkit.launch()
             try{
-              const p=await b.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true})
-              await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-              await p.evaluate(()=>go('settings'))
-              const credit=p.getByText('Made with care by Rohit MJ',{exact:true})
-              assert(!(await credit.isVisible()))
-              await p.locator('[data-group="about"] .sectionToggle').tap()
-              await credit.waitFor({state:'visible',timeout:5000})
-              assert(await p.locator('#checkWebUpdate').isVisible())
-              assert(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth))
-              await p.screenshot({path:'views/about.png',scale:'css'})
-              await p.fill('#settingsFind','Rohit MJ')
-              assert(await credit.isVisible())
-              assert(!(await p.locator('#checkWebUpdate').isVisible()))
+              const errors=[]
+              for(const [width,height] of [[375,812],[320,568],[393,852],[430,932],[844,390]]){
+                const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'allow'})
+                p.on('pageerror',e=>errors.push(e.message))
+                await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
+                await p.evaluate(async()=>{
+                  await navigator.serviceWorker.ready
+                  cfg.name='Test'
+                  master=Array.from({length:24},(_,i)=>({code:'1234'+i,barcode:'1234'+i,category1:'CF-'+i,category2:'Pearl',itemname:'Cotton shirt',mrp:'550'}))
+                  for(let i=0;i<3;i++)await store('samples',''+i,{sample:{Design:'CF-20'+i,id:''+i,Rate:599,Vendor:'Studio',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date().toISOString()},synced:i===0})
+                  await status()
+                })
+                for(const mode of ['Dark','Light']){
+                  const shot=async id=>{
+                    await p.waitForTimeout(140)
+                    if(width===375||(width===320&&mode==='Light')||(width===844&&mode==='Dark'))await p.screenshot({path:'views/'+mode+width+id+'.png',scale:'css'})
+                    const issues=await p.evaluate(()=>{
+                      const main=document.querySelector('main'),r=main.getBoundingClientRect(),issues=[]
+                      if(main.scrollWidth>main.clientWidth+1)issues.push('horizontal overflow')
+                      if(r.bottom>$('ribbon').getBoundingClientRect().top+1)issues.push('nav')
+                      for(const el of document.querySelectorAll('.settingsSearch,.sampleActions')){
+                        const box=el.getBoundingClientRect()
+                        if(box.height&&getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)')issues.push('backplate')
+                        if(box.height&&box.top<r.bottom-1&&box.bottom>r.top+1)issues.push('overlap')
+                      }
+                      for(const el of document.querySelectorAll('input[type=search]')){
+                        if(el.getBoundingClientRect().height&&(!getComputedStyle(el).backgroundImage.includes('linear-gradient')||getComputedStyle(el).fontSize!=='16px'))issues.push(el.id)
+                      }
+                      return issues
+                    })
+                    if(issues.length)errors.push([width,mode,id,issues])
+                  }
+                  await p.evaluate(mode=>{cfg.mode=mode;$('mode').value=mode;theme()},mode)
+                  for(const id of ['home','barcode','library','sample','masters','settings']){
+                    await p.evaluate(id=>{settingsOpen='';go(id)},id)
+                    await shot(id)
+                    if(id==='barcode'){
+                      await p.fill('#find','CF-2')
+                      await p.evaluate(()=>{$('refinements').hidden=false})
+                      await shot('filters')
+                      await p.evaluate(()=>{$('find').value='';$('refinements').hidden=true})
+                    }
+                    if(id==='sample'){
+                      assert(await p.evaluate(()=>$('save').form===$('form')))
+                      await p.evaluate(()=>{document.querySelector('main').scrollTop=9999})
+                      await shot('end')
+                      await p.evaluate(()=>openPicker('Vendor',['Pearl','Studio'],[],false,false,()=>{}))
+                      await p.fill('#pickerQuery','Pe')
+                      await shot('picker')
+                      await p.evaluate(()=>closePicker())
+                    }
+                    if(id==='settings'){
+                      await p.fill('#settingsFind','QR')
+                      await shot('search')
+                      await p.fill('#settingsFind','')
+                      for(const group of ['workspace','device setup','appearance','about']){
+                        await p.evaluate(group=>{settingsOpen=group;filterSettings()},group)
+                        if(width===375)await shot(group.replace(' ',''))
+                      }
+                    }
+                    if(id==='library'){
+                      await p.fill('#libSearch','CF-2')
+                      await p.evaluate(()=>renderSamples())
+                      await p.evaluate(()=>document.querySelector('#samples button').click())
+                      await shot('detail');await p.evaluate(()=>$('sampleDialog').close())
+                    }
+                  }
+                  if(width===375){
+                    await p.evaluate(async()=>{go('sample');const c=document.createElement('canvas');c.width=300;c.height=200;const ctx=c.getContext('2d');ctx.fillStyle='#d2b885';ctx.fillRect(0,0,300,200);photo=c.toDataURL('image/jpeg').split(',')[1];await openStudio()})
+                    await shot('studio');await p.evaluate(()=>{$('studio').close();photo=''})
+                  }
+                }
+                await p.context().setOffline(true);await p.reload();await p.waitForFunction(()=>draftReady)
+                assert(await p.evaluate(()=>getComputedStyle(document.querySelector('.settingsSearch')).backgroundColor==='rgba(0, 0, 0, 0)'))
+                await p.close()
+              }
+              assert.deepEqual(errors,[])
             }finally{await b.close()}
           })()
           EOF
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ios-layout
           path: views
