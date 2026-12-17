@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..68}; do
-            if gh run download 50002176432 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 50002928015 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -142,6 +142,10 @@ jobs:
           sleep 2
           python action.py Settings
           sleep 1
+          python action.py About
+          sleep 1
+          python action.py "Made with care by Rohit MJ" check
+          adb exec-out screencap -p > about.png
           python action.py Appearance
           sleep 1
           python action.py Dark
@@ -163,4 +167,42 @@ jobs:
         with:
           name: android-catalogue
           path: "*.png"
+          retention-days: 2
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 60f95c7c384605a2b3947f146abe863cdff09c7e
+          persist-credentials: false
+      - run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps webkit >/tmp/install.log
+          python -m http.server 8090 --directory site/ios >/tmp/http.log 2>&1 &
+          mkdir views
+          node <<'EOF'
+          const {webkit}=require('playwright'),assert=require('node:assert/strict')
+          ;(async()=>{
+            const b=await webkit.launch()
+            try{
+              const p=await b.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true})
+              await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
+              await p.evaluate(()=>go('settings'))
+              const credit=p.getByText('Made with care by Rohit MJ',{exact:true})
+              assert(!(await credit.isVisible()))
+              await p.locator('[data-group="about"] .sectionToggle').tap()
+              await credit.waitFor({state:'visible',timeout:5000})
+              assert(await p.locator('#checkWebUpdate').isVisible())
+              assert(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth))
+              await p.screenshot({path:'views/about.png',scale:'css'})
+              await p.fill('#settingsFind','Rohit MJ')
+              assert(await credit.isVisible())
+              assert(!(await p.locator('#checkWebUpdate').isVisible()))
+            }finally{await b.close()}
+          })()
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-layout
+          path: views
           retention-days: 2
