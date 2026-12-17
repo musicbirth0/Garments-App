@@ -50,7 +50,95 @@ function go(id,back=false){
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)theme()});
 try{for(const k of Object.keys(localStorage))if(k.startsWith('cloth.scene.'))localStorage.removeItem(k)}catch{}
-function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918'}
+const sceneNames=["Winter", "Monsoon", "Christmas", "Diwali", "Holi", "Eid", "Durga Puja", "Saraswati Puja", "Independence Day", "Summer", "Cloudy", "Spring", "Night", "New Year", "Pearl Atelier", "Automatic"],cityNames=["Howrah–Kolkata", "Delhi", "Mumbai", "Bengaluru", "Chennai", "Hyderabad", "Pune", "Ahmedabad", "Jaipur", "Siliguri", "Guwahati", "Bhubaneswar", "Season only"],weatherCoords=["22.59,88.31", "28.61,77.21", "19.08,72.88", "12.97,77.59", "13.08,80.27", "17.39,78.49", "18.52,73.86", "23.02,72.57", "26.91,75.79", "26.73,88.43", "26.14,91.74", "20.30,85.82", ""],festivalDates={"20260123": 7, "20260321": 5, "20260304": 4, "20261108": 3, "20261017": 6, "20261018": 6, "20261019": 6, "20261020": 6, "20270211": 7, "20270310": 5, "20270322": 4, "20271028": 3, "20271005": 6, "20271006": 6, "20271007": 6, "20271008": 6, "20271009": 6, "20280131": 7, "20280227": 5, "20280311": 4, "20281017": 3, "20280924": 6, "20280925": 6, "20280926": 6, "20280927": 6, "20290119": 7, "20290215": 5, "20290301": 4, "20291105": 3, "20291012": 6, "20291013": 6, "20291014": 6, "20291015": 6, "20291016": 6, "20300207": 7, "20300205": 5, "20300320": 4, "20301026": 3, "20301002": 6, "20301003": 6, "20301004": 6, "20301005": 6, "20301006": 6, "20270323": 4},dayGlass=["EAF4FF", "E3F3F4", "FFF6E7", "FFF0DB", "FFF1F6", "EAF7EF", "FFF2E8", "FFF6D6", "FFFAEC", "FFF3D9", "F1F3F7", "FFF1F4", "EBF1FF", "FFF1DF"],nightGlass=["112B43", "093438", "0B3624", "441328", "461634", "063A32", "49191B", "503412", "26352B", "482A14", "293344", "492035", "162344", "37261C"],edgeTint=["C7EAFF", "A5EAEC", "FFE09B", "FFBA6D", "FFB7EA", "B2EBDD", "FFB083", "FFDF77", "F3CC91", "FFDA9B", "C9DEFA", "FFCDD8", "BED7FF", "FFDA85"];
+const climate={mode:15,city:0,motion:true}
+function festivalAt(now){
+ const d=100*(now.getMonth()+1)+now.getDate()
+ if(d>=1220&&d<=1226)return 2
+ if(d===1231||d===101)return 13
+ if(d===815)return 8
+ return festivalDates[now.getFullYear()*10000+d]
+}
+function seasonal(now,sky=''){
+ const day=festivalAt(now),month=now.getMonth()+1
+ if(day!=null)return day
+ if(/snow|sleet/.test(sky))return 0
+ if(/rain|thunder/.test(sky))return 1
+ if([12,1,2].includes(month))return 0
+ if(/cloud|fog/.test(sky))return 10
+ if(now.getHours()<6||now.getHours()>=18)return 12
+ if(month===3)return 11
+ if(!sky&&month>=6&&month<=9)return 1
+ if(!sky&&month>=10&&month<=11)return 14
+ return 9
+}
+let climateReady=false,weatherPending=false,weatherTimer,climateCache={}
+function drawClimate(){
+ if(!climateReady)return
+ const {mode,city,motion}=climate,now=new Date(),body=document.body,coords=weatherCoords[city]
+ const cached=climateCache[city]||{},age=Date.now()-cached.time
+ const useSky=mode===15&&festivalAt(now)==null&&coords
+ const sky=useSky&&age>=0&&age<21600000?cached.code:''
+ const i=mode===15?seasonal(now,sky):mode
+ body.dataset.atmosphere=i
+ body.dataset.moving=motion&&!navigator.connection?.saveData&&!document.hidden?'yes':'no'
+ $('areaChoice').hidden=mode!==15
+ $('sceneState').textContent=sceneNames[i]+(useSky?(sky?' · City forecast':' · Seasonal fallback'):'')
+ $('metCredit').hidden=!useSky
+ if(i<14){
+  const cols=i<4?4:5,x=i<4?i:i<9?i-4:i-9
+  const light=body.classList.contains('light')
+  const set=(k,v)=>body.style.setProperty('--'+k,v)
+  set('atlas','url("'+(i<4?'weather':i<9?'festivals':'skies')+'.webp")')
+  set('atlasSize',cols*101.6+'% 203.2%')
+  set('atlasX',100*(x*101.6+.8)/(cols*101.6-100)+'%')
+  set('atlasY',light?'.8%':'99.2%')
+  set('tone','#'+(light?dayGlass:nightGlass)[i])
+  set('trim',light?'#ffffffc9':'#'+edgeTint[i]+'ac')
+  set('particle',i===1?'2px':i===11||i===4?'7px':'4px')
+ }
+ if(!useSky||weatherPending||document.hidden||!navigator.onLine||navigator.connection?.saveData)return
+ const since=Date.now()-cached.attempt
+ if(since>=0&&since<3600000)return
+ climateCache[city]={...cached,attempt:Date.now()}
+ weatherPending=true
+ const [lat,lon]=coords.split(','),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000)
+ fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat='+lat+'&lon='+lon,{credentials:'omit',signal:controller.signal})
+ .then(r=>{if(!r.ok)throw Error();return r.json()})
+ .then(data=>{const code=data.properties.timeseries[0].data.next_1_hours.summary.symbol_code
+  if(typeof code==='string')climateCache[city]={code,time:Date.now(),attempt:Date.now()}
+ }).catch(()=>{}).finally(()=>{
+  clearTimeout(timer);weatherPending=false
+  try{localStorage.setItem('atelier.forecast',JSON.stringify(climateCache))}catch{}
+  drawClimate()
+ })
+}
+function startAtmosphere(){
+ try{Object.assign(climate,JSON.parse(localStorage.getItem('atelier.climate')||'{}'));climateCache=JSON.parse(localStorage.getItem('atelier.forecast')||'{}')||{}}catch{}
+ const menu=$('atmoChoice'),area=$('areaSelect'),toggle=$('motionToggle')
+ sceneNames.forEach((s,i)=>menu.add(new Option(s,i)))
+ cityNames.forEach((s,i)=>area.add(new Option(s,i)))
+ menu.value=String(climate.mode);area.value=String(climate.city);toggle.checked=climate.motion
+ menu.onchange=area.onchange=toggle.onchange=()=>{
+  climate.city=+area.value;climate.mode=+menu.value;climate.motion=toggle.checked
+  try{localStorage.setItem('atelier.climate',JSON.stringify(climate))}catch{}
+  drawClimate()
+ }
+ const layer=$('air')
+ for(let i=0;i<22;i++){
+  const dot=el('i');dot.style.cssText='left:'+(i*47%101)+'%;animation-delay:-'+(i*3.73)+'s;--speed:'+(9+i%6)+'s;opacity:'+(0.4+i%5*.11)
+  layer.append(dot)
+ }
+ document.querySelector('main').addEventListener('scroll',()=>{
+  if(document.body.dataset.screen!=='home')return
+  layer.classList.add('paused');clearTimeout(weatherTimer);weatherTimer=setTimeout(()=>layer.classList.remove('paused'),200)
+ },{passive:true})
+ window.addEventListener('online',drawClimate)
+ document.addEventListener('visibilitychange',drawClimate)
+ climateReady=true;drawClimate()
+}
+
+function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date().getHours()>=6&&new Date().getHours()<18;document.body.classList.toggle('light',light);drawClimate();document.querySelector('meta[name=theme-color]').content=light?'#faf5ee':'#1b1918'}
 $('theme').onclick=async()=>{cfg.mode=document.body.classList.contains('light')?'Dark':'Light';$('mode').value=cfg.mode;theme();await store('settings','config',cfg)};
 $('mode').onchange=async()=>{cfg.mode=$('mode').value;theme();await store('settings','config',cfg)};
 let vendorMaster=null,vendorCatalog=[],catalogSource,catalogItems;
@@ -683,7 +771,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>67){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.1.2 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>68){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -904,7 +992,7 @@ $('exportPdf').onclick=async()=>{
 };
 
 go("home");try{updateLists();theme()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();startAtmosphere();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
  checkDailyMaster();
  window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
  window.addEventListener('pageshow',checkDailyMaster);
