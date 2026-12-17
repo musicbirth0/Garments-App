@@ -431,3 +431,5 @@ body>header{padding-top:calc(7px + var(--status-inset))}
 #picker #pickerList{max-height:none}
 #pickerList button{white-space:normal;overflow-wrap:anywhere}
 html.keyboard body nav#ribbon{display:none}
+
+#settings .appCredit{color:var(--accent);font-size:14px;font-weight:500;line-height:1.4;text-align:center;padding:15px 4px 8px}

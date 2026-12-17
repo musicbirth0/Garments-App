@@ -1059,7 +1059,8 @@ private val studioSettings=listOf(
     SettingItem("Device setup","Connection settings","configure","google drive deployment url backend private access key apps script account"),
     SettingItem("Appearance","Theme","theme","light dark adaptive colour color automatic mode"),
     SettingItem("Appearance","High refresh rate","motion","smooth display 60 90 120 hz fps scrolling"),
-    SettingItem("About","Check for updates","update","version apk install",10)
+    SettingItem("About","Check for updates","update","version apk install",10),
+    SettingItem("About","Made with care by Rohit MJ","credit","author developer credits")
 )
 @Composable private fun SettingsSheet(content:@Composable ColumnScope.()->Unit){
     val shape=RoundedCornerShape(22.dp)
@@ -1191,6 +1192,7 @@ private val studioSettings=listOf(
                         key(item.key){
                             when(item.key){
                                 "profile"->SettingsLine(displayName.ifBlank{"Cloth O Fit"},"Edit profile name",6,onEditName)
+                                "credit"->Text(item.title,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=15.dp),fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,color=brass())
                                 "theme"->ThemeSetting(a)
                                 "motion"->{
                                     var enabled by remember{mutableStateOf(a.smoothDisplayEnabled())}
@@ -1784,7 +1786,7 @@ private fun sizeRank(x:String):Int{
         }
     }
     val light=LocalLight.current
-    val panel=if(light)Color(0xEC635A62)else Color(0xF1353136)
+    val panel=if(light)Color(0xFB665D65)else Color(0xFB353136)
     val shape=RoundedCornerShape(26.dp)
     Popup(popupPositionProvider=position,onDismissRequest={finish()},
         properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)){
