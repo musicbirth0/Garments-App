@@ -1484,7 +1484,6 @@ private fun sizeRank(x:String):Int{
             anchors[invalid.first()]?.bringIntoView()
         }
     }
-    if(photoMenu)SamplePhotoMenu(a,photo!=null){photoMenu=false}
     if(enlarge)photo?.let{PhotoViewer(it){enlarge=false}}
     duplicate?.let{r->
         AlertDialog(onDismissRequest={duplicate=null},title={Text("Duplicate "+r["Design"]+"?")},
@@ -1548,11 +1547,11 @@ private fun sizeRank(x:String):Int{
         Fold("Photo",1,initial=true){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
                 Box{
-                    Surface(onClick={if(photo!=null)enlarge=true else photoMenu=true},enabled=!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
+                    Surface(onClick={if(photo!=null)enlarge=true else {focus.clearFocus();photoMenu=true}},enabled=!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
                         if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
                         else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.semantics{contentDescription="Add garment photo"}){PhotoSourceIcon(1,BubbleInk)};Text("Photo (optional)",fontSize=9.sp)}
                     }
-
+                    if(photoMenu&&photo==null)SamplePhotoMenu(a,false){photoMenu=false}
                 }
                 if(photo!=null){
                     val chosen=a.quickBackground()
@@ -1586,7 +1585,10 @@ private fun sizeRank(x:String):Int{
         }
         if(photo!=null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
             TextButton(onClick={a.editComposePhoto()},enabled=!saving&&!cutting){Text("Edit photo")}
-            TextButton(onClick={photoMenu=true},enabled=!saving&&!cutting){Text("Photo options")}
+            Box{
+                TextButton(onClick={focus.clearFocus();photoMenu=true},enabled=!saving&&!cutting){Text("Photo options")}
+                if(photoMenu)SamplePhotoMenu(a,true){photoMenu=false}
+            }
         }
         Fold("Basic Details",0,initial=true,expand=attempt){
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
@@ -1759,28 +1761,50 @@ private fun sizeRank(x:String):Int{
         if(ending)return
         ending=true
         scope.launch{
-            reveal.animateTo(0f,tween(100))
+            reveal.animateTo(0f,tween(100,easing=CubicBezierEasing(.4f,0f,.9f,.5f)))
             close()
             action()
         }
     }
-    LaunchedEffect(Unit){reveal.animateTo(1f,tween(120))}
-    val panel=if(LocalLight.current)Color(0xFFFFFAF3)else Color(0xFF272524)
-    val ink=if(LocalLight.current)BubbleInk else Color(0xFFFFFAF2)
-    val accent=brass()
-    androidx.compose.ui.window.Dialog(onDismissRequest={finish()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
-        Box(Modifier.fillMaxSize().clickable(interactionSource=remember{MutableInteractionSource()},indication=null){finish()}.safeDrawingPadding().padding(14.dp),contentAlignment=Alignment.BottomCenter){
-            Column(Modifier.widthIn(max=460.dp).fillMaxWidth().graphicsLayer{
-                alpha=reveal.value
-                translationY=22.dp.toPx()*(1f-reveal.value)
-            }.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Surface(color=panel,contentColor=ink,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,accent.copy(alpha=.24f))){
-                    Column(Modifier.fillMaxWidth()){
-                        Text(if(existing)"Photo options" else "Add garment photo",Modifier.align(Alignment.CenterHorizontally).padding(14.dp),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=accent)
-                        val labels=listOf("Photo Library","Take Photo","Choose File","Edit photo","Remove photo")
-                        labels.take(if(existing)5 else 3).forEachIndexed{i,label->
-                            Box(Modifier.fillMaxWidth().padding(horizontal=18.dp).height(1.dp).background(ink.copy(alpha=.10f)))
-                            Row(Modifier.fillMaxWidth().clickable{finish{
+    // Popup coordinates follow the invoking photo tile or replacement button.
+    val pad=with(LocalDensity.current){10.dp.roundToPx()}
+    val position=remember(pad,existing){
+        object:androidx.compose.ui.window.PopupPositionProvider{
+            override fun calculatePosition(
+                anchorBounds:androidx.compose.ui.unit.IntRect,
+                windowSize:androidx.compose.ui.unit.IntSize,
+                layoutDirection:androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize:androidx.compose.ui.unit.IntSize
+            ):IntOffset{
+                val x=if(existing)anchorBounds.right-popupContentSize.width+pad else anchorBounds.left-pad*2
+                val y=anchorBounds.top-pad
+                return IntOffset(x.coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0)),
+                    y.coerceIn(0,(windowSize.height-popupContentSize.height).coerceAtLeast(0)))
+            }
+        }
+    }
+    val light=LocalLight.current
+    val panel=if(light)Color(0xEC635A62)else Color(0xF1353136)
+    val shape=RoundedCornerShape(26.dp)
+    Popup(popupPositionProvider=position,onDismissRequest={finish()},
+        properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)){
+        LaunchedEffect(Unit){
+            reveal.animateTo(1f,tween(120,easing=CubicBezierEasing(.19f,.84f,.36f,1f)))
+        }
+        Box(Modifier.padding(10.dp)){
+            Surface(modifier=Modifier.width(226.dp).graphicsLayer{
+                val p=reveal.value
+                transformOrigin=androidx.compose.ui.graphics.TransformOrigin(if(existing).78f else .19f,.17f)
+                val sizeFactor=.36f+.64f*p+.155f*kotlin.math.sin(p*p*3.1415927f)
+                scaleX=sizeFactor
+                scaleY=sizeFactor
+                alpha=(p*2f).coerceIn(0f,1f)
+            },shape=shape,color=panel,contentColor=Color.White,shadowElevation=7.dp,
+                border=BorderStroke(1.dp,Color.White.copy(alpha=.14f))){
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=6.dp)){
+                    val labels=listOf("Photo Library","Take Photo","Choose File","Edit photo","Remove photo")
+                    labels.take(if(existing)5 else 3).forEachIndexed{i,label->
+                        Row(Modifier.fillMaxWidth().clickable(role=Role.Button){finish{
                                 when(i){
                                     0->try{
                                         val pick=ActivityResultContracts.PickVisualMedia()
@@ -1792,16 +1816,14 @@ private fun sizeRank(x:String):Int{
                                     3->a.editComposePhoto()
                                     else->a.removeComposePhoto()
                                 }
-                            }}.heightIn(min=54.dp).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-                                val tint=if(i==4)MaterialTheme.colorScheme.error else accent
-                                Text(label,Modifier.weight(1f),fontSize=17.sp,color=if(i==4)tint else ink)
-                                if(i<3)PhotoSourceIcon(i,tint)else Icon(if(i==3)Icons.Default.Edit else Icons.Default.Delete,null,tint=tint)
-                            }
+                        }}.heightIn(min=48.dp).padding(horizontal=20.dp,vertical=8.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
+                            val ink=if(i==4)Color(0xFFFFB9B5)else Color.White
+                            if(i<3)PhotoSourceIcon(i,ink)
+                            else Icon(if(i==3)Icons.Default.Edit else Icons.Default.Delete,null,tint=ink)
+                            Text(label,Modifier.weight(1f),fontSize=16.sp,lineHeight=21.sp,color=ink)
                         }
                     }
-                }
-                Surface(onClick={finish()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=panel){
-                    Text("Cancel",Modifier.padding(15.dp),color=accent,fontWeight=FontWeight.SemiBold,fontSize=17.sp,textAlign=TextAlign.Center)
                 }
             }
         }
