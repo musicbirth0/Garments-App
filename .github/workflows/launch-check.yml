@@ -77,8 +77,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for i in {1..36}; do
-            if gh run download 49998599875 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+          for i in {1..65}; do
+            if gh run download 49998960759 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -118,13 +118,10 @@ jobs:
           adb exec-out screencap -p > settings.png
           python action.py Dark
           sleep 2
-          python action.py Automatic
-          sleep 1
-          python action.py Winter
-          sleep 1
+          if python action.py Atmosphere check; then exit 1; fi
           python action.py Home
           sleep 2
-          adb exec-out screencap -p > winter.png
+          adb exec-out screencap -p > dark.png
           adb shell wm size 720x1600
           adb shell wm density 264
           sleep 4
@@ -158,7 +155,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 489695edc43344bca69e6f72261358949b5597b2
+          ref: 0d5c772079d6597cd99a18fc8a791afe428fd9e8
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -175,27 +172,26 @@ jobs:
           for(const width of [375,320,430]){
             const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'})
             p.on('pageerror',e=>errors.push(e.message))
-            await p.route('https://api.met.no/**',r=>r.fulfill({json:{properties:{timeseries:[{data:{next_1_hours:{summary:{symbol_code:'lightrain_day'}}}}]}}}))
-            await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady&&climateReady)
+            p.on('request',r=>{if(r.url().includes('api.met.no'))errors.push('Forecast requested')})
+            await p.addInitScript(()=>{localStorage.setItem('atelier.climate','{"mode":2}');localStorage.setItem('atelier.forecast','{}')})
+            await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
             await p.evaluate(async()=>{
               await navigator.serviceWorker.ready
               cfg.name='Test'
-              const test=(m,d,s,i)=>{if(seasonal(new Date(2027,m-1,d,12),s)!==i)throw Error('season '+m+'/'+d)}
-              test(12,25,'rain',2);test(10,28,'rain',3);test(1,5,'clear',0);test(7,12,'rain',1)
-              test(3,22,'clear',4);test(2,11,'clear',7);test(10,7,'rain',6)
+              if(localStorage.getItem('atelier.climate')||localStorage.getItem('atelier.forecast')||document.querySelector('#climateRow,#air,#atmoChoice'))throw Error('Seasonal controls remain')
               for(let i=0;i<3;i++)await store('samples',''+i,{sample:{Design:'CF-20'+i,id:''+i,Rate:599,Vendor:'Studio',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date().toISOString()},synced:i===0})
               go('home');await status()
             })
             for(const light of ['Light','Dark']){
-              for(let i=0;i<15;i++){
-                await p.evaluate(([i,mode])=>{cfg.mode=mode;theme();$('atmoChoice').value=''+i;$('atmoChoice').onchange();go('home')},[i,light])
+              for(let i=0;i<1;i++){
+                await p.evaluate(([i,mode])=>{cfg.mode=mode;theme();go('home')},[i,light])
                 await p.waitForTimeout(155)
                 assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
                 if(width===375)await p.screenshot({path:'views/'+light+i+'.png',scale:'css'})
               }
             }
             for(const id of ['sample','barcode','library','masters','settings']){
-              await p.evaluate(id=>{$('atmoChoice').value='2';$('atmoChoice').onchange();go(id);if(id==='settings'){settingsOpen='appearance';filterSettings();$('mode').value=cfg.mode;$('climateRow').scrollIntoView()}},id)
+              await p.evaluate(id=>{go(id);if(id==='settings'){settingsOpen='appearance';filterSettings();$('mode').value=cfg.mode;$('mode').scrollIntoView()}},id)
               await p.waitForTimeout(300)
               assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
               if(width===375)await p.screenshot({path:'views/'+id+'.png',scale:'css'})
@@ -247,10 +243,10 @@ jobs:
               await p.setViewportSize({width:375,height:844})
             }
             await p.evaluate(()=>go('settings'))
-            await p.evaluate(()=>{$('motionToggle').checked=false;$('motionToggle').onchange()})
+            await p.evaluate(async()=>{$('mode').value='Dark';await $('mode').onchange()})
             await p.context().setOffline(true)
-            await p.reload();await p.waitForFunction(()=>draftReady&&climateReady)
-            assert.deepEqual(await p.evaluate(()=>[climate.mode,climate.motion,document.body.dataset.atmosphere]),[2,false,'2'])
+            await p.reload();await p.waitForFunction(()=>draftReady)
+            assert.equal(await p.evaluate(()=>cfg.mode==='Dark'&&!document.body.classList.contains('light')&&!document.querySelector('#air,#climateRow')),true)
             await p.close()
           }
           assert.deepEqual(errors,[])
