@@ -1142,6 +1142,7 @@ private val studioSettings=listOf(
     var query by remember{mutableStateOf("")}
     val scroll=rememberScrollState()
     val focus=androidx.compose.ui.platform.LocalFocusManager.current
+    var expanded by remember{mutableStateOf("")}
     val groups=remember(query,displayName){
         val terms=query.trim().lowercase().split(" ").filter{it.isNotEmpty()}
         studioSettings.filter{item->
@@ -1164,8 +1165,31 @@ private val studioSettings=listOf(
                 TextButton(onClick={query="";focus.clearFocus()}){Text("Show all settings")}
             }else SettingsSheet{
                 groups.forEach{(group,items)->
-                    SettingsLabel(group)
-                    items.forEachIndexed{index,item->
+                    val searching=query.isNotBlank()
+                    val open=searching||expanded==group
+                    if(group!=groups.keys.first())Box(Modifier.padding(horizontal=16.dp).fillMaxWidth().height(1.dp).background(studioInk().copy(alpha=.12f)))
+                    val caption=when(group){
+                        "Workspace"->"Profile, samples & sync"
+                        "Device setup"->"Setup QR & connection"
+                        "Appearance"->"Theme, weather & motion"
+                        else->"Version & updates"
+                    }
+                    Row(Modifier.fillMaxWidth().clickable(enabled=!searching,role=Role.Button){
+                        focus.clearFocus();expanded=if(open)"" else group
+                    }.padding(horizontal=16.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        when(group){
+                            "Workspace"->Icon(Icons.Default.AccountCircle,null,tint=brass())
+                            "Device setup"->StudioMark(2,24)
+                            "Appearance"->StudioMark(5,24)
+                            else->Icon(Icons.Default.Info,null,tint=brass())
+                        }
+                        Column(Modifier.weight(1f)){
+                            Text(group,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+                            if(!searching)Text(caption,fontSize=12.sp,lineHeight=17.sp,color=studioInk().copy(alpha=.72f))
+                        }
+                        if(!searching)Icon(Icons.Default.KeyboardArrowRight,if(open)"Collapse" else "Expand",Modifier.graphicsLayer{rotationZ=if(open)90f else 0f},tint=brass())
+                    }
+                    if(open)items.forEachIndexed{index,item->
                         if(index>0)SettingsRule()
                         key(item.key){
                             when(item.key){
@@ -1464,6 +1488,7 @@ private fun sizeRank(x:String):Int{
             anchors[invalid.first()]?.bringIntoView()
         }
     }
+    if(photoMenu)SamplePhotoMenu(a,photo!=null){photoMenu=false}
     if(enlarge)photo?.let{PhotoViewer(it){enlarge=false}}
     duplicate?.let{r->
         AlertDialog(onDismissRequest={duplicate=null},title={Text("Duplicate "+r["Design"]+"?")},
@@ -1529,13 +1554,9 @@ private fun sizeRank(x:String):Int{
                 Box{
                     Surface(onClick={if(photo!=null)enlarge=true else photoMenu=true},enabled=!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
                         if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
-                        else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TactileGlyph(Icons.Default.Add,"Add garment photo",tint=BubbleInk,size=24);Text("Photo (optional)",fontSize=9.sp)}
+                        else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.semantics{contentDescription="Add garment photo"}){PhotoSourceIcon(1,BubbleInk)};Text("Photo (optional)",fontSize=9.sp)}
                     }
-                    DropdownMenu(expanded=photoMenu,onDismissRequest={photoMenu=false}){
-                        DropdownMenuItem(text={Text("Camera")},onClick={photoMenu=false;a.captureComposePhoto(false)})
-                        DropdownMenuItem(text={Text("Gallery")},onClick={photoMenu=false;a.captureComposePhoto(true)})
-                        if(photo!=null){DropdownMenuItem(text={Text("Edit photo")},onClick={photoMenu=false;a.editComposePhoto()});DropdownMenuItem(text={Text("Remove photo")},onClick={photoMenu=false;a.removeComposePhoto()})}
-                    }
+
                 }
                 if(photo!=null){
                     val chosen=a.quickBackground()
@@ -1899,6 +1920,87 @@ private suspend fun skyCode(state:Atmosphere,city:Int):String?{
             TextButton(onClick={open=true}){Text(options[value],fontSize=13.sp);Icon(Icons.Default.ArrowDropDown,null)}
             DropdownMenu(expanded=open,onDismissRequest={open=false},modifier=Modifier.heightIn(max=360.dp)){
                 options.forEachIndexed{n,label->DropdownMenuItem(text={Text(label)},onClick={change(n);open=false})}
+            }
+        }
+    }
+}
+
+@Composable private fun PhotoSourceIcon(index:Int,ink:Color){
+    Canvas(Modifier.size(24.dp)){
+        val u=size.width/24f
+        val line=Stroke(1.65f*u,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
+        val p=Path()
+        when(index){
+            0->{
+                drawRoundRect(ink,Offset(2*u,3*u),androidx.compose.ui.geometry.Size(20*u,18*u),androidx.compose.ui.geometry.CornerRadius(4*u),style=line)
+                drawCircle(ink,2*u,Offset(8*u,9*u))
+                p.moveTo(3*u,18*u);p.lineTo(9*u,13*u);p.lineTo(12*u,16*u);p.lineTo(17*u,10*u);p.lineTo(22*u,16*u)
+            }
+            1->{
+                p.moveTo(2*u,7*u);p.lineTo(7*u,7*u);p.lineTo(9*u,4*u);p.lineTo(15*u,4*u);p.lineTo(17*u,7*u);p.lineTo(22*u,7*u)
+                p.lineTo(22*u,20*u);p.lineTo(2*u,20*u);p.close()
+                drawCircle(ink,4*u,Offset(12*u,13*u),style=line)
+            }
+            else->{
+                p.moveTo(2*u,5*u);p.lineTo(9*u,5*u);p.lineTo(12*u,8*u);p.lineTo(22*u,8*u);p.lineTo(22*u,20*u);p.lineTo(2*u,20*u);p.close()
+                p.moveTo(2*u,11*u);p.lineTo(22*u,11*u)
+            }
+        }
+        drawPath(p,ink,style=line)
+    }
+}
+@Composable private fun SamplePhotoMenu(a:MainActivity,existing:Boolean,close:()->Unit){
+    val reveal=remember{Animatable(0f)}
+    var ending by remember{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    fun finish(action:()->Unit={}){
+        if(ending)return
+        ending=true
+        scope.launch{
+            reveal.animateTo(0f,tween(100))
+            close()
+            action()
+        }
+    }
+    LaunchedEffect(Unit){reveal.animateTo(1f,tween(120))}
+    val panel=if(LocalLight.current)Color(0xFFFFFAF3)else Color(0xFF272524)
+    val ink=if(LocalLight.current)BubbleInk else Color(0xFFFFFAF2)
+    val accent=brass()
+    androidx.compose.ui.window.Dialog(onDismissRequest={finish()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
+        Box(Modifier.fillMaxSize().clickable(interactionSource=remember{MutableInteractionSource()},indication=null){finish()}.safeDrawingPadding().padding(14.dp),contentAlignment=Alignment.BottomCenter){
+            Column(Modifier.widthIn(max=460.dp).fillMaxWidth().graphicsLayer{
+                alpha=reveal.value
+                translationY=22.dp.toPx()*(1f-reveal.value)
+            }.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Surface(color=panel,contentColor=ink,shape=RoundedCornerShape(24.dp),border=BorderStroke(1.dp,accent.copy(alpha=.24f))){
+                    Column(Modifier.fillMaxWidth()){
+                        Text(if(existing)"Photo options" else "Add garment photo",Modifier.align(Alignment.CenterHorizontally).padding(14.dp),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=accent)
+                        val labels=listOf("Photo Library","Take Photo","Choose File","Edit photo","Remove photo")
+                        labels.take(if(existing)5 else 3).forEachIndexed{i,label->
+                            Box(Modifier.fillMaxWidth().padding(horizontal=18.dp).height(1.dp).background(ink.copy(alpha=.10f)))
+                            Row(Modifier.fillMaxWidth().clickable{finish{
+                                when(i){
+                                    0->try{
+                                        val pick=ActivityResultContracts.PickVisualMedia()
+                                        val request=androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        a.startActivityForResult(pick.createIntent(a,request),104)
+                                    }catch(_:android.content.ActivityNotFoundException){a.captureComposePhoto(true)}
+                                    1->a.captureComposePhoto(false)
+                                    2->a.captureComposePhoto(true)
+                                    3->a.editComposePhoto()
+                                    else->a.removeComposePhoto()
+                                }
+                            }}.heightIn(min=54.dp).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                                val tint=if(i==4)MaterialTheme.colorScheme.error else accent
+                                Text(label,Modifier.weight(1f),fontSize=17.sp,color=if(i==4)tint else ink)
+                                if(i<3)PhotoSourceIcon(i,tint)else Icon(if(i==3)Icons.Default.Edit else Icons.Default.Delete,null,tint=tint)
+                            }
+                        }
+                    }
+                }
+                Surface(onClick={finish()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=panel){
+                    Text("Cancel",Modifier.padding(15.dp),color=accent,fontWeight=FontWeight.SemiBold,fontSize=17.sp,textAlign=TextAlign.Center)
+                }
             }
         }
     }

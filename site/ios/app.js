@@ -26,6 +26,44 @@ $('saveName').onclick=async()=>{
 };
 $('settingsSync').onclick=()=>{if(!navigator.onLine||!validConfig(cfg.url,cfg.key))notice('Check your connection settings and internet');else{sync();notice('Checking pending samples')}};
 $('chooseQr').onclick=()=>$('qr').click();
+if(window.visualViewport){
+ const viewport=window.visualViewport;
+ let frame=0;
+ function scheduleFit(){
+  if(frame)return;
+  frame=requestAnimationFrame(()=>{
+   frame=0;
+   if(Math.abs(viewport.scale-1)>.01||!viewport.height)return;
+   const root=document.documentElement,active=document.activeElement;
+   const editing=active?.matches('input,textarea,[contenteditable=true]');
+   const keyboard=editing&&window.innerHeight-viewport.height>90;
+   root.style.setProperty('--visible-height',Math.round(viewport.height)+'px');
+   root.style.setProperty('--visible-top',Math.round(viewport.offsetTop)+'px');
+   root.classList.toggle('keyboard',!!keyboard);
+   if(keyboard&&active.closest('main')){
+    const rect=active.getBoundingClientRect(),main=document.querySelector('main'),area=main.getBoundingClientRect();
+    if(rect.bottom>area.bottom-8)main.scrollTop+=rect.bottom-area.bottom+8;
+    else if(rect.top<area.top+8)main.scrollTop+=rect.top-area.top-8
+   }
+  })
+ }
+ for(const target of [viewport,window])target.addEventListener('resize',scheduleFit);
+ viewport.addEventListener('scroll',scheduleFit);
+ document.addEventListener('focusin',scheduleFit);document.addEventListener('focusout',scheduleFit);
+ window.addEventListener('pageshow',scheduleFit);scheduleFit()
+}
+let settingsOpen='';
+for(const group of document.querySelectorAll('#settings [data-group]')){
+ const h=group.querySelector('h3'),button=el('button',h.textContent);
+ button.type='button';button.className='sectionToggle';button.setAttribute('aria-expanded','false');
+ button.append(el('small',({'workspace':'Profile, samples & sync','device setup':'Setup QR & connection','appearance':'Theme, weather & motion','about':'Version & updates'})[group.dataset.group]));
+ h.replaceChildren(button);
+ button.onclick=()=>{
+  settingsOpen=settingsOpen===group.dataset.group?'':group.dataset.group;
+  stopSetup();$('connectionEdit').open=false;$('profileEdit').hidden=true;
+  filterSettings();document.querySelector('main').scrollTop=0
+ }
+}
 function filterSettings(){
  const terms=$('settingsFind').value.toLowerCase().trim().split(/\s+/);
  let found=false;
@@ -36,6 +74,8 @@ function filterSettings(){
    row.hidden=!terms.every(term=>words.includes(term));
    if(!row.hidden)visible=true;
   }
+  const button=group.querySelector('.sectionToggle'),search=!!terms[0],open=search||settingsOpen===group.dataset.group;
+  group.dataset.open=String(open);button.setAttribute('aria-expanded',String(open));button.disabled=search;
   group.hidden=!visible;if(visible)found=true;
  }
  $('settingsEmpty').hidden=found;
@@ -46,7 +86,7 @@ $('form').addEventListener('invalid',e=>{const d=e.target.closest('details');if(
 let currentPage='home',scrollPositions={},trail=[];
 function go(id,back=false){
  if(!back&&id!==currentPage){if(id==='home')trail=[];else trail=[...trail.filter(x=>x!==currentPage),currentPage].slice(-10)}
- if(currentPage==="settings"){stopSetup();$('connectionEdit').open=false;$('profileEdit').hidden=true;}if(id==="settings"){$('settingsFind').value="";filterSettings();scrollPositions.settings=0;}if(currentPage==="sample")flushDraft();if(currentPage==="barcode")stopLive();++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode')renderSearch();document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':['masters','library'].includes(id)?'settings':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Sync Centre',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
+ if(currentPage==="settings"){stopSetup();$('connectionEdit').open=false;$('profileEdit').hidden=true;}if(id==="settings"){$('settingsFind').value="";filterSettings();scrollPositions.settings=0;}if(currentPage==="sample")flushDraft();if(currentPage==="barcode"){stopLive();++searchToken;if(pickerState?.facet)closePicker()}++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode'){renderSearch();if(!scan)warmChoices()}document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':['masters','library'].includes(id)?'settings':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Sync Centre',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)theme()});
 try{for(const k of Object.keys(localStorage))if(k.startsWith('cloth.scene.'))localStorage.removeItem(k)}catch{}
@@ -205,7 +245,7 @@ async function importBlob(blob,meta,kind='item',backend=cfg.url){
   updateLists();await status();$('progress').textContent='Vendor Master saved offline';return
  }
  await store('master','item',{rows:result.rows,groups:result.groups,meta});
- master=result.rows;try{localStorage.setItem("lastRefresh",Date.now())}catch{}groups=result.groups;masterMeta=meta;
+ invalidateChoices();master=result.rows;try{localStorage.setItem("lastRefresh",Date.now())}catch{}groups=result.groups;masterMeta=meta;
  // The previous master and indexes are now unreachable; Safari manages physical reclamation.
  result.rows=null;result.groups=null;
  if(navigator.storage&&navigator.storage.estimate){
@@ -500,7 +540,7 @@ resultPage=Number.isInteger(page)&&page>0?page:0;
 $('garmentGroup').value=deptFilter;
 $('resultPages').hidden=true;
 const term=trim($('find').value).toLowerCase();
-const token=++searchToken;setTimeout(async()=>{if(token!==searchToken)return;let matches=[],n=0,skip=resultPage*200;const rows=master;for(const r of rows){if(++n%1000===0){await new Promise(done=>setTimeout(done,0));if(token!==searchToken||rows!==master)return}if(matchFilters(r,'')&&(!term||Object.values(r).some(v=>String(v).toLowerCase().includes(term)))&&(deptFilter==='All'||isGroup(categoryText(r),deptFilter))){if(skip>0){skip--;continue}matches.push(r);if(matches.length>200)break}}let frag=document.createDocumentFragment();for(const r of matches.slice(0,200)){const a=el('article'),d=el('details'),sum=el('summary'),name=r.itemname||r.description||r.itemdescription||val(r,'dept')||val(r,'category2');
+const token=++searchToken;setTimeout(async()=>{if(token!==searchToken)return;let matches=[],n=0,skip=resultPage*200;const rows=master,check=criteria('');let end=performance.now()+4;for(const r of rows){if(++n%256===0&&performance.now()>end){await breathe();if(token!==searchToken||rows!==master)return;end=performance.now()+4}if(check(r)&&(!term||Object.values(r).some(v=>String(v).toLowerCase().includes(term)))&&(deptFilter==='All'||isGroup(categoryText(r),deptFilter))){if(skip>0){skip--;continue}matches.push(r);if(matches.length>200)break}}let frag=document.createDocumentFragment();for(const r of matches.slice(0,200)){const a=el('article'),d=el('details'),sum=el('summary'),name=r.itemname||r.description||r.itemdescription||val(r,'dept')||val(r,'category2');
 const icon=el('i',undefined,'garment '+illustration(r));icon.setAttribute('aria-hidden','true');sum.append(icon);
 const label=el('span');label.append(el('b',val(r,'category1')||r.code),document.createTextNode(name),el('small','▥  '+r.code));
 const stock=r.stock??r.currentstock??r.stockqty,known=trim(stock)!==''&&Number.isFinite(Number(stock)),available=Number(stock)>0;
@@ -603,19 +643,34 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSetup()
 
 const barcodeFilters={};let pickerState=null;
 function openPicker(title,values,selectedValues,multi,custom,apply){pickerState={values:[...new Set(values.filter(Boolean))],chosen:new Set(selectedValues),multi,custom,apply};$('pickerTitle').textContent='Select '+title;$('pickerQuery').value='';$('picker').hidden=false;$('pickerApply').hidden=!multi;document.body.style.overflow='hidden';renderPicker()}
-function closePicker(){$('pickerList').onscroll=null;$('picker').hidden=true;document.body.style.overflow='';document.activeElement?.blur();pickerState=null}
-function renderPicker(){let p=pickerState;if(!p)return;const raw=trim($('pickerQuery').value),q=raw.toLowerCase(),matches=q?p.values.filter(x=>x.toLowerCase().includes(q)):p.values;$('pickerCount').textContent=matches.length.toLocaleString()+' options';const list=$('pickerList');list.replaceChildren();list.scrollTop=0;
+function closePicker(){$('pickerList').onscroll=null;$('pickerList').replaceChildren();$('pickerAdd').replaceChildren();$('picker').hidden=true;document.body.style.overflow='';document.activeElement?.blur();pickerState=null}
+async function renderPicker(){let p=pickerState;if(!p||p.loading)return;
+ const raw=trim($('pickerQuery').value),q=raw.toLowerCase();
+ const id=p.queryId=(p.queryId||0)+1;
+ let matches=p.values;
+ if(q){
+  matches=[];let end=performance.now()+4;
+  for(let i=0;i<p.values.length;i++){
+   if(p.values[i].toLowerCase().includes(q))matches.push(p.values[i]);
+   if((i&511)===511&&performance.now()>end){
+    await breathe();
+    if(p!==pickerState||id!==p.queryId||trim($('pickerQuery').value)!==raw)return;
+    end=performance.now()+4
+   }
+  }
+ }
+ $('pickerCount').textContent=matches.length.toLocaleString()+' options';const list=$('pickerList');list.replaceChildren();list.scrollTop=0;
  let offset=0;
  function more(){
- let f=document.createDocumentFragment();for(const x of matches.slice(offset,offset+150)){const b=el('button',x);b.type='button';if(p.multi)b.append(el('span',p.chosen.has(x)?'✓':'○'));b.onclick=()=>{if(p.multi){p.chosen.has(x)?p.chosen.delete(x):p.chosen.add(x);b.lastElementChild.textContent=p.chosen.has(x)?'✓':'○';$('pickerApply').textContent='Apply ('+p.chosen.size+')'}else{p.apply(x);closePicker()}};f.append(b)}
- if(offset===0)list.replaceChildren(f);else list.append(f);offset+=150;
+ let f=document.createDocumentFragment();for(const x of matches.slice(offset,offset+48)){const b=el('button',x);b.type='button';if(p.multi)b.append(el('span',p.chosen.has(x)?'✓':'○'));b.onclick=()=>{if(p.multi){p.chosen.has(x)?p.chosen.delete(x):p.chosen.add(x);b.lastElementChild.textContent=p.chosen.has(x)?'✓':'○';$('pickerApply').textContent='Apply ('+p.chosen.size+')'}else{p.apply(x);closePicker()}};f.append(b)}
+ if(offset===0)list.replaceChildren(f);else list.append(f);offset+=48;
  if(offset<matches.length){
   const next=el('button','Show more · '+(matches.length-offset).toLocaleString()+' remaining');next.type='button';
   next.onclick=()=>{next.remove();more()};
   list.append(next);list.onscroll=()=>{if(list.scrollTop+list.clientHeight>=list.scrollHeight-80)next.click()}
  }else list.onscroll=null
  }
- more();$('pickerAdd').replaceChildren();if(p.custom&&raw&&raw.length<=200&&!p.values.some(x=>x.toLowerCase()===q)){const b=el('button','Add new: '+raw);b.type='button';b.onclick=()=>{if(p.multi){p.values.push(raw);p.chosen.add(raw);$('pickerQuery').value='';renderPicker()}else{p.apply(raw);closePicker()}};$('pickerAdd').append(b)}$('pickerApply').textContent='Apply ('+p.chosen.size+')'}
+ more();$('pickerAdd').replaceChildren();if(p.custom&&raw&&raw.length<=200&&!matches.some(x=>x.toLowerCase()===q)){const b=el('button','Add new: '+raw);b.type='button';b.onclick=()=>{if(p.multi){p.values.push(raw);p.chosen.add(raw);$('pickerQuery').value='';renderPicker()}else{p.apply(raw);closePicker()}};$('pickerAdd').append(b)}$('pickerApply').textContent='Apply ('+p.chosen.size+')'}
 let pickerFrame=0; $('pickerQuery').oninput=()=>{cancelAnimationFrame(pickerFrame);pickerFrame=requestAnimationFrame(renderPicker)};$('pickerClose').onclick=closePicker;$('picker').onclick=e=>{if(e.target===$('picker'))closePicker()};$('pickerApply').onclick=()=>{if(pickerState){pickerState.apply([...pickerState.chosen]);closePicker()}};
 function openFieldPicker(label,k){
  const custom=!['division','section','dept'].includes(k),options=valuesFor(k);
@@ -629,14 +684,104 @@ function openFieldPicker(label,k){
 $('sizes').readOnly=true;$('sizes').onclick=()=>openPicker('Size',valuesFor('category4'),split($('sizes').value),true,true,v=>{$('sizes').value=v.join(', ');editDraft()});
 $('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>{$('colors').value=v.join(', ');editDraft()});
 $('photoTile').onclick=()=>{if(photo){detailPhoto(photo);return}else $('photo').click()};$('removePhoto').onclick=()=>{if(photo&&confirm('Remove current photo?')){photoToken++;photo=thumb='';$('photo').value='';$('preview').hidden=true;editDraft()}};
-function matchFilters(r,except){return Object.entries(barcodeFilters).every(([k,v])=>k===except||val(r,k).toLowerCase()===v.toLowerCase()||k==='code'&&trim(r.itemcode)===v)}
 function paintFilters(){for(const k of ['code','category1','category2','mrp'])$('filter_'+k).textContent=barcodeFilters[k]||'Select / search'}
-let filterRequest=0;
+let filterRequest=0,facetRows=null;
+const facets=new Map(),numberOrder=new Intl.Collator(undefined,{numeric:true});
+function invalidateChoices(){
+ facets.clear();facetRows=null;
+ if(pickerState?.facet)closePicker()
+}
+function criteria(except){
+ const pairs=Object.entries(barcodeFilters).filter(([k])=>k!==except).map(([k,v])=>[k,v.toLowerCase(),v]);
+ return r=>{
+  for(let i=0;i<pairs.length;i++){
+   const [k,lower,v]=pairs[i];
+   if(val(r,k).toLowerCase()!==lower&&!(k==='code'&&trim(r.itemcode)===v))return false
+  }
+  return true
+ }
+}
+// Yield between bounded batches, including on Safari where nested timers are clamped.
+const breathe=(()=>{
+ if(typeof MessageChannel==='undefined')return ()=>new Promise(resolve=>setTimeout(resolve,0));
+ const channel=new MessageChannel(),queue=[];
+ channel.port1.onmessage=()=>queue.shift()();
+ channel.port1.unref?.();channel.port2.unref?.();
+ return ()=>new Promise(resolve=>{queue.push(resolve);channel.port2.postMessage(0)})
+})();
+async function sortedChoices(set,rows){
+ let a=Array.from(set);
+ if(a.length<=2048)return a.sort(numberOrder.compare);
+ const digits=/^[0-9]+$/,len=a[0].length;
+ let fixed=true;
+ for(let i=0;i<a.length;i++){
+  if(a[i].length!==len||!digits.test(a[i])){fixed=false;break}
+  if(i%16384===16383)await breathe()
+ }
+ const compare=fixed?((a,b)=>a===b?0:a<b?-1:1):numberOrder.compare;
+ let end=performance.now()+4;
+ const size=1024;
+ for(let i=0;i<a.length;i+=size){
+  const run=a.slice(i,i+size).sort(compare);
+  for(let j=0;j<run.length;j++)a[i+j]=run[j];
+  if(performance.now()>end){await breathe();if(rows!==master)return [];end=performance.now()+4}
+ }
+ let dst=new Array(a.length);
+ for(let span=size;span<a.length;span*=2){
+  for(let l=0;l<a.length;l+=2*span){
+   let i=l,j=Math.min(l+span,a.length),mid=j,hi=Math.min(l+2*span,a.length);
+   if(j===hi||compare(a[mid-1],a[j])<=0){for(let t=l;t<hi;t++)dst[t]=a[t]}
+   else for(let t=l;t<hi;t++){
+    dst[t]=j===hi||(i<mid&&compare(a[i],a[j])<=0)?a[i++]:a[j++];
+    if((t&1023)===0&&performance.now()>end){await breathe();if(rows!==master)return [];end=performance.now()+4}
+   }
+   if(performance.now()>end){await breathe();if(rows!==master)return [];end=performance.now()+4}
+  }
+  const tmp=a;a=dst;dst=tmp
+ }
+ return a
+}
+function choicesFor(k){
+ const rows=master;
+ if(rows!==facetRows){facets.clear();facetRows=rows}
+ const key=JSON.stringify([k,...Object.entries(barcodeFilters).filter(([field])=>field!==k).sort()]);
+ if(facets.has(key))return facets.get(key);
+ const check=criteria(k);
+ const work=(async()=>{
+  const set=new Set();
+  let end=performance.now()+4;
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i];
+   if(check(r)){
+    const v=val(r,k);if(v)set.add(v);
+    if(k==='code'&&trim(r.itemcode))set.add(trim(r.itemcode))
+   }
+   if((i&255)===255&&performance.now()>end){
+    await breathe();if(rows!==master)return [];end=performance.now()+4
+   }
+  }
+  return sortedChoices(set,rows)
+ })();
+ if(facets.size>=6)facets.delete(facets.keys().next().value);
+ facets.set(key,work);return work
+}
+async function warmChoices(){
+ const rows=master;
+ for(const k of ['category2','mrp','category1','code']){
+  await breathe();
+  if(rows!==master||currentPage!=='barcode'||Object.keys(barcodeFilters).length)return;
+  await choicesFor(k)
+ }
+}
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=async()=>{
-const token=++filterRequest,rows=master,k=b.dataset.filter,values=new Set,collator=new Intl.Collator(undefined,{numeric:true});
-let n=0;for(const r of rows){
-if(++n%1000===0){await new Promise(done=>setTimeout(done,0));if(token!==filterRequest||rows!==master)return}
-if(matchFilters(r,k)){let v=val(r,k);if(v)values.add(v);if(k==='code'&&r.itemcode)values.add(r.itemcode)}}openPicker(b.querySelector('small').textContent,[...values].sort(collator.compare),[barcodeFilters[k]],false,k==='code',x=>{barcodeFilters[k]=x;paintFilters();renderSearch()})});
+ const k=b.dataset.filter,rows=master,token=++filterRequest;
+ openPicker(b.querySelector('small').textContent,[],[barcodeFilters[k]],false,k==='code',x=>{barcodeFilters[k]=x;paintFilters();renderSearch()});
+ const p=pickerState;p.facet=true;p.loading=true;
+ $('pickerCount').textContent='Loading options…';
+ const options=await choicesFor(k);
+ if(p!==pickerState||rows!==master||token!==filterRequest)return;
+ p.values=options;p.loading=false;renderPicker()
+});
 $('clearFilters').onclick=()=>{$('find').value='';deptFilter='All';++filterRequest;for(const k of Object.keys(barcodeFilters))delete barcodeFilters[k];paintFilters();renderSearch()};$('lookup').onclick=renderSearch;
 // Standards-based scan lines for browsers without native barcode detection.
 const bars128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
@@ -771,7 +916,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>68){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>69){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
