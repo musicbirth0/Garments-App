@@ -398,7 +398,7 @@ body[data-atmosphere="2"] #latest button{overflow:visible}
 body[data-atmosphere="2"] #latest img{border-radius:inherit}
 body[data-atmosphere="2"] :is(article,.fold)::before{width:20px;top:0;right:0}
 body[data-atmosphere="2"] #dailyCard::before{right:5px;top:-11px}
-body[data-atmosphere="0"] :is(#home .quick:first-child,#home .tileIcon,#dailyCard,#latest button,article,.fold){box-shadow:inset 0 3px 1px #fffffff0,inset 0 6px 7px #dcf2ff40;border-color:#effbffcf}
+body[data-atmosphere="0"] :is(#home .quick:first-child,#home .tileIcon,#dailyCard,#latest button,article,.fold){box-shadow:inset 0 1px 4px #dcf2ff40;border-color:#effbffcf}
 #settings #climateRow{padding-block:8px}
 #climateRow label{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:14px;min-height:44px;margin:4px 0}
 #climateRow select{width:auto;max-width:58%;margin:0}
@@ -460,3 +460,20 @@ body>header{padding-top:calc(7px + env(safe-area-inset-top,0px))}
 #picker .sheet{height:min(620px,100%)}
 #picker #pickerList{max-height:none}
 #pickerList button{white-space:normal;overflow-wrap:anywhere}
+
+html.keyboard body nav#ribbon{display:none}
+body[data-atmosphere="0"]:not(.light)[data-screen=home]{
+ --glass:linear-gradient(160deg,#18364ede,#051321ec 65%,#11283ee8);
+ --veil:linear-gradient(#030c1c33,#030c1c55 16%,#030c1c18 26%,#030c1c44 66%,transparent);
+}
+body[data-atmosphere="0"] #home :is(.quick:first-child,#dailyCard,#latest button){position:relative;overflow:visible;box-shadow:inset 0 0 10px #bfeaff44}
+body[data-atmosphere="0"] #home :is(.quick:first-child,#dailyCard,#latest button)::before{
+ content:"";position:absolute;inset:-13% -1.1% -4%;background:url(snow_rim.webp) center/100% 100% no-repeat;pointer-events:none;z-index:1
+}
+body[data-atmosphere="0"] #home .quick:first-child::after{z-index:2;top:-9%;height:115%;width:51%}
+body[data-atmosphere="0"] #latest button img{border-radius:14px}
+body[data-atmosphere="0"] #home .tileIcon{box-shadow:inset 0 1px 3px #ffedc680;border-color:#ffe6b888}
+body[data-atmosphere="0"] #home .quick:not(:first-child) strong{text-shadow:0 1px 4px #0003}
+body[data-atmosphere="0"] #home #dailyCard{padding-bottom:14px;margin-top:16px}
+body[data-atmosphere="0"] #dailyCard svg{width:92%;margin:auto}
+body[data-atmosphere="0"]:not(.light) #home #onlineBadge{background:#0a1425e8;color:#ffdf9d}

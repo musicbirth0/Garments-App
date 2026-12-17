@@ -893,6 +893,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
     val scope=rememberCoroutineScope()
     val newest=metrics["recentId0"]?.toLongOrNull()?:0L
     val hasRecent=newest>cutoff
+    if(!hasRecent&&undoTo==null)return
     LaunchedEffect(undoTo,cutoff){
         if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
     }
@@ -957,8 +958,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             Text("Recent list cleared",Modifier.weight(1f),fontSize=14.sp)
             TextButton(onClick={undoTo?.let{a.setRecentCutoff(it);cutoff=it};undoTo=null}){Text("Undo")}
         }
-    }else if(!hasRecent&&metrics.isNotEmpty()){
-        Text("New samples will appear here.",Modifier.clickable{a.navigate("Samples")}.padding(6.dp),fontSize=13.sp)
     }
 }
 
@@ -984,30 +983,30 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         }
         val pending=metrics["allPending"]?.let{it!="0"}==true
         val label=when{!online->"Offline";!a.configured()->"Set up";pending->"Pending";else->"Online"}
-        Row(Modifier.clip(RoundedCornerShape(24.dp)).background(brass().copy(alpha=.10f)).clickable{a.navigate("Masters")}.padding(horizontal=11.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.clip(RoundedCornerShape(24.dp)).background(if(light)Color(0xFFF9EFE0)else Color(0xFF1C2634)).clickable{a.navigate("Masters")}.padding(horizontal=11.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.size(8.dp).background(when(label){"Online"->Color(0xFF439C70);"Offline"->Color(0xFFDC685D);else->Color(0xFFD79A38)},RoundedCornerShape(50)))
             Spacer(Modifier.width(6.dp));Text(label,fontSize=12.sp,fontWeight=FontWeight.Medium)
         }
     }
     Box(Modifier.fillMaxWidth().trimSeason(56).clickable{a.navigate("New Sample")},contentAlignment=Alignment.Center){
-        StudioSurface(Modifier.fillMaxWidth().padding(vertical=16.dp),true){
-            Column(Modifier.fillMaxWidth().heightIn(min=148.dp).padding(start=22.dp,end=8.dp,top=14.dp,bottom=14.dp),verticalArrangement=Arrangement.Center){
+        StudioSurface(Modifier.fillMaxWidth().padding(vertical=7.dp).trimSeason(57),true){
+            Column(Modifier.fillMaxWidth().heightIn(min=144.dp).padding(start=22.dp,end=8.dp,top=14.dp,bottom=14.dp),verticalArrangement=Arrangement.Center){
                 Box(Modifier.size(45.dp).shadow(4.dp,RoundedCornerShape(50)).background(Gold).border(1.dp,Color.White,RoundedCornerShape(50)),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White,modifier=Modifier.size(28.dp))}
                 Text(if(metrics["draft"]=="yes")"Continue\ndraft" else "Create\nSample",Modifier.padding(top=7.dp).fillMaxWidth(.43f),fontWeight=FontWeight.Bold,fontSize=23.sp,lineHeight=24.sp)
             }
         }
-        Image(painterResource(if(light)R.drawable.linen0 else R.drawable.linen1),null,Modifier.align(Alignment.CenterEnd).fillMaxWidth(.55f).height(180.dp),contentScale=ContentScale.Fit)
+        Image(painterResource(if(light||LocalAtmosphere.current.index==0)R.drawable.linen0 else R.drawable.linen1),null,Modifier.align(Alignment.CenterEnd).fillMaxWidth(.52f).height(155.dp),contentScale=ContentScale.Fit)
     }
     Row(Modifier.fillMaxWidth()){
         listOf(Triple(3,"Barcode\nMaster","Barcode"),Triple(2,"Scan\nBarcode","Scan"),Triple(4,"Sync\nData","Masters")).forEach{(i,title,destination)->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable{a.navigate(destination)}.padding(bottom=3.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 val circle=RoundedCornerShape(50)
-                Box(Modifier.size(65.dp).trimSeason(30).clip(circle).background(seasonBrush(if(light)Porcelain else Graphite),circle).border(1.dp,Color.White.copy(alpha=if(light).75f else .28f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
+                Box(Modifier.size(59.dp).trimSeason(30).clip(circle).background(seasonBrush(if(light)Porcelain else Graphite),circle).border(1.dp,if(light)Color.White.copy(alpha=.75f)else brass().copy(alpha=.72f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
                 Text(title,Modifier.padding(top=5.dp),fontSize=14.sp,lineHeight=16.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.SemiBold)
             }
         }
     }
-    SettingsSheet{
+    SettingsSheet(dashboard=true){
         Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             ModeStrip(listOf("Today","Month","All time"),period){period=it;month=it!="All time"}
             val start=when(period){"Today"->now.toLocalDate().toString();"Month"->now.toLocalDate().withDayOfMonth(1).toString();else->""}
@@ -1021,9 +1020,10 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                     }
                 }
             }
+            Text("Samples · Last 7 days",fontSize=11.sp,color=studioInk().copy(alpha=.8f))
             val values=(0..6).map{metrics["day$it"]?.toFloatOrNull()?:0f}
             val ink=brass()
-            Canvas(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp).height(22.dp).semantics{contentDescription="Samples per day, last seven days: "+values.joinToString{it.toInt().toString()}}){
+            Canvas(Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=2.dp).height(20.dp).semantics{contentDescription="Samples per day, last seven days: "+values.joinToString{it.toInt().toString()}}){
                 val peak=values.maxOrNull()?.coerceAtLeast(1f)?:1f
                 val points=values.mapIndexed{i,v->Offset(size.width*i/6f,size.height*(.88f-.76f*v/peak))}
                 val line=Path().apply{
@@ -1036,17 +1036,17 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
-        Text("Last 7 days · "+(metrics["variants"]?:"—")+" variants today",Modifier.weight(1f),fontSize=12.sp)
-        TextButton(onClick={a.navigate("Barcode")}){Text((metrics["items"]?:"—")+" Barcoded",fontSize=12.sp)}
+        Text((metrics["variants"]?:"—")+" variants today",Modifier.weight(1f),fontSize=12.sp)
+        TextButton(onClick={a.navigate("Barcode")}){Text((metrics["items"]?:"—")+" barcodes",fontSize=12.sp)}
     }
-    if(metrics.containsKey("design0"))RecentSamples(a,metrics)
     StudioSurface(Modifier.fillMaxWidth(),true,{a.navigate("Samples")}){
         Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
             Text("Sample library",Modifier.weight(1f),fontWeight=FontWeight.Bold)
             Icon(Icons.Default.KeyboardArrowRight,null)
         }
     }
-
+    if(metrics.containsKey("design0"))RecentSamples(a,metrics)
+    Spacer(Modifier.height(8.dp))
 }
 
 private data class SettingItem(val group:String,val title:String,val key:String,val words:String="",val icon:Int=5)
@@ -1064,10 +1064,10 @@ private val studioSettings=listOf(
     SettingItem("Appearance","High refresh rate","motion","smooth display 60 90 120 hz fps scrolling"),
     SettingItem("About","Check for updates","update","version apk install",10)
 )
-@Composable private fun SettingsSheet(content:@Composable ColumnScope.()->Unit){
+@Composable private fun SettingsSheet(dashboard:Boolean=false,content:@Composable ColumnScope.()->Unit){
     val shape=RoundedCornerShape(22.dp)
     val light=LocalLight.current
-    Column(Modifier.fillMaxWidth().trimSeason().clip(shape).background(seasonBrush(if(light)Porcelain else Graphite))
+    Column(Modifier.fillMaxWidth().trimSeason(if(dashboard&&LocalAtmosphere.current.index==0)58 else 26).clip(shape).background(seasonBrush(if(light)Porcelain else Graphite))
         .border(1.dp,seasonEdge(),shape).padding(vertical=4.dp)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
@@ -1825,6 +1825,7 @@ private suspend fun skyCode(state:Atmosphere,city:Int):String?{
 @Composable private fun seasonBrush(fallback:Brush):Brush{
     val i=LocalAtmosphere.current.index
     if(i==14)return fallback
+    if(!LocalLight.current&&i==0)return Brush.linearGradient(listOf(Color(0xED18334B),Color(0xE6071626),Color(0xEE10293E)))
     val c=if(LocalLight.current)dayGlass[i]else nightGlass[i]
     return Brush.linearGradient(listOf(lerp(c,Color.White,.08f).copy(alpha=.97f),c.copy(alpha=.88f),lerp(c,Color.Black,.05f).copy(alpha=.96f)))
 }
@@ -1836,12 +1837,18 @@ private suspend fun skyCode(state:Atmosphere,city:Int):String?{
 }
 @Composable private fun Modifier.trimSeason(width:Int=26):Modifier{
     val i=LocalAtmosphere.current.index
-    if(i==0)return this.drawWithContent{
-        drawContent()
-        val r=if(width==30)size.width*.35f else 15.dp.toPx()
-        drawLine(Color.White.copy(alpha=.91f),Offset(r,1.dp.toPx()),Offset(size.width-r,1.dp.toPx()),2.dp.toPx())
+    if(i==0&&(width==57||width==27||width==58)){
+        val frame=painterResource(R.drawable.snow_rim)
+        return this.drawWithContent{
+            drawContent()
+            val w=size.width
+            val h=size.height
+            withTransform({translate(-w*.011f,-h*.13f)}){
+                with(frame){draw(androidx.compose.ui.geometry.Size(w*1.022f,h*1.17f))}
+            }
+        }
     }
-    if(i!=2)return this
+    if(i!=2||width==57)return this
     val hat=painterResource(R.drawable.santa_cap)
     return this.drawWithContent{
         drawContent()
@@ -1853,7 +1860,7 @@ private suspend fun skyCode(state:Atmosphere,city:Int):String?{
 }
 @Composable private fun AtmosphereBackdrop(a:MainActivity,state:Atmosphere,light:Boolean,home:Boolean,scroll:androidx.compose.foundation.ScrollState){
     val i=state.index
-    val resource=when(i){in 0..3->R.raw.weather;in 4..8->R.raw.festivals;else->R.raw.skies}
+    val resource=when(i){0->if(light)R.raw.winter_day else R.raw.winter_night;1->R.raw.monsoon;2->R.raw.christmas;3->R.raw.deepavali;in 4..8->R.raw.festivals;else->R.raw.skies}
     val cols=if(i<4)4 else 5
     val col=when(i){in 0..3->i;in 4..8->i-4;else->i-9}
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,i,light){
@@ -1864,17 +1871,26 @@ private suspend fun skyCode(state:Atmosphere,city:Int):String?{
                     @Suppress("DEPRECATION")
                     val dec=android.graphics.BitmapRegionDecoder.newInstance(stream,false)!!
                     try{
+                        if(i<=3){
+                            val x=if(i==0||light)0 else dec.width/2
+                            val w=if(i==0)dec.width else dec.width/2
+                            dec.decodeRegion(android.graphics.Rect(x+3,0,x+w-3,dec.height),null)!!.asImageBitmap()
+                        }else{
                         val h=dec.height/2
                         val y=if(light)0 else h
                         dec.decodeRegion(android.graphics.Rect(col*dec.width/cols+3,y+3,(col+1)*dec.width/cols-3,y+h-3),null)!!.asImageBitmap()
+                        }
                     }finally{dec.recycle()}
                 }
             }.getOrNull()
         }
     }
-    bitmap?.let{Image(it,null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)}
+    bitmap?.let{Image(it,null,Modifier.fillMaxSize(),contentScale=if(i<=3)ContentScale.Crop else ContentScale.FillBounds)}
     val veil=if(light)Color(0xFFFFFCF6) else Color(0xFF06090F)
     val opacity=if(home).22f else .64f
+    if(home&&!light&&i<=3){
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to veil.copy(alpha=.16f),.15f to veil.copy(alpha=if(i==0).29f else .55f),.25f to veil.copy(alpha=.10f),.65f to veil.copy(alpha=.36f),1f to Color.Transparent)))
+    }else
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(veil.copy(alpha=.72f),veil.copy(alpha=if(home).48f else .72f),veil.copy(alpha=opacity),veil.copy(alpha=opacity)))))
     if(home&&state.motion&&state.active&&!state.power&&!scroll.isScrollInProgress){
         val phase=remember(i){mutableStateOf(0f)}
