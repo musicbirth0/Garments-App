@@ -908,7 +908,7 @@ function displayRange(){
 for(const id of ['libFrom','libTo'])$(id).onchange=displayRange;
 function libraryOpen(pending=false,period=''){
  $('libScope').value=pending?'Pending':'All';$('libSearch').value='';$('todayOnly').checked=period==='today';
- $('libFrom').value=period==='month'?dateKey(new Date()).slice(0,7)+'01':'';$('libTo').value='';
+ $('libFrom').value=period==='month'?dateKey(new Date()).slice(0,7)+'-01':'';$('libTo').value='';
  selectedSamples.clear();pageSize=30;go('library')
 }
 function detailPhoto(data){
