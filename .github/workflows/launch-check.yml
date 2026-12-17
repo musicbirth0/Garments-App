@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49543726351 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '41b04bc08ba566d561f837de8082befb6bf78be48743222100acc8d352703bcb  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 49796465352 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo '7bda4239d45e124de6b97137c3d8964f97c4640f6f61e0fd893eb43568939ac1  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49796465352 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49995759153 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -103,32 +103,34 @@ jobs:
             adb shell pidof com.garments.app
           done
           timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Verify garment menu and vector resources
+      - name: Exercise atmosphere settings
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb shell am force-stop com.garments.app
-          adb root
-          adb wait-for-device
-          python - <<'PY' | adb shell sqlite3 /data/data/com.garments.app/databases/cloth_fit_v1.db
-          import json
-          for i,desc in enumerate(['Cotton Shirt','Linen Trousers','Travel Jacket','Summer Dress','Kurta','T-shirt','Shorts','Other']):
-              code='MB100'+str(i)
-              data=json.dumps(dict(itemname=desc,category1='CF-120'+str(i),stock=5))
-              print("INSERT INTO items VALUES ('"+code+"','"+data+"');")
-              print("INSERT INTO barcode_search VALUES ('"+code+"','DGN','Studio','499','"+code+"');")
-          PY
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
+          python action.py Settings
+          sleep 2
+          python action.py android.widget.EditText
+          adb shell input text weather
+          adb shell input keyevent 4
+          sleep 2
+          adb exec-out screencap -p > settings.png
+          python action.py Dark
+          sleep 2
+          python action.py Automatic
+          sleep 1
+          python action.py Christmas
+          sleep 2
+          python action.py Home
+          sleep 2
+          adb exec-out screencap -p > christmas.png
+          adb shell am force-stop com.garments.app
           adb shell am start -W -n com.garments.app/.MainActivity
-          sleep 6
+          sleep 5
+          python action.py Today check
+          adb exec-out screencap -p > restart.png
           python action.py Barcode
           sleep 3
-          adb exec-out screencap -p > catalogue.png
-          python action.py 'Cotton Shirt' check
-          python action.py 'All garments'
-          sleep 1
-          python action.py Jackets
-          sleep 2
-          python action.py 'Travel Jacket' check
+          python action.py 'All garments' check
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -141,7 +143,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 99c2e5d1a6f399225e5267b6123109dc83937452
+          ref: 112fb3707bd3afb13d15da07ad254a7bb46f75f4
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -156,26 +158,37 @@ jobs:
           try{
           const assert=require('node:assert/strict')
           for(const width of [375,320,430]){
-            const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+            const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'})
             p.on('pageerror',e=>errors.push(e.message))
-            await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-            await p.evaluate(w=>{
-              cfg.mode=w===375?'Dark':'Light';theme()
-              master=Array.from({length:405},(_,i)=>({code:'8901001250'+i,category1:'CF-'+(2501+i),stock:i%3,itemname:['Cotton Shirt','Linen Trousers','Travel Jacket','Summer Dress','Kurta','T-shirt','Shorts','Other'][i%8]}));go('barcode')
-            },width)
-            await p.waitForSelector('#results .garment')
-            await p.waitForTimeout(700)
-            await p.screenshot({path:'views/catalogue'+width+'.png',scale:'css'})
-            assert.equal(await p.locator('#results img').count(),0)
-            assert.equal(await p.locator('#results .garment').count(),200)
-            assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
-            await p.evaluate(()=>$('nextResults').click())
-            await p.waitForFunction(()=>$('results').textContent.includes('CF-2701'))
-            await p.evaluate(()=>$('nextResults').click())
-            await p.waitForFunction(()=>$('results').children.length===5)
-            await p.selectOption('#garmentGroup','Jackets')
-            await p.waitForFunction(()=>$('results').children.length===51)
-            assert.equal(await p.locator('#results .coat').count(),51)
+            await p.route('https://api.met.no/**',r=>r.fulfill({json:{properties:{timeseries:[{data:{next_1_hours:{summary:{symbol_code:'lightrain_day'}}}}]}}}))
+            await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady&&climateReady)
+            await p.evaluate(async()=>{
+              await navigator.serviceWorker.ready
+              cfg.name='Rohit Gupta'
+              const test=(m,d,s,i)=>{if(seasonal(new Date(2027,m-1,d,12),s)!==i)throw Error('season '+m+'/'+d)}
+              test(12,25,'rain',2);test(10,28,'rain',3);test(1,5,'clear',0);test(7,12,'rain',1)
+              test(3,22,'clear',4);test(2,11,'clear',7);test(10,7,'rain',6)
+              for(let i=0;i<3;i++)await store('samples',''+i,{sample:{Design:'CF-20'+i,id:''+i,Rate:599,Vendor:'Studio',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date().toISOString()},synced:i===0})
+              go('home');await status()
+            })
+            for(const light of ['Light','Dark']){
+              for(let i=0;i<15;i++){
+                await p.evaluate(([i,mode])=>{cfg.mode=mode;theme();$('atmoChoice').value=''+i;$('atmoChoice').onchange();go('home')},[i,light])
+                await p.waitForTimeout(155)
+                assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
+                if(width===375)await p.screenshot({path:'views/'+light+i+'.png',scale:'css'})
+              }
+            }
+            for(const id of ['sample','barcode','library','masters','settings']){
+              await p.evaluate(id=>{$('atmoChoice').value='2';$('atmoChoice').onchange();go(id);if(id==='settings')$('climateRow').scrollIntoView()},id)
+              await p.waitForTimeout(300)
+              assert.equal(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth),true)
+              if(width===375)await p.screenshot({path:'views/'+id+'.png',scale:'css'})
+            }
+            await p.evaluate(()=>{$('motionToggle').checked=false;$('motionToggle').onchange()})
+            await p.context().setOffline(true)
+            await p.reload();await p.waitForFunction(()=>draftReady&&climateReady)
+            assert.deepEqual(await p.evaluate(()=>[climate.mode,climate.motion,document.body.dataset.atmosphere]),[2,false,'2'])
             await p.close()
           }
           assert.deepEqual(errors,[])
