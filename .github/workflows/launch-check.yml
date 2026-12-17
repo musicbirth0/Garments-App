@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..36}; do
-            if gh run download 49997462023 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 49998599875 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -118,9 +118,17 @@ jobs:
           adb exec-out screencap -p > settings.png
           python action.py Dark
           sleep 2
+          python action.py Automatic
+          sleep 1
+          python action.py Winter
+          sleep 1
           python action.py Home
           sleep 2
           adb exec-out screencap -p > winter.png
+          adb shell wm size 720x1600
+          adb shell wm density 264
+          sleep 4
+          adb exec-out screencap -p > phone.png
           python action.py Create
           sleep 2
           python action.py 'Photo (optional)'
@@ -150,7 +158,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b76f2cb5614f7c9ee02cf0bcf3e5c14fe97e6c9b
+          ref: 489695edc43344bca69e6f72261358949b5597b2
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -171,7 +179,7 @@ jobs:
             await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady&&climateReady)
             await p.evaluate(async()=>{
               await navigator.serviceWorker.ready
-              cfg.name='Rohit Gupta'
+              cfg.name='Test'
               const test=(m,d,s,i)=>{if(seasonal(new Date(2027,m-1,d,12),s)!==i)throw Error('season '+m+'/'+d)}
               test(12,25,'rain',2);test(10,28,'rain',3);test(1,5,'clear',0);test(7,12,'rain',1)
               test(3,22,'clear',4);test(2,11,'clear',7);test(10,7,'rain',6)
@@ -211,12 +219,12 @@ jobs:
               await p.waitForTimeout(180)
               for(const k of ['code','category2','mrp','category1','code']){
                 const time=await p.evaluate(k=>{
-                  const t=performance.now();document.querySelector('[data-filter="'+k+'"]').click()
+                  const t=window.pickerStart=performance.now();document.querySelector('[data-filter="'+k+'"]').click()
                   if($('picker').hidden)throw Error('picker did not open')
                   return performance.now()-t
                 },k)
                 await p.waitForFunction(()=>pickerState&&!pickerState.loading)
-                out.push([k,time,await p.locator('#pickerCount').innerText()])
+                out.push([k,time,await p.evaluate(()=>performance.now()-window.pickerStart),await p.locator('#pickerCount').innerText()])
                 if(k==='code'){
                   await p.fill('#pickerQuery','SKU186041')
                   await p.waitForFunction(()=>$('pickerList').firstElementChild?.textContent==='SKU186041')
