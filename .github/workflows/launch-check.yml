@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 50247026963 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo 'f7a94a6e5822ada234b08f50ea33e0d2c9da6ebf3500de9026c94801a43f5879  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 50249190262 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo 'bd75db1475abc5e39374d015e80cb5616ddefcc5ecdb52e6f990a544b93ef992  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..70}; do
-            if gh run download 50249190262 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 50258197844 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -124,7 +124,10 @@ jobs:
           adb shell dumpsys activity activities | grep -i 'documentsui'
           adb shell input keyevent 4
           sleep 3
-          python action.py Create
+          adb shell dumpsys shortcut > shortcuts.txt
+          grep 'Create Sample' shortcuts.txt
+          grep 'Scan Barcode' shortcuts.txt
+          adb shell am start -a com.garments.app.CREATE -n com.garments.app/.MainActivity -f 0x24000000
           sleep 2
           adb exec-out screencap -p > Create.png
           cat > check.py <<'PY'
@@ -147,7 +150,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          gh run download 50249190262 -R "$GITHUB_REPOSITORY" -n Garments-App-test --dir test
+          gh run download 50258197844 -R "$GITHUB_REPOSITORY" -n Garments-App-test --dir test
           adb install "$(find test -name '*.apk' | head -1)"
           python - <<'PY'
           import json,sqlite3
@@ -203,7 +206,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8dfeda0165f730ba90f723f23faa4eedde0303b1
+          ref: 6b50dc2608bba7c022590d25e58bbc37cb4380da
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -218,7 +221,7 @@ jobs:
              for(const [width,height,mode] of [[375,812,'Dark'],[390,844,'Light'],[360,640,'Dark'],[320,568,'Light'],[844,390,'Dark']]){
               const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
               const errors=[];p.on('pageerror',e=>errors.push(e.message))
-              await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
+              await p.goto('http://localhost:8090/?open=sample');await p.waitForFunction(()=>draftReady&&currentPage==='sample',{},{timeout:8000})
               await p.evaluate(mode=>{
                 cfg.mode=mode;theme();go('sample')
                 for(const [key,value] of Object.entries({division:'Menswear',section:'Formal',vendor:'Pearl Textiles and Apparel',dept:'Oxford Shirt',category2:'Atelier'}))$('f_'+key).value=value
@@ -231,6 +234,20 @@ jobs:
                 if(photoAdded){
                   await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=100;photo=c.toDataURL('image/jpeg').split(',')[1];$('preview').src=c.toDataURL();$('preview').hidden=false})
                   await shot('Photo')
+                  await p.tap('#photoTile')
+                  await p.waitForSelector('#photoDialog[open]')
+                  await p.evaluate(()=>{
+                    const img=$('bigImage')
+                    const send=(name,id,x)=>img['onpointer'+name]({pointerId:id,clientX:x,clientY:innerHeight/2})
+                    img.setPointerCapture=()=>{}
+                    send('down',1,100);send('down',2,200);send('move',2,300)
+                    if(!img.style.transform.includes('scale(2)'))throw Error(img.style.transform)
+                    send('up',1,100);send('up',2,300)
+                  })
+                  await p.tap('#photoDone')
+                  await p.evaluate(()=>notice('Sample saved locally'))
+                  assert(await p.evaluate(()=>$('notice').getBoundingClientRect().top<80))
+                  await shot('Island')
                 }
                 const issues=await p.evaluate(()=>{
                   const main=document.querySelector('main').getBoundingClientRect()
