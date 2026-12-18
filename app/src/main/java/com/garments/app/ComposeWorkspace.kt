@@ -896,7 +896,10 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         }
         ModalBottomSheet(onDismissRequest={picker=null},containerColor=if(LocalLight.current)Color(0xFFFFF9F1) else Color(0xFF292522),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text("Select "+field,fontWeight=FontWeight.Bold,fontSize=19.sp)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text("Select "+field,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
+                    TextButton(onClick={filters.remove(field);picker=null;lookup()}){Text("Clear")}
+                }
                 OutlinedTextField(shape=FieldShape,colors=fieldColors(),value=query,onValueChange={query=it},label={Text("Search master")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Box(Modifier.fillMaxWidth().height(3.dp)){if(busy)LinearProgressIndicator(Modifier.fillMaxSize())}
                 if(failed.isNotBlank())Text(failed,color=MaterialTheme.colorScheme.error)
@@ -914,7 +917,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                 }
                 if(field=="Barcode / Item Code"&&query.isNotBlank())Button(onClick={filters.clear();filters[field]=query.trim();picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text("Search barcode / item code")}
                 if(choices.size>=150)Text("Type more characters to narrow results",fontSize=11.sp)
-                TextButton(onClick={filters.remove(field);picker=null;lookup()}){Text("Clear "+field)}
             }
         }
     }
@@ -1457,6 +1459,7 @@ private fun sizeRank(x:String):Int{
     var saving by remember{mutableStateOf(false)}
     var photoMenu by remember{mutableStateOf(false)}
     var cutting by remember{mutableStateOf(false)}
+    var review by remember{mutableStateOf(false)}
     var confirmClear by remember{mutableStateOf(false)}
     val scroll=rememberScrollState()
     val scope=rememberCoroutineScope()
@@ -1627,6 +1630,21 @@ private fun sizeRank(x:String):Int{
                 if(photoMenu)SamplePhotoMenu(a,true){photoMenu=false}
             }
         }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            OutlinedButton(onClick={focus.clearFocus();confirmClear=true},
+                enabled=ready&&!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),
+                border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=studioInk()),
+                modifier=Modifier.weight(.42f).heightIn(min=48.dp),contentPadding=PaddingValues(8.dp),shape=FieldShape){Text("Clear All")}
+            Button(colors=sampleButtonColors(),enabled=ready&&!saving&&!cutting&&!review,onClick={
+                focus.clearFocus()
+                if(required.any{missing(it)}){
+                    attempt++
+                    ComposeWorkspace.notice(a,"Check the highlighted fields")
+                }else review=true
+            },modifier=Modifier.weight(.58f).heightIn(min=48.dp),contentPadding=PaddingValues(8.dp),shape=FieldShape){
+                Text(if(saving)"Saving…" else "Save Sample",fontWeight=FontWeight.Bold)
+            }
+        }
         Fold("Basic Details",0,initial=true,expand=attempt){
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[2],Modifier.weight(1f));SelectBox(Field("Brand","category2",custom=true),Modifier.weight(1f))}
@@ -1650,28 +1668,42 @@ private fun sizeRank(x:String):Int{
             }
             OutlinedTextField(shape=FieldShape,colors=fieldColors(),isError="rate" in invalid,value=price,onValueChange={price=it},label={Text("Rate (INR) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("rate")))
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
-            OutlinedButton(onClick={confirmClear=true},enabled=ready&&!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
-        }
         InlineUploadStatus(a)
     }
-    Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp)){
-        Button(colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color.White),enabled=ready&&!saving&&!cutting,onClick={
-            if(!ready||saving||cutting)return@Button
-            focus.clearFocus()
-            if(required.any{missing(it)}){
-                attempt++
-                ComposeWorkspace.notice(a,"Check the highlighted fields")
-                return@Button
+    }
+    if(review)AlertDialog(
+        onDismissRequest={review=false},
+        title={Text("Save sample?",fontWeight=FontWeight.Bold)},
+        text={
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Text("Basic Details",fontWeight=FontWeight.SemiBold)
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer,FieldShape).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    for(key in listOf("vendor","dept")){
+                        Column{
+                            Text(if(key=="vendor")"Vendor" else "Product",color=brass(),style=MaterialTheme.typography.labelMedium)
+                            Text(values[key].orEmpty(),color=studioInk(),fontSize=18.sp,lineHeight=23.sp,fontWeight=FontWeight.Bold)
+                        }
+                    }
+                }
+                for((label,key) in listOf("Division" to "division","Section" to "section","Brand" to "category2")){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Text(label,Modifier.weight(.36f),color=brass())
+                        Text(values[key].orEmpty(),Modifier.weight(.64f),color=studioInk(),fontWeight=FontWeight.Medium)
+                    }
+                }
             }
+        },
+        dismissButton={TextButton(onClick={review=false}){Icon(Icons.Default.Close,null);Text(" Edit")}},
+        confirmButton={Button(colors=sampleButtonColors(),onClick={
+            if(!review||saving||cutting||!ready)return@Button
+            review=false
             draft();saving=true
             a.saveEntrySample(false,values.toMap(),sizes.toSet(),colours.toSet(),price){ok->
                 saving=false
                 if(ok){attempt=0;scope.launch{scroll.scrollTo(0)};dirty=false;recovered=false;haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress);values.keys.toList().filter{it !in sticky}.forEach{values.remove(it)};sizes.clear();colours.clear();price="";photo=null}
             }
-        },modifier=Modifier.fillMaxWidth().height(46.dp).background(Gold,RoundedCornerShape(50)),shape=RoundedCornerShape(50)){Text(if(saving)"Saving…" else "✓   Save Sample")}
-    }
-    }
+        }){Icon(Icons.Default.Check,null);Text(" Save")}}
+    )
     picker?.let{f->
         val selected=if(f.key=="category4")sizes else colours
         key(f.key){PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),values["vendor"].orEmpty(),if(f.multi)selected.toSet() else setOfNotNull(values[f.key]),onClose={picker=null},onSingle={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);apply(f,it);if(f.key in sticky)a.rememberChoice(f.key,it)

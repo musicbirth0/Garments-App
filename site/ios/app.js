@@ -258,12 +258,28 @@ $('refresh').onclick=()=>refreshMaster(true);
 function photoJPEG(image,max,q){const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(image,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 $('photo').onchange=async()=>{const token=++photoToken,f=$('photo').files[0];photo=thumb='';$('preview').hidden=true;if(!f)return;$('save').disabled=true;let u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();if(token!==photoToken)return;let a=photoJPEG(i,1400,.82);if(a.length>2400000)a=photoJPEG(i,1200,.55);if(a.length>2400000)throw Error('Photo too large');photo=a.split(',')[1];thumb=photoJPEG(i,360,.60).split(',')[1];$('preview').src=a;$('preview').hidden=false}catch(e){notice(e.message);$('photo').value=''}finally{URL.revokeObjectURL(u);editDraft();$('save').disabled=false}};
 const split=s=>[...new Set(s.split(',').map(trim).filter(Boolean))];
+$('form').addEventListener('invalid',e=>{const fold=e.target.closest('details');if(fold)fold.open=true},true);
+function reviewSample(){
+ const dialog=$('reviewSample'),list=$('reviewDetails');
+ list.replaceChildren();
+ for(const k of ['vendor','dept','division','section','category2']){
+  const [label]=fields.find(([,key])=>key===k);
+  const row=el('div',undefined,k==='vendor'||k==='dept'?'keyDetail':'');
+  row.append(el('small',label),el('strong',selected(k)));list.append(row)
+ }
+ dialog.returnValue='';
+ return new Promise(resolve=>{
+  dialog.onclose=()=>{dialog.onclose=null;resolve(dialog.returnValue==='save')};
+  dialog.showModal()
+ })
+}
 $('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled||!draftReady)return;
  const required=[...fields.map(([,k])=>[$('b_'+k),selected(k)]),...['dgn','sizes','colors','rate'].map(k=>[$(k),trim($(k).value)])];
  for(const [b,value] of required)b.classList.toggle('missing',!value);
  const first=required.find(([,v])=>!v);
  if(first){const node=first[0];node.closest('details').open=true;node.scrollIntoView({block:'center'});node.focus();notice('Complete the highlighted fields');return}
  $('save').disabled=true;await flushDraft();committing=true;$('form').inert=true;try{const [division,section,vendor,brand,dept]=fields.map(([,k])=>selected(k)),dgn=trim($('dgn').value),sizes=split($('sizes').value),colors=split($('colors').value),rate=Number($('rate').value);if(![division,section,vendor,brand,dept,dgn].every(Boolean)||!sizes.length||!colors.length||sizes.length>50||colors.length>50||sizes.length*colors.length>200||!$('rate').value||!Number.isFinite(rate)||rate<0)throw Error('Complete required fields and valid rate (max 200 combinations)');if(master.length){for(const k of ['division','section','dept'])if(!valuesFor(k).includes(selected(k)))throw Error('Select '+k+' from Item Master')}const prior=latestQuote(await all('samples'),vendor,dgn);
+if(!await reviewSample())return;
 if(prior&&!confirm(vendor+' · '+dgn+' is already saved at ₹'+prior.Rate+'. Save another sample?'))return;
 const sample={id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await saveRecord(record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{committing=false;$('form').inert=false;$('save').disabled=false}};
 async function sync(){if(verifyingQR||syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';try{localStorage.setItem('lastUpload',Date.now())}catch{}await store('samples',r.sample.id,r)}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
@@ -578,7 +594,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSetup()
 
 
 const barcodeFilters={};let pickerState=null;
-function openPicker(title,values,selectedValues,multi,custom,apply){pickerState={values:[...new Set(values.filter(Boolean))],chosen:new Set(selectedValues),multi,custom,apply};$('pickerTitle').textContent='Select '+title;$('pickerQuery').value='';$('picker').hidden=false;$('pickerApply').hidden=!multi;document.body.style.overflow='hidden';renderPicker()}
+function openPicker(title,values,selectedValues,multi,custom,apply){$('facetClear').hidden=true;pickerState={values:[...new Set(values.filter(Boolean))],chosen:new Set(selectedValues),multi,custom,apply};$('pickerTitle').textContent='Select '+title;$('pickerQuery').value='';$('picker').hidden=false;$('pickerApply').hidden=!multi;document.body.style.overflow='hidden';renderPicker()}
 function closePicker(){$('pickerList').onscroll=null;$('pickerList').replaceChildren();$('pickerAdd').replaceChildren();$('picker').hidden=true;document.body.style.overflow='';document.activeElement?.blur();pickerState=null}
 async function renderPicker(){let p=pickerState;if(!p||p.loading)return;
  const raw=trim($('pickerQuery').value),q=raw.toLowerCase();
@@ -713,6 +729,11 @@ document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=async()=>{
  const k=b.dataset.filter,rows=master,token=++filterRequest;
  openPicker(b.querySelector('small').textContent,[],[barcodeFilters[k]],false,k==='code',x=>{barcodeFilters[k]=x;paintFilters();renderSearch()});
  const p=pickerState;p.facet=true;p.loading=true;
+ $('facetClear').hidden=false;
+ $('facetClear').onclick=()=>{
+  if(pickerState!==p)return;
+  ++filterRequest;delete barcodeFilters[k];closePicker();paintFilters();renderSearch()
+ };
  $('pickerCount').textContent='Loading options…';
  const options=await choicesFor(k);
  if(p!==pickerState||rows!==master||token!==filterRequest)return;
@@ -852,7 +873,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>75){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.7 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>76){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.8 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
