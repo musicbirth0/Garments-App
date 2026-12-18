@@ -31,8 +31,7 @@ jobs:
              const masters=Object.fromEntries(Object.entries(input).map(([kind,buf])=>[kind,{id:kind,size:buf.length,modified:111}]))
              let outage=true,requests=[],active=0,peak=0
              const block=262144
-             await first.route('https://script.google.com/**',async route=>{
-              const q=JSON.parse(route.request().postData())
+             await first.exposeFunction('masterMock',async q=>{
               let body={ok:true,masters,chunkSize:block}
               if(q.action==='web_master'){
                const {kind,offset,limit}=q;requests.push([kind,offset]);active++;peak=Math.max(peak,active)
@@ -43,7 +42,11 @@ jobs:
                 body={...body,...masters[kind],offset,next:offset+data.length,kind,data:data.toString('base64')}
                }
               }
-              await route.fulfill({json:body,headers:{'Access-Control-Allow-Origin':'*'}})
+              return body
+             })
+             await first.addInitScript(()=>{
+               const network=window.fetch.bind(window)
+               window.fetch=async (u,o)=>String(u).startsWith('https://script.google.com/')?new Response(JSON.stringify(await window.masterMock(JSON.parse(o.body)))):network(u,o)
              })
              await first.goto('http://localhost:8090')
              await first.waitForFunction(()=>draftReady)
