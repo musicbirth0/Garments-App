@@ -6,7 +6,12 @@ const fields=[['Division','division'],['Section','section'],['Vendor','vendor'],
 const detailFields=[['Style 1','category5'],['Style 2','stringdesc1'],['Neck','stringdesc4'],['Fabric','stringdesc3']];
 const alias={division:['division','div','divisionname'],section:['section','sec','sectionname'],vendor:['vendor','vendorname','supplier','suppliername'],dept:['dept','department','product'],code:['barcode','itembarcode','itemcode']};
 const val=(r,k)=>{for(const x of alias[k]||[k])if(trim(r[x]))return trim(r[x]);return ''};
-function notice(s){const saved=s==='Sample saved locally';$('notice').style.backgroundColor=saved?'#236646':'';$('notice').style.color=saved?'white':'';$('notice').textContent=saved?'✓  '+s:s;$('notice').style.display='block';clearTimeout(notice.t);notice.t=setTimeout(()=>$('notice').style.display='none',3500)}
+function notice(s){
+ const pill=$('notice');
+ pill.setAttribute('data-ok',String(/saved locally|uploaded/i.test(s)));
+ pill.textContent=s; pill.style.display='block';
+ clearTimeout(notice.t);notice.t=setTimeout(()=>pill.style.display='none',s.length>55?5500:2600)
+}
 function openDB(){return new Promise((res,rej)=>{let r=indexedDB.open('cloth-o-fit-ios',1);r.onupgradeneeded=()=>{for(const s of ['settings','master','samples'])r.result.createObjectStore(s)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function store(s,k,v){return new Promise((res,rej)=>{const t=db.transaction(s,'readwrite');t.objectStore(s).put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 function get(s,k){return new Promise((res,rej)=>{const r=db.transaction(s).objectStore(s).get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -148,15 +153,22 @@ else if(k==='category2'||k==='category4')arr=groups[k]?.[vendor]||[];
 else arr=groups[k]?.[JSON.stringify([div,sec,dept])]||[];
 return arr}
 function options(k,target,query=''){const a=valuesFor(k),q=query.toLowerCase();const frag=document.createDocumentFragment();let n=0;for(const x of a){if(!q||x.toLowerCase().includes(q)){const o=el('option');o.value=x;frag.append(o);if(++n>=200)break}}$(target).replaceChildren(frag)}
-function updateLists(){for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);if(selected(k))b.classList.remove('missing');b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select';$('colors').placeholder='Select'}
+function colourPreview(){
+ const input=$('colors'),palette={navy:'#16294a',cream:'#fff5d6',maroon:'#800000',beige:'#ddc9a8'};
+ if(!input?.style)return;
+ const dots=String(input.value||"").toLowerCase().split(',').map(x=>x.trim()).filter(x=>/^[a-z]+$/.test(x)&&Object.prototype.hasOwnProperty.call(palette,x)||/^(white|black|red|green|grey|pink|blue|orange|yellow|purple|brown)$/.test(x)).slice(0,2);
+ input.style.backgroundImage=dots.map((x,i)=>'radial-gradient(circle at '+(9+i*17)+'px 50%, '+(palette[x]||x)+' 5px, #ba9b71 6px, transparent 7px)').join(',')||'none';
+ input.style.paddingLeft=dots.length?dots.length*17+2+'px':'';
+}
+function updateLists(){colourPreview();for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);if(selected(k))b.classList.remove('missing');b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select';$('colors').placeholder='Select'}
 function applyField(k,x){editDraft();$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists();queueHistory()}
-function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
+function clearDetails(){reference={};$('compareAmount').textContent='—';clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
 $('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';forgetDraft();clearDetails();updateLists()};
 
 async function importBlob(blob,meta,kind='item',backend=cfg.url){
  if(!blob.size)throw Error('Master file is empty');
  $('progress').textContent='Importing CSV…';
- const worker=new Worker('./master-worker.js?v=6');
+ const worker=new Worker('./master-worker.js?v=7');
  try{
  const result=await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Master indexing timed out')),240000);
@@ -165,6 +177,7 @@ async function importBlob(blob,meta,kind='item',backend=cfg.url){
   worker.postMessage(kind==='vendor'?{kind,blob}:blob);
  });
  $('progress').textContent='Saving offline master…';
+ worker.terminate();
  if(backend!==cfg.url)throw Error('Connection changed during import');
  if(kind==='vendor'){
   const data={names:result.names,records:result.records,blank:result.blank,meta,backend};
@@ -185,7 +198,7 @@ async function importBlob(blob,meta,kind='item',backend=cfg.url){
 }
 let lastMasterCheck=0,nextMasterRetry=0,masterFailures=0;
 function checkDailyMaster(){
- if(!db||busy||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;
+ if(!db||!draftReady||verifyingQR||busy||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;
  const now=Date.now(),today=new Date(now).setHours(0,0,0,0);
  if(now<nextMasterRetry||(master.length&&lastMasterCheck>=today&&lastMasterCheck<=now))return;
  return refreshMaster(false)
@@ -194,31 +207,109 @@ async function masterChecked(){
  lastMasterCheck=Date.now();nextMasterRetry=masterFailures=0;
  await store('settings','masterCheckDay',lastMasterCheck).catch(()=>{})
 }
-async function fetchMasterFile(kind,m,backend){
- if(!m?.id||!Number.isSafeInteger(m.size)||m.size<=0||!m.modified)throw Error('Master file unavailable');
+// Isolate staging data from the usable masters. The key never contains the access key.
+const stageKey=(kind,version,offset)=>['master-part',kind,version,offset];
+function stageParts(kind,version,remove=false){
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction('master','readwrite'),s=t.objectStore('master'),offsets=new Set();
+  const range=IDBKeyRange.bound(['master-part',kind],['master-part',kind,[]]);
+  const req=s.openKeyCursor(range);
+  req.onsuccess=()=>{
+   const cursor=req.result;if(!cursor)return;
+   const key=cursor.key;
+   if(remove?key[2]===version:key[2]!==version)s.delete(key);
+   else if(!remove)offsets.add(key[3]);
+   cursor.continue();
+  };
+  t.oncomplete=()=>resolve(offsets);t.onabort=()=>reject(t.error);
+ });
+}
+async function fetchMasterFile(kind,m,backend,session={}){
+ const size=Number(m?.size);
+ if(!m?.id||!Number.isSafeInteger(size)||size<=0||!m.modified)throw Error('Master file unavailable');
  const cached=kind==='vendor'?vendorMaster?.meta:masterMeta;
- const populated=kind==='vendor'?vendorMaster?.backend===backend&&vendorMaster?.names.length:master.length&&groups.divisions?.length;
- if(populated&&cached?.id===m.id&&cached?.modified===m.modified&&cached?.size===m.size)return;
- if(m.size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB); use smaller CSV');
- let chunks=[],offset=0,block=262144;
- // V10 supports larger range requests; V9 remains a compatible fallback.
- try{const info=await api({action:'web_master_info'});if(info.chunkSize===2097152)block=info.chunkSize}catch(e){}
- 
- while(offset<m.size){
- $('progress').textContent='Downloading '+kind+' master · '+Math.floor(offset/m.size*100)+'% · '+(offset/1048576).toFixed(1)+' / '+(m.size/1048576).toFixed(1)+' MB';
- if(backend!==cfg.url)throw Error('Connection changed');
- let r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:block});
- if((r.kind&&r.kind!==kind)||(r.id&&r.id!==m.id)||r.offset!==offset||r.next<=offset||r.next>m.size||r.size!==m.size)throw Error('Invalid master response');
- const decoded=atob(r.data),bytes=new Uint8Array(decoded.length);
- for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);
- if(bytes.length!==r.next-offset)throw Error('Incomplete download chunk');
- chunks.push(bytes);offset=r.next;
+ const populated=kind==='vendor'?vendorMaster?.backend===backend&&vendorMaster?.names.length:master.length&&groups.divisions?.length&&(!cached?.backend||cached.backend===backend);
+ if(populated&&cached?.id===m.id&&String(cached.modified)===String(m.modified)&&Number(cached.size)===size)return;
+ if(size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB)');
+ const version=JSON.stringify([backend,m.id,String(m.modified),size]);
+ const partKey=offset=>stageKey(kind,version,offset);
+ const saved=await stageParts(kind,version);
+ const ensureCurrent=()=>{if(cfg.url!==backend)throw Error('Connection changed')};
+ // Retain the original range size across retries, even if capability discovery fails.
+ let block=saved.has(-1)?await get('master',partKey(-1)):0;
+ if(!Number.isSafeInteger(block)||block<1||block>2097152){
+  if(!session.block){
+   session.block=262144;
+   try{const n=Number((await api({action:'web_master_info'})).chunkSize);
+    if(Number.isSafeInteger(n)&&n>=65536)session.block=Math.min(2097152,n)
+   }catch(_){}
+  }
+  block=session.block;
+  await store('master',partKey(-1),block);
  }
- 
- const blob=new Blob(chunks);chunks=[];
- if(blob.size!==m.size)throw Error('Incomplete master download');
-
- await importBlob(blob,m,kind,backend)
+ let done=0,stop=null,work=0;
+ const missing=[];
+ for(let n=0;n<size;n+=block){
+  if(saved.has(n))done+=Math.min(block,size-n);else missing.push(n)
+ }
+ const report=action=>{
+  const amount=Math.floor(done*100/size)+'% · '+(done/1048576).toFixed(1)+' / '+(size/1048576).toFixed(1)+' MB';
+  $('progress').textContent=kind+' master · '+action+' · '+amount;
+ };
+ report(done?'Resuming':'Downloading');
+ async function download(start){
+  const end=Math.min(start+block,size),bytes=new Uint8Array(end-start);
+  let offset=start;
+  while(offset<end){
+   ensureCurrent();
+   if(!navigator.onLine)throw Error('Offline');
+   let r;
+   for(let attempt=0;;attempt++){
+    try{
+     r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:end-offset});
+     break
+    }catch(e){
+     if(!navigator.onLine||attempt>=2||/401|403|unauthor|invalid key|changed/i.test(e.message))throw e;
+     report('Retrying interrupted part');
+     await new Promise(resolve=>setTimeout(resolve,750*2**attempt));
+     ensureCurrent();
+    }
+   }
+   ensureCurrent();
+   const next=Number(r.next);
+   if((r.kind&&r.kind!==kind)||(r.id&&r.id!==m.id)||(r.modified!=null&&String(r.modified)!==String(m.modified))||
+      Number(r.offset)!==offset||!Number.isSafeInteger(next)||next<=offset||next>end||Number(r.size)!==size)throw Error('Master changed or range invalid');
+   const decoded=atob(r.data);
+   if(decoded.length!==next-offset)throw Error('Incomplete download chunk');
+   for(let i=0;i<decoded.length;i++)bytes[offset-start+i]=decoded.charCodeAt(i);
+   offset=next;
+  }
+  await store('master',partKey(start),bytes);
+  done+=bytes.length;report('Downloading');
+ }
+ async function lane(){
+  while(!stop&&work<missing.length){
+   const start=missing[work++];
+   try{await download(start)}catch(e){stop=e}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(3,missing.length)},lane));
+ if(stop)throw Error(stop.message+' · '+Math.floor(done*100/size)+'% saved for resume');
+ ensureCurrent();report('Preparing');
+ // Read in file order regardless of the order in which requests completed.
+ const parts=[];
+ for(let n=0;n<size;n+=block){
+  const bytes=await get('master',partKey(n));
+  if(!bytes||bytes.byteLength!==Math.min(block,size-n)){
+   await stageParts(kind,version,true);throw Error('Damaged local download. Retry refresh')
+  }
+  parts.push(new Blob([bytes]))
+ }
+ const blob=new Blob(parts);
+ if(blob.size!==size)throw Error('Incomplete master download');
+ ensureCurrent();
+ await importBlob(blob,{...m,size,backend},kind,backend);
+ await stageParts(kind,version,true).catch(()=>{});
 }
 async function refreshMaster(manual=true,verified=null){
  if(busy)return;
@@ -230,9 +321,9 @@ async function refreshMaster(manual=true,verified=null){
  try{
   $('progress').textContent='Checking both master files…';
   const files=verified||(await api({action:'masters'})).masters;
-  const errors=[];
+  const errors=[],session={};
   for(const kind of ['vendor','item']){
-   try{await fetchMasterFile(kind,files?.[kind],backend)}
+   try{await fetchMasterFile(kind,files?.[kind],backend,session)}
    catch(e){errors.push((kind==='vendor'?'Vendor':'Item')+' Master · '+e.message)}
   }
   if(errors.length)throw Error(errors.join(' / '));
@@ -240,8 +331,10 @@ async function refreshMaster(manual=true,verified=null){
   $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+vendorMaster.names.length.toLocaleString()+' vendor names';
   if(manual)notice('Both masters are up to date')
  }catch(e){
-  $('progress').textContent=e.message+' · Cached records remain available.';
-  nextMasterRetry=Date.now()+Math.min(3600000,60000*2**Math.min(masterFailures++,6));
+  $('progress').textContent=(e.name==='QuotaExceededError'?'Insufficient device storage':e.message)+(master.length?' · Cached records remain available.':' · Retry with Refresh when online.');
+  const wait=Math.min(900000,10000*2**Math.min(masterFailures++,7));
+  nextMasterRetry=Date.now()+wait;
+  if(navigator.onLine)setTimeout(checkDailyMaster,wait+50);
   if(manual)notice(e.message)
  }finally{busy=false;$('refresh').disabled=false}
 }
@@ -282,7 +375,7 @@ $('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled||!draftRea
 if(!await reviewSample())return;
 if(prior&&!confirm(vendor+' · '+dgn+' is already saved at ₹'+prior.Rate+'. Save another sample?'))return;
 const sample={id:crypto.randomUUID(),Division:division,Section:section,Vendor:vendor,Brand:brand,Dept:dept,Category:dept,Design:dgn,category1:dgn,category2:brand,Rate:rate,sizes,colors,capturedAt:new Date().toISOString(),category5:selected('category5'),string_desc1:selected('stringdesc1'),string_desc4:selected('stringdesc4'),string_desc3:selected('stringdesc3')};const record={sample,photo,thumbnail:thumb,synced:false,backend:cfg.url};await saveRecord(record);clearDetails();notice('Sample saved locally');status();sync()}catch(e){notice(e.message)}finally{committing=false;$('form').inert=false;$('save').disabled=false}};
-async function sync(){if(verifyingQR||syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';try{localStorage.setItem('lastUpload',Date.now())}catch{}await store('samples',r.sample.id,r)}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
+async function sync(){if(verifyingQR||syncing||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;let uploaded=0,started=false;syncing=true;$('sync').disabled=true;try{for(const r of await all('samples')){if(r.synced)continue;if(r.backend&&r.backend!==cfg.url){r.error='Different backend — restore original connection';await store('samples',r.sample.id,r);continue}try{if(!started){started=true;notice('Syncing samples…')}let result=await api({action:'sample',sample:r.sample,photo:r.photo,thumbnail:r.thumbnail});if(result.id!==r.sample.id||result.rows!==r.sample.sizes.length*r.sample.colors.length)throw Error('Incomplete server confirmation');r.synced=true;r.error='';try{localStorage.setItem('lastUpload',Date.now())}catch{}await store('samples',r.sample.id,r);uploaded++}catch(e){r.error=e.message;await store('samples',r.sample.id,r);break}}}finally{if(uploaded)notice(uploaded+(uploaded===1?' sample uploaded':' samples uploaded'));syncing=false;$('sync').disabled=false;status();if(!$('library').hidden)renderSamples()}}
 $('sync').onclick=sync;window.addEventListener('online',sync);
 let selectedSamples=new Set(),libraryVersion=0,gridView=false;
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -425,10 +518,45 @@ function libraryOpen(pending=false,period=''){
  selectedSamples.clear();pageSize=30;go('library')
 }
 function detailPhoto(data){
- $('bigImage').src='data:image/jpeg;base64,'+data;
- $('bigImage').style.width='100%';$('photoDialog').showModal()
+ const img=$('bigImage'),dialog=$('photoDialog');
+ img.src='data:image/jpeg;base64,'+data;
+ dialog.showModal();
+ const fingers=new Map();
+ let zoom=1,x=0,y=0,last=null,drag=false;
+ function draw(){
+  const w=img.clientWidth,h=img.clientHeight;
+  const ratio=Math.min(w/(img.naturalWidth||w),h/(img.naturalHeight||h));
+  const bound=(v,m)=>Math.min(m,Math.max(-m,v));
+  x=bound(x,Math.max(0,(img.naturalWidth*ratio*zoom-w)/2));
+  y=bound(y,Math.max(0,(img.naturalHeight*ratio*zoom-h)/2));
+  img.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')';
+ }
+ function gesture(){
+  const [a,b=a]=fingers.values();
+  return a?{x:(a.x+b.x)/2-innerWidth/2,y:(a.y+b.y)/2-innerHeight/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:null;
+ }
+ img.onpointerdown=e=>{
+  if(!fingers.size)drag=false;
+  img.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});last=gesture();
+  if(fingers.size>1)drag=true;
+ };
+ img.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return;
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const now=gesture();
+  if(!drag&&Math.hypot(now.x-last.x,now.y-last.y)<4)return;
+  drag=true;
+  const next=Math.min(5,Math.max(1,zoom*now.d/last.d));
+  x=now.x+(x-last.x)*next/zoom;y=now.y+(y-last.y)*next/zoom;
+  zoom=next;last=now;draw();
+ };
+ img.onpointercancel=img.onpointerup=e=>{fingers.delete(e.pointerId);last=gesture()};
+ img.onclick=()=>{if(!drag){zoom=zoom===1?2.2:1;x=y=0;draw()}};
+ img.ondragstart=()=>false;
+ dialog.onclose=()=>{fingers.clear();img.removeAttribute('src');img.style.transform='';window.removeEventListener('resize',draw)};
+ window.addEventListener('resize',draw);draw();
 }
-$('bigImage').onclick=()=>{$('bigImage').style.width=$('bigImage').style.width==='100%'?'220%':'100%'};
 $('photoDone').onclick=()=>$('photoDialog').close();
 function showSample(r){
  const s=r.sample,body=$('detailBody');body.replaceChildren(el('h2',s.Design));
@@ -456,7 +584,7 @@ async function renderSamples(){
   let s=r.sample,a=el('article'),b=el('button'),check=el('input');
   check.type='checkbox';check.checked=selectedSamples.has(s.id);check.setAttribute('aria-label','Select '+s.Design);
   check.onchange=()=>{if(check.checked)selectedSamples.add(s.id);else selectedSamples.delete(s.id);selectionLabel()};
-  if(r.thumbnail||r.photo){const img=el('img');img.loading='lazy';img.alt=s.Design;img.src='data:image/jpeg;base64,'+(r.thumbnail||r.photo);b.append(img)}
+  if(r.thumbnail||r.photo){const img=el('img');img.loading='lazy';img.alt=s.Design;img.src='data:image/jpeg;base64,'+(r.thumbnail||r.photo);img.onclick=e=>{e.stopPropagation();detailPhoto(r.photo||r.thumbnail)};b.append(img)}
   const text=el('span');text.append(el('b',s.Design),el('small',[s.Vendor,s.Brand,s.Dept].filter(Boolean).join(' · ')),el('small','₹'+s.Rate+' · '+(r.synced?'Synced':'Pending')+' · '+dateKey(new Date(s.capturedAt))));
   b.append(text);b.onclick=()=>showSample(r);a.append(b,check);frag.append(a)
  }
@@ -648,7 +776,7 @@ function openFieldPicker(label,k){
  })
 }
 $('sizes').readOnly=true;$('sizes').onclick=()=>openPicker('Size',valuesFor('category4'),split($('sizes').value),true,true,v=>{$('sizes').value=v.join(', ');editDraft()});
-$('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>{$('colors').value=v.join(', ');editDraft()});
+$('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>{$('colors').value=v.join(', ');colourPreview();editDraft()});
 $('photoTile').onclick=()=>{if(photo){detailPhoto(photo);return}else $('photo').click()};$('removePhoto').onclick=()=>{if(photo&&confirm('Remove current photo?')){photoToken++;photo=thumb='';$('photo').value='';$('preview').hidden=true;editDraft()}};
 function paintFilters(){for(const k of ['code','category1','category2','mrp'])$('filter_'+k).textContent=barcodeFilters[k]||'Select / search'}
 let filterRequest=0,facetRows=null;
@@ -887,7 +1015,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>79){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.3.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>81){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.4.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -911,7 +1039,7 @@ const pairKey=(vendor,design)=>JSON.stringify([clean(vendor),clean(design)]);
 const todayRow=r=>new Date(r.sample.capturedAt).toDateString()===new Date().toDateString();
 const formKeys=[...fields,...detailFields].map(([,k])=>'f_'+k).concat(['dgn','sizes','colors','rate']);
 let draftTimer,historyTimer,historyRev=0,draftReady=false,changed=false,committing=false;
-function editDraft(){
+function editDraft(){colourPreview();
  if(!draftReady||committing)return;
  changed=true;clearTimeout(draftTimer);draftTimer=setTimeout(flushDraft,240);
 }
@@ -962,6 +1090,7 @@ async function previousPaid(v,d,rev){
 }
 let reference={};
 function updateDelta(){
+ $('compareAmount').textContent=Number.isFinite(reference.rate)?'₹'+reference.rate:'—';
  const price=$('rate').value,base=reference.rate;
  $('delta').textContent='';
  if(!price||!Number.isFinite(base))return;
@@ -1113,7 +1242,9 @@ $('exportPdf').onclick=async()=>{
 
 go("home");try{if(document.documentElement&&cfg.mode!=="Light")theme();updateLists()}catch(e){notice('Interface initialization: '+e.message)}
 if(typeof matchMedia==="function")welcome();
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});theme();vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});theme();vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();
+ const entry=new URLSearchParams(location.search).get('open');
+ if(entry==='sample'||entry==='scan'){history.replaceState(null,'',location.pathname);go(entry)}else go('home');sync();if(currentPage==='barcode')renderSearch();if(!busy&&master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
  checkDailyMaster();
  window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
  window.addEventListener('pageshow',checkDailyMaster);

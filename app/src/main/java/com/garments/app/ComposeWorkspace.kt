@@ -1645,9 +1645,9 @@ private fun sizeRank(x:String):Int{
         val wide=maxWidth>=580.dp&&available<380.dp
         val short=available<495.dp
         val tight=available<600.dp
-        val gap=when{available<410.dp->2.dp;short->4.dp;tight->5.dp;else->7.dp}
+        val gap=when{available<410.dp->2.dp;short->4.dp;tight->5.dp;else->6.dp}
         val grouped=available>=575.dp && !wide && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.2f
-        val cellHeight=if(grouped)((available.value-170f-(if(photo==null)0 else 55))/11f).coerceIn(36f,49f).dp else if(short)40.dp else 46.dp
+        val cellHeight=if(grouped)((available.value-232f-(if(photo==null)0 else 55))/11f).coerceIn(36f,49f).dp else if(short)40.dp else 46.dp
         val serif=androidx.compose.ui.text.font.FontFamily.Serif
         val active=ready&&!saving&&!cutting
         val fieldMap=remember{(fields+Field("Brand","category2",custom=true)).associateBy{it.key}}

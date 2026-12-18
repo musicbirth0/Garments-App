@@ -5,7 +5,19 @@ const detailFields=[['Style 1','category5'],['Style 2','stringdesc1'],['Neck','s
 const alias={division:['division','div','divisionname'],section:['section','sec','sectionname'],vendor:['vendor','vendorname','supplier','suppliername'],dept:['dept','department','product'],code:['barcode','itembarcode','itemcode']};
 const val=(r,k)=>{for(const x of alias[k]||[k])if(trim(r[x]))return trim(r[x]);return ''};
 const vendorHeaders=['vendorname','suppliername','vendornamefull','partyname','accountname','vendor','supplier','party','name'];
-function csvRows(text,vendors=false){const first=text.split(/\r?\n/).slice(0,20);const candidates=[',',';','\t','|'];let delimiter=',',best=-1;for(const line of first){if(vendors?!/vendor|supplier|party|name/i.test(line):!/barcode|item[ _-]*code/i.test(line))continue;for(const d of candidates){let n=line.split(d).length;if(n>best){best=n;delimiter=d}}}let rows=[],row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++}else quoted=!quoted}else if(!quoted&&c===delimiter){row.push(cell);cell=''}else if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell=''}else cell+=c}if(quoted)throw Error('Unclosed CSV quote');if(cell||row.length){row.push(cell);rows.push(row)}if(vendors){
+function csvRows(text,vendors=false){const first=text.split(/\r?\n/,20);const candidates=[',',';','\t','|'];let delimiter=',',best=-1;for(const line of first){if(vendors?!/vendor|supplier|party|name/i.test(line):!/barcode|item[ _-]*code/i.test(line))continue;for(const d of candidates){let n=line.split(d).length;if(n>best){best=n;delimiter=d}}}let rows=[],row=[],cell='',quoted=false,keysItem=null;
+const items=new Map();
+function consume(r){
+ if(vendors){rows.push(r);return}
+ if(!keysItem){
+  if(r.some(x=>['barcode','itembarcode','itemcode'].includes(norm(x))))keysItem=r.map(norm);
+  return
+ }
+ const o={};
+ for(let i=0;i<keysItem.length;i++)if(keysItem[i])o[keysItem[i]]=r[i]||'';
+ const code=val(o,'code');if(code){o.code=code;items.set(code,o)}
+}
+for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++}else quoted=!quoted}else if(!quoted&&c===delimiter){row.push(cell);cell=''}else if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))consume(row);row=[];cell=''}else cell+=c}if(quoted)throw Error('Unclosed CSV quote');if(cell||row.length){row.push(cell);consume(row)}if(vendors){
  const h=rows.findIndex(row=>row.some(k=>vendorHeaders.includes(norm(k))));
  if(h<0)throw Error('Vendor CSV needs a Vendor Name or Supplier Name column');
  const keys=rows[h].map(norm);
@@ -24,8 +36,9 @@ function csvRows(text,vendors=false){const first=text.split(/\r?\n/).slice(0,20)
  if(!names.size)throw Error('Vendor Master has no names');
  return {names:Array.from(names.values()).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})),records,blank}
 }
-let h=rows.findIndex(r=>r.some(x=>['barcode','itembarcode','itemcode'].includes(norm(x))));if(h<0)throw Error('CSV requires Barcode or Item Code');let keys=rows[h].map(norm),map=new Map;for(const r of rows.slice(h+1)){let o={};keys.forEach((k,i)=>{if(k)o[k]=r[i]||''});let code=val(o,'code');if(code){o.code=code;map.set(code,o)}}if(!map.size)throw Error('Master is empty');return Array.from(map.values())}
-function indexRows(rows){const g={divisions:new Set,sections:Object.create(null),vendor:Object.create(null),dept:Object.create(null),category2:Object.create(null),category4:Object.create(null),category5:Object.create(null),stringdesc1:Object.create(null),stringdesc4:Object.create(null),stringdesc3:Object.create(null)};const add=(o,k,v)=>{if(v)(o[k]||(o[k]=new Set)).add(v)};for(const r of rows){let d=val(r,'division'),s=val(r,'section'),v=val(r,'vendor'),p=val(r,'dept');if(d)g.divisions.add(d);add(g.sections,d,s);add(g.vendor,JSON.stringify([d,s]),v);add(g.dept,JSON.stringify([d,s]),p);for(const k of ['category2','category4'])add(g[k],v,val(r,k));for(const [,k] of detailFields)add(g[k],JSON.stringify([d,s,p]),val(r,k))}const sorted=set=>Array.from(set).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));g.divisions=sorted(g.divisions);for(const k of Object.keys(g))if(k!=='divisions')for(const x of Object.keys(g[k]))g[k][x]=sorted(g[k][x]);return g}
+if(!keysItem)throw Error('CSV requires Barcode or Item Code');
+if(!items.size)throw Error('Master is empty');return Array.from(items.values())}
+function indexRows(rows){const g={divisions:new Set,sections:Object.create(null),vendor:Object.create(null),dept:Object.create(null),category2:Object.create(null),category4:Object.create(null),category5:Object.create(null),stringdesc1:Object.create(null),stringdesc4:Object.create(null),stringdesc3:Object.create(null)};const add=(o,k,v)=>{if(v)(o[k]||(o[k]=new Set)).add(v)};for(const r of rows){let d=val(r,'division'),s=val(r,'section'),v=val(r,'vendor'),p=val(r,'dept');if(d)g.divisions.add(d);add(g.sections,d,s);add(g.vendor,JSON.stringify([d,s]),v);add(g.dept,JSON.stringify([d,s]),p);for(const k of ['category2','category4'])add(g[k],v,val(r,k));for(const [,k] of detailFields)add(g[k],JSON.stringify([d,s,p]),val(r,k))}const sorter=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});const sorted=set=>Array.from(set).sort(sorter.compare);g.divisions=sorted(g.divisions);for(const k of Object.keys(g))if(k!=='divisions')for(const x of Object.keys(g[k]))g[k][x]=sorted(g[k][x]);return g}
 
 self.onmessage=async e=>{
  try {

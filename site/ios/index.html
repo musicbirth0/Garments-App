@@ -632,6 +632,38 @@ body[data-screen=sample] #pageTitle::after,#entryGrid #duplicateLast{font-family
 #photoDialog[open]{width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;position:fixed;inset:0;padding:0;margin:0;background:#000;border:none;border-radius:0}
 #photoDialog #bigImage{display:block;width:100%;height:100%;object-fit:contain;touch-action:none;user-select:none;-webkit-touch-callout:none}
 #photoDialog #photoDone{position:absolute;z-index:1;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px}
+
+@container entry (min-height:575px){
+ #form:has(#preview:not([hidden])){--cell:clamp(35px,calc((100cqh - 260px)/11),48px);--gap:3px}
+ #form #entryGrid #details{display:grid}
+ #form #entryGrid #details button.field{min-height:max(41px,var(--cell))}
+}
+@container entry (max-height:495px){
+ #form{--gap:3px;--cell:39px}
+ #form #entryGrid h3{font-size:14px}
+ #form #entryGrid #pricing{gap:5px}
+ #form #entryGrid #pricing .rateRow label,#form #entryGrid #pricing .compareValue{padding:1px 4px;font-size:11px}
+}
+@container entry (min-width:550px) and (max-height:495px){
+ #form{--gap:2px;--cell:38px}
+ #form #entryGrid #pricing{grid-column:1/-1}
+}
+#form #entryGrid #details .field:nth-child(even) button{border-left:1px solid var(--field-edge)}
+#form #entryGrid #fields #b_category2{order:0}
+#form #entryGrid #fields #b_vendor{order:1}
+#form #entryGrid #fields #b_dept{order:2}
+#form #entryGrid :is(#fields,#details,.specCore,.rateRow){overflow:hidden}
+#form #entryGrid button.field span{line-height:20px}
+#form #entryGrid #details{border-top:0}
+#form #entryGrid .specCore{border-radius:14px 14px 0 0}
+#form #entryGrid :is(#fields,#details,.specCore,.rateRow)>*{min-width:0}
+#form #entryGrid #specGroup .specCore{border-radius:14px 14px 0 0}
+#form #entryGrid #specGroup #details{border-radius:0 0 14px 14px}
+#form #entryGrid #details>div:nth-child(even)>button{border-left:1px solid var(--field-edge)}
+#form #entryGrid :is(#fields,.specCore) :is(button,label){cursor:pointer}
+@container entry (max-height:574px){
+ #form #entryGrid .specCore #colors{background-image:none!important;padding-left:0!important}
+}
 </style><title>Cloth ‘O’ Fit — iOS</title></head><body><header><button id="back" class="headIcon" aria-label="Back home" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12 15 20"/></svg></button><div id="logo"><svg viewBox="0 0 46 30" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M18 8C18 0 30 1 27 9L23 13V15L44 27H2L23 15"/></svg></div><div class="headTitle"><h1 id="pageTitle">Cloth ‘O’ Fit</h1><small id="subtitle">GARMENT WORKSPACE</small></div><button id="bell" class="headIcon" aria-label="Notifications"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H19L17 13V9A5 5 0 0 0 7 9V13ZM10 20H14"/></svg></button><button data-go="scan" class="headIcon" id="openCamera" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></button><aside id="notifications" class="pearl" hidden><h3>Notifications</h3><p id="noticeSync">No recent updates</p><button data-go="library">View sample sync</button><button id="theme" class="headIcon" aria-label="Change theme">◐</button><button id="headerRefresh" class="headIcon" aria-label="Refresh master"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7A9 9 0 1 0 21 15M20 2V8H14"/></svg></button></aside></header><div class="settingsSearch"><input id="settingsFind" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></div><main><section id="home" class="screen"><div class="hero"><div><span id="salute">Welcome,</span> <span id="greeting">Your workspace</span><strong hidden id="clock"></strong><span id="today"></span><button id="onlineBadge" data-go="masters">Sync</button></div></div><div class="quickGrid"><button class="quick pearl" data-go="sample"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><strong id="createLabel">Create Sample</strong><small>Add new garment</small></button><button class="quick pearl" data-go="barcode"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><strong>Barcode Master</strong><small>View & manage</small></button><button class="quick pearl" data-go="scan"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><strong>Scan Barcode</strong><small>Quick scan</small></button><button class="quick pearl" data-go="masters"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><strong>Sync Data</strong><small>Drive & offline</small></button></div><div class="libraryLink" id="dailyCard"><div class="row"><strong>At a Glance</strong><select id="period" aria-label="Sample period"><option value="today">Today</option><option value="month">Month</option><option value="all">All time</option></select></div><span id="daily" hidden></span><span id="dailyStats" role="group"><button id="statSamples"><b id="countToday">—</b>Samples</button><button id="statVendors"><b id="countVendors">—</b>Vendors</button><button id="statPending"><b id="countPending">—</b>Pending</button></span><svg id="trend" viewBox="0 0 300 24" role="img" aria-label="Samples per day over the last seven days"></svg></div>
 <div class="recentHead"><button id="recentTitle" data-go="library"><span id="recentLabel">Recent Samples</span>›</button><button id="clearRecent" hidden><span aria-hidden="true">✦</span> Clear</button></div><div id="recentUndo" role="status" hidden>Recent list cleared<button id="undoRecent">Undo</button></div><div id="latest" aria-label="Recent samples"></div><span id="dailyDetail"></span>
 <div hidden><strong id="totalSamples"></strong><strong id="pending"></strong></div><button data-go="barcode" class="plain">Barcoded · <span id="masterStatus"></span></button><button class="libraryLink" data-go="library">Sample library <span>›</span></button></section><section id="sample" class="screen" hidden><form id="form"><div class="sampleCommands"><button type="button" id="photoTile" class="pearl" aria-label="Add optional garment photo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H8L10 4H14L16 7H21V20H3ZM12 16A4 4 0 1 0 12 8A4 4 0 1 0 12 16"/></svg><small>Photo</small><img id="preview" hidden alt="Selected garment"></button><button type="button" id="clear">Clear All</button><button id="save" type="submit">Save Sample</button></div><div class="tools"><button type="button" id="editPhoto">Edit</button><button type="button" id="quickWhite">White</button><button type="button" id="quickBlack">Black</button><button type="button" id="removePhoto">Remove</button></div><input id="photo" type="file" accept="image/*" hidden><div id="entryGrid">
@@ -656,7 +688,7 @@ body[data-screen=sample] #pageTitle::after,#entryGrid #duplicateLast{font-family
 </div>
 <div data-option="connection settings google drive url backend deployment private access key apps script account"><details id="connectionEdit"><summary class="pref">Connection settings<small>Deployment URL and access key</small></summary><div><p id="connection"></p><label>Apps Script deployment URL<input id="url" type="url" autocomplete="off" spellcheck="false"></label><label>Private access key<input id="key" type="password" autocomplete="off" spellcheck="false"></label><button id="connect">Save connection</button><p>Use only your authorized setup credentials. Credentials stay in this browser.</p></div></details></div><p id="qrHelp" role="status">Scan the QR from a trusted phone to connect and load your master data.</p></div>
 <div data-group="appearance"><h3>Appearance</h3><label data-option="theme light dark adaptive automatic mode colour color" class="pref modeChoice">Theme<select id="mode"><option>Light</option><option>Dark</option><option>Adaptive</option></select></label></div>
-<div data-group="about"><h3>About</h3><button class="pref" data-option="about check for updates version install" id="checkWebUpdate">Check for updates<small>Cloth O Fit · 4.4.0</small></button><div class="appCredit" data-option="made with care by rohit mj developer author credits">Made with care by Rohit MJ</div></div>
+<div data-group="about"><h3>About</h3><button class="pref" data-option="about check for updates version install" id="checkWebUpdate">Check for updates<small>Cloth O Fit · 4.4.1</small></button><div class="appCredit" data-option="made with care by rohit mj developer author credits">Made with care by Rohit MJ</div></div>
 <p id="settingsEmpty" hidden role="status">No matching settings</p></div></section></main><dialog id="reviewSample" aria-labelledby="reviewHeading"><h2 id="reviewHeading">Save sample?</h2><b>Basic Details</b><div id="reviewDetails"></div><form method="dialog"><button id="reviewEdit" value="edit" autofocus>✕ Edit</button><button id="reviewSave" value="save">✓ Save</button></form></dialog><dialog id="sampleDialog"><button id="detailDone">Close</button><div id="detailBody"></div><button id="copyRow">Duplicate sample</button></dialog><dialog id="photoDialog"><button id="photoDone">Close</button><img alt="Garment" id="bigImage"></dialog><nav id="ribbon"><button data-go="home" aria-label="Home"><span class="navIcon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg></span><span>Home</span></button><button data-go="sample" aria-label="Create"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><span>Create</span></button><button data-go="scan" aria-label="Scan"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><span>Scan</span></button><button data-go="barcode" aria-label="Barcode"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><span>Barcode</span></button><button data-go="settings" aria-label="Settings"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></span><span>Settings</span></button></nav><div id="picker" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="row"><h2 id="pickerTitle"></h2><button type="button" id="facetClear" hidden>Clear</button><button id="pickerClose" class="secondary">Close</button></div><input id="pickerQuery" type="search" aria-label="Search options" placeholder="Search" autocomplete="off"><div id="pickerAdd"></div><p id="pickerCount"></p><div id="pickerList"></div><button id="pickerApply" hidden>Apply</button></div></div><div id="notice" role="status" aria-live="polite"></div><script src="qrcode.js"></script><script src="jsQR.js"></script><script>'use strict';
 const $=id=>document.getElementById(id), cfg={url:'',key:'',name:'',mode:'Light'};
 let db,master=[],groups={},photo='',thumb='',busy=false,syncing=false,pageSize=30,searchToken=0,photoToken=0,masterMeta=null;
@@ -812,15 +844,22 @@ else if(k==='category2'||k==='category4')arr=groups[k]?.[vendor]||[];
 else arr=groups[k]?.[JSON.stringify([div,sec,dept])]||[];
 return arr}
 function options(k,target,query=''){const a=valuesFor(k),q=query.toLowerCase();const frag=document.createDocumentFragment();let n=0;for(const x of a){if(!q||x.toLowerCase().includes(q)){const o=el('option');o.value=x;frag.append(o);if(++n>=200)break}}$(target).replaceChildren(frag)}
-function updateLists(){for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);if(selected(k))b.classList.remove('missing');b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select';$('colors').placeholder='Select'}
+function colourPreview(){
+ const input=$('colors'),palette={navy:'#16294a',cream:'#fff5d6',maroon:'#800000',beige:'#ddc9a8'};
+ if(!input?.style)return;
+ const dots=String(input.value||"").toLowerCase().split(',').map(x=>x.trim()).filter(x=>/^[a-z]+$/.test(x)&&Object.prototype.hasOwnProperty.call(palette,x)||/^(white|black|red|green|grey|pink|blue|orange|yellow|purple|brown)$/.test(x)).slice(0,2);
+ input.style.backgroundImage=dots.map((x,i)=>'radial-gradient(circle at '+(9+i*17)+'px 50%, '+(palette[x]||x)+' 5px, #ba9b71 6px, transparent 7px)').join(',')||'none';
+ input.style.paddingLeft=dots.length?dots.length*17+2+'px':'';
+}
+function updateLists(){colourPreview();for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);if(selected(k))b.classList.remove('missing');b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select';$('colors').placeholder='Select'}
 function applyField(k,x){editDraft();$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists();queueHistory()}
-function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
+function clearDetails(){reference={};$('compareAmount').textContent='—';clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
 $('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';forgetDraft();clearDetails();updateLists()};
 
 async function importBlob(blob,meta,kind='item',backend=cfg.url){
  if(!blob.size)throw Error('Master file is empty');
  $('progress').textContent='Importing CSV…';
- const worker=new Worker('./master-worker.js?v=6');
+ const worker=new Worker('./master-worker.js?v=7');
  try{
  const result=await new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>reject(Error('Master indexing timed out')),240000);
@@ -829,6 +868,7 @@ async function importBlob(blob,meta,kind='item',backend=cfg.url){
   worker.postMessage(kind==='vendor'?{kind,blob}:blob);
  });
  $('progress').textContent='Saving offline master…';
+ worker.terminate();
  if(backend!==cfg.url)throw Error('Connection changed during import');
  if(kind==='vendor'){
   const data={names:result.names,records:result.records,blank:result.blank,meta,backend};
@@ -849,7 +889,7 @@ async function importBlob(blob,meta,kind='item',backend=cfg.url){
 }
 let lastMasterCheck=0,nextMasterRetry=0,masterFailures=0;
 function checkDailyMaster(){
- if(!db||busy||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;
+ if(!db||!draftReady||verifyingQR||busy||!navigator.onLine||!validConfig(cfg.url,cfg.key))return;
  const now=Date.now(),today=new Date(now).setHours(0,0,0,0);
  if(now<nextMasterRetry||(master.length&&lastMasterCheck>=today&&lastMasterCheck<=now))return;
  return refreshMaster(false)
@@ -858,31 +898,109 @@ async function masterChecked(){
  lastMasterCheck=Date.now();nextMasterRetry=masterFailures=0;
  await store('settings','masterCheckDay',lastMasterCheck).catch(()=>{})
 }
-async function fetchMasterFile(kind,m,backend){
- if(!m?.id||!Number.isSafeInteger(m.size)||m.size<=0||!m.modified)throw Error('Master file unavailable');
+// Isolate staging data from the usable masters. The key never contains the access key.
+const stageKey=(kind,version,offset)=>['master-part',kind,version,offset];
+function stageParts(kind,version,remove=false){
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction('master','readwrite'),s=t.objectStore('master'),offsets=new Set();
+  const range=IDBKeyRange.bound(['master-part',kind],['master-part',kind,[]]);
+  const req=s.openKeyCursor(range);
+  req.onsuccess=()=>{
+   const cursor=req.result;if(!cursor)return;
+   const key=cursor.key;
+   if(remove?key[2]===version:key[2]!==version)s.delete(key);
+   else if(!remove)offsets.add(key[3]);
+   cursor.continue();
+  };
+  t.oncomplete=()=>resolve(offsets);t.onabort=()=>reject(t.error);
+ });
+}
+async function fetchMasterFile(kind,m,backend,session={}){
+ const size=Number(m?.size);
+ if(!m?.id||!Number.isSafeInteger(size)||size<=0||!m.modified)throw Error('Master file unavailable');
  const cached=kind==='vendor'?vendorMaster?.meta:masterMeta;
- const populated=kind==='vendor'?vendorMaster?.backend===backend&&vendorMaster?.names.length:master.length&&groups.divisions?.length;
- if(populated&&cached?.id===m.id&&cached?.modified===m.modified&&cached?.size===m.size)return;
- if(m.size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB); use smaller CSV');
- let chunks=[],offset=0,block=262144;
- // V10 supports larger range requests; V9 remains a compatible fallback.
- try{const info=await api({action:'web_master_info'});if(info.chunkSize===2097152)block=info.chunkSize}catch(e){}
- 
- while(offset<m.size){
- $('progress').textContent='Downloading '+kind+' master · '+Math.floor(offset/m.size*100)+'% · '+(offset/1048576).toFixed(1)+' / '+(m.size/1048576).toFixed(1)+' MB';
- if(backend!==cfg.url)throw Error('Connection changed');
- let r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:block});
- if((r.kind&&r.kind!==kind)||(r.id&&r.id!==m.id)||r.offset!==offset||r.next<=offset||r.next>m.size||r.size!==m.size)throw Error('Invalid master response');
- const decoded=atob(r.data),bytes=new Uint8Array(decoded.length);
- for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);
- if(bytes.length!==r.next-offset)throw Error('Incomplete download chunk');
- chunks.push(bytes);offset=r.next;
+ const populated=kind==='vendor'?vendorMaster?.backend===backend&&vendorMaster?.names.length:master.length&&groups.divisions?.length&&(!cached?.backend||cached.backend===backend);
+ if(populated&&cached?.id===m.id&&String(cached.modified)===String(m.modified)&&Number(cached.size)===size)return;
+ if(size>80*1024*1024)throw Error('Master exceeds web edition limit (80 MB)');
+ const version=JSON.stringify([backend,m.id,String(m.modified),size]);
+ const partKey=offset=>stageKey(kind,version,offset);
+ const saved=await stageParts(kind,version);
+ const ensureCurrent=()=>{if(cfg.url!==backend)throw Error('Connection changed')};
+ // Retain the original range size across retries, even if capability discovery fails.
+ let block=saved.has(-1)?await get('master',partKey(-1)):0;
+ if(!Number.isSafeInteger(block)||block<1||block>2097152){
+  if(!session.block){
+   session.block=262144;
+   try{const n=Number((await api({action:'web_master_info'})).chunkSize);
+    if(Number.isSafeInteger(n)&&n>=65536)session.block=Math.min(2097152,n)
+   }catch(_){}
+  }
+  block=session.block;
+  await store('master',partKey(-1),block);
  }
- 
- const blob=new Blob(chunks);chunks=[];
- if(blob.size!==m.size)throw Error('Incomplete master download');
-
- await importBlob(blob,m,kind,backend)
+ let done=0,stop=null,work=0;
+ const missing=[];
+ for(let n=0;n<size;n+=block){
+  if(saved.has(n))done+=Math.min(block,size-n);else missing.push(n)
+ }
+ const report=action=>{
+  const amount=Math.floor(done*100/size)+'% · '+(done/1048576).toFixed(1)+' / '+(size/1048576).toFixed(1)+' MB';
+  $('progress').textContent=kind+' master · '+action+' · '+amount;
+ };
+ report(done?'Resuming':'Downloading');
+ async function download(start){
+  const end=Math.min(start+block,size),bytes=new Uint8Array(end-start);
+  let offset=start;
+  while(offset<end){
+   ensureCurrent();
+   if(!navigator.onLine)throw Error('Offline');
+   let r;
+   for(let attempt=0;;attempt++){
+    try{
+     r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:end-offset});
+     break
+    }catch(e){
+     if(!navigator.onLine||attempt>=2||/401|403|unauthor|invalid key|changed/i.test(e.message))throw e;
+     report('Retrying interrupted part');
+     await new Promise(resolve=>setTimeout(resolve,750*2**attempt));
+     ensureCurrent();
+    }
+   }
+   ensureCurrent();
+   const next=Number(r.next);
+   if((r.kind&&r.kind!==kind)||(r.id&&r.id!==m.id)||(r.modified!=null&&String(r.modified)!==String(m.modified))||
+      Number(r.offset)!==offset||!Number.isSafeInteger(next)||next<=offset||next>end||Number(r.size)!==size)throw Error('Master changed or range invalid');
+   const decoded=atob(r.data);
+   if(decoded.length!==next-offset)throw Error('Incomplete download chunk');
+   for(let i=0;i<decoded.length;i++)bytes[offset-start+i]=decoded.charCodeAt(i);
+   offset=next;
+  }
+  await store('master',partKey(start),bytes);
+  done+=bytes.length;report('Downloading');
+ }
+ async function lane(){
+  while(!stop&&work<missing.length){
+   const start=missing[work++];
+   try{await download(start)}catch(e){stop=e}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(3,missing.length)},lane));
+ if(stop)throw Error(stop.message+' · '+Math.floor(done*100/size)+'% saved for resume');
+ ensureCurrent();report('Preparing');
+ // Read in file order regardless of the order in which requests completed.
+ const parts=[];
+ for(let n=0;n<size;n+=block){
+  const bytes=await get('master',partKey(n));
+  if(!bytes||bytes.byteLength!==Math.min(block,size-n)){
+   await stageParts(kind,version,true);throw Error('Damaged local download. Retry refresh')
+  }
+  parts.push(new Blob([bytes]))
+ }
+ const blob=new Blob(parts);
+ if(blob.size!==size)throw Error('Incomplete master download');
+ ensureCurrent();
+ await importBlob(blob,{...m,size,backend},kind,backend);
+ await stageParts(kind,version,true).catch(()=>{});
 }
 async function refreshMaster(manual=true,verified=null){
  if(busy)return;
@@ -894,9 +1012,9 @@ async function refreshMaster(manual=true,verified=null){
  try{
   $('progress').textContent='Checking both master files…';
   const files=verified||(await api({action:'masters'})).masters;
-  const errors=[];
+  const errors=[],session={};
   for(const kind of ['vendor','item']){
-   try{await fetchMasterFile(kind,files?.[kind],backend)}
+   try{await fetchMasterFile(kind,files?.[kind],backend,session)}
    catch(e){errors.push((kind==='vendor'?'Vendor':'Item')+' Master · '+e.message)}
   }
   if(errors.length)throw Error(errors.join(' / '));
@@ -904,8 +1022,10 @@ async function refreshMaster(manual=true,verified=null){
   $('progress').textContent='Ready · '+master.length.toLocaleString()+' items · '+vendorMaster.names.length.toLocaleString()+' vendor names';
   if(manual)notice('Both masters are up to date')
  }catch(e){
-  $('progress').textContent=e.message+' · Cached records remain available.';
-  nextMasterRetry=Date.now()+Math.min(3600000,60000*2**Math.min(masterFailures++,6));
+  $('progress').textContent=(e.name==='QuotaExceededError'?'Insufficient device storage':e.message)+(master.length?' · Cached records remain available.':' · Retry with Refresh when online.');
+  const wait=Math.min(900000,10000*2**Math.min(masterFailures++,7));
+  nextMasterRetry=Date.now()+wait;
+  if(navigator.onLine)setTimeout(checkDailyMaster,wait+50);
   if(manual)notice(e.message)
  }finally{busy=false;$('refresh').disabled=false}
 }
@@ -1347,7 +1467,7 @@ function openFieldPicker(label,k){
  })
 }
 $('sizes').readOnly=true;$('sizes').onclick=()=>openPicker('Size',valuesFor('category4'),split($('sizes').value),true,true,v=>{$('sizes').value=v.join(', ');editDraft()});
-$('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>{$('colors').value=v.join(', ');editDraft()});
+$('colors').readOnly=true;$('colors').onclick=()=>openPicker('Colour',['Black','White','Blue','Red','Green','Grey','Pink','Yellow','Beige','Brown','Navy','Maroon','Orange','Purple','Cream','Multicolour'],split($('colors').value),true,true,v=>{$('colors').value=v.join(', ');colourPreview();editDraft()});
 $('photoTile').onclick=()=>{if(photo){detailPhoto(photo);return}else $('photo').click()};$('removePhoto').onclick=()=>{if(photo&&confirm('Remove current photo?')){photoToken++;photo=thumb='';$('photo').value='';$('preview').hidden=true;editDraft()}};
 function paintFilters(){for(const k of ['code','category1','category2','mrp'])$('filter_'+k).textContent=barcodeFilters[k]||'Select / search'}
 let filterRequest=0,facetRows=null;
@@ -1586,7 +1706,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>80){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.4.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>81){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.4.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -1610,7 +1730,7 @@ const pairKey=(vendor,design)=>JSON.stringify([clean(vendor),clean(design)]);
 const todayRow=r=>new Date(r.sample.capturedAt).toDateString()===new Date().toDateString();
 const formKeys=[...fields,...detailFields].map(([,k])=>'f_'+k).concat(['dgn','sizes','colors','rate']);
 let draftTimer,historyTimer,historyRev=0,draftReady=false,changed=false,committing=false;
-function editDraft(){
+function editDraft(){colourPreview();
  if(!draftReady||committing)return;
  changed=true;clearTimeout(draftTimer);draftTimer=setTimeout(flushDraft,240);
 }
@@ -1815,7 +1935,7 @@ go("home");try{if(document.documentElement&&cfg.mode!=="Light")theme();updateLis
 if(typeof matchMedia==="function")welcome();
 (async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});theme();vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();
  const entry=new URLSearchParams(location.search).get('open');
- if(entry==='sample'||entry==='scan'){history.replaceState(null,'',location.pathname);go(entry)}else go('home');sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
+ if(entry==='sample'||entry==='scan'){history.replaceState(null,'',location.pathname);go(entry)}else go('home');sync();if(currentPage==='barcode')renderSearch();if(!busy&&master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
  checkDailyMaster();
  window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
  window.addEventListener('pageshow',checkDailyMaster);
