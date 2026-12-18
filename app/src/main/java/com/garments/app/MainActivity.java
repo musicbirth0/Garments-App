@@ -73,9 +73,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         light=resolveTheme(themeMode());
         applySystemBars();
         show("Home");
+        if(b==null) openShortcut(getIntent());
         warmVendorOptions();
         refreshMasters(false);
         refreshTimer.postDelayed(refreshTick,15*60*1000L);
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        openShortcut(intent);
+    }
+    private void openShortcut(Intent intent){
+        String action=intent.getAction();
+        if("com.garments.app.CREATE".equals(action))navigate("New Sample");
+        if("com.garments.app.SCAN".equals(action))navigate("Scan");
     }
     public String userName(){return sources.getString("user_display_name","");}
     public boolean saveUserName(String raw){String n=raw.trim();if(n.isEmpty()||n.length()>80)return false;sources.edit().putString("user_display_name",n).apply();return true;}
@@ -1213,6 +1223,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         }catch(Exception e){if(firstError.isEmpty())firstError=e.getMessage()==null?"Photo preparation failed":e.getMessage();pos++;}
                     }
                     if(batch.length()==0)continue;
+                    if(uploaded==0)toast("Syncing samples…");
                     sampleUploadStatus="Syncing "+batch.length()+" sample"+(batch.length()==1?"":"s")+" · "+remaining+" pending";
                     try{
                         JSONArray results=null;
@@ -1243,6 +1254,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 if(count>0)sources.edit().putLong("lastUploaded",System.currentTimeMillis()).apply();
                 if(error.isEmpty()){uploadFailures=0;sampleUploadStatus="All samples synced"+(count>0?" · "+count+" uploaded":"");}
                 else{sampleUploadStatus=left+" pending · "+error;uploadFailures=Math.min(6,uploadFailures+1);refreshTimer.postDelayed(retryUpload,Math.min(300000L,10000L*(1L<<uploadFailures)));}
+                if(count>0)toast(count+(count==1?" sample uploaded":" samples uploaded")+(left>0?" · "+left+" pending":""));
                 if(syncAgain&&error.isEmpty()){syncAgain=false;syncSamples();}
             });
         });

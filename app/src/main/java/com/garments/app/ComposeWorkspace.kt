@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
@@ -55,6 +56,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -252,12 +254,18 @@ private val LocalLight=compositionLocalOf{false}
 }
 @OptIn(ExperimentalMaterial3Api::class,androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun Workspace(a:MainActivity,page:String,light:Boolean,revision:Int,sync:androidx.compose.runtime.State<SyncState>,ribbon:Boolean,notices:kotlinx.coroutines.flow.Flow<String>){
-    val snackbar=remember{SnackbarHostState()}
+    var island by remember{mutableStateOf("")}
     val homeMetrics=remember(a){mutableStateOf<Map<String,String>>(emptyMap())}
     val pageScroll=remember{mutableMapOf<String,androidx.compose.foundation.ScrollState>()}
     val libraryScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
     val barcodeScroll=remember{androidx.compose.foundation.lazy.LazyListState()}
-    LaunchedEffect(notices){notices.collectLatest{message->snackbar.currentSnackbarData?.dismiss();snackbar.showSnackbar(message,duration=SnackbarDuration.Short)}}
+    LaunchedEffect(notices){
+        notices.collectLatest{message->
+            island=message
+            kotlinx.coroutines.delay(if(message.length>55)5500L else 2600L)
+            island=""
+        }
+    }
     var displayName by remember{mutableStateOf(a.userName())}
     var editName by remember{mutableStateOf(false)}
 
@@ -269,6 +277,19 @@ private val LocalLight=compositionLocalOf{false}
     LaunchedEffect(a){
         withFrameNanos { }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+            runCatching {
+                val manager=a.getSystemService(android.content.pm.ShortcutManager::class.java)
+                val routes=listOf("CREATE" to "Create Sample","SCAN" to "Scan Barcode")
+                if(manager!=null && manager.dynamicShortcuts.map{it.id}.toSet()!=routes.map{it.first}.toSet()){
+                    manager.setDynamicShortcuts(routes.map{(id,label)->
+                        val target=android.content.Intent(a,MainActivity::class.java).setAction("com.garments.app."+id)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        android.content.pm.ShortcutInfo.Builder(a,id).setShortLabel(label)
+                            .setIcon(android.graphics.drawable.Icon.createWithResource(a,if(id=="CREATE")android.R.drawable.ic_input_add else android.R.drawable.ic_menu_camera))
+                            .setIntent(target).build()
+                    })
+                }
+            }.onFailure{android.util.Log.w("ClothOFit","Launcher shortcuts unavailable",it)}
             val retired=a.getSharedPreferences("atelier_atmosphere",0)
             if(retired.all.isNotEmpty())retired.edit().clear().apply()
             val legacy=a.getSharedPreferences("studio_seasons",0)
@@ -288,7 +309,6 @@ private val LocalLight=compositionLocalOf{false}
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.backPage()}
             BackgroundPlate(light,page=="Home")
             Scaffold(
-                snackbarHost={SnackbarHost(snackbar){data->Snackbar(snackbarData=data,containerColor=if(data.visuals.message.contains("Sample saved"))Color(0xFF246747) else if(light)Color(0xFF40332A)else Pearl,contentColor=if(light||data.visuals.message.contains("Sample saved"))Color.White else BubbleInk,shape=RoundedCornerShape(14.dp))}},
                 topBar={Column{
                     val main=page=="Home"||page=="More"
                     if(page=="New Sample")SampleHeader{a.backPage()}
@@ -345,6 +365,22 @@ private val LocalLight=compositionLocalOf{false}
                             when(page){"Home"->Dashboard(a,displayName,homeMetrics);"Masters"->Masters(a);"Notifications"->Notifications(a);"Connection"->Connection(a);else->Dashboard(a,displayName,homeMetrics)}
                         }
                     }
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(visible=island.isNotBlank(),
+                modifier=Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top=6.dp,start=14.dp,end=14.dp),
+                enter=androidx.compose.animation.fadeIn(tween(110))+androidx.compose.animation.scaleIn(tween(110),initialScale=.96f),
+                exit=androidx.compose.animation.fadeOut(tween(110))){
+                val message=rememberUpdatedState(island)
+                var last by remember{mutableStateOf(island)}
+                if(message.value.isNotBlank())SideEffect{last=message.value}
+                Row(Modifier.widthIn(max=390.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF191716))
+                    .border(1.dp,Color(0xFF635447),RoundedCornerShape(26.dp)).clickable{island=""}.padding(horizontal=18.dp,vertical=11.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.size(8.dp).background(if(island.contains("saved")||island.contains("uploaded"))Color(0xFF80D7A5)else Color(0xFFFFD694),CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Text(island.ifBlank{last},color=Color.White,fontSize=14.sp,lineHeight=18.sp,
+                        modifier=Modifier.semantics{liveRegion=androidx.compose.ui.semantics.LiveRegionMode.Polite})
                 }
             }
         }
@@ -605,8 +641,8 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         Row(Modifier.align(Alignment.CenterStart).fillMaxWidth(.67f),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=back){Icon(Icons.Default.ArrowBack,"Back",tint=studioInk())}
             Column{
-                Text("Create Sample",color=studioInk(),fontSize=if(screen.screenWidthDp<365)17.sp else 19.sp,fontWeight=FontWeight.Bold)
-                if(height>=55)Text("Add a new garment sample",color=studioInk(),fontSize=11.sp,lineHeight=14.sp)
+                Text("Create Sample",fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,color=studioInk(),fontSize=if(screen.screenWidthDp<365)17.sp else 19.sp,fontWeight=FontWeight.Bold)
+                if(height>=55)Text("Fast Entry",color=studioInk(),fontSize=11.sp,lineHeight=14.sp)
             }
         }
     }
@@ -1004,7 +1040,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
                     Box(Modifier.weight(1f).height(90.dp).clickable(enabled=visible&&!clearing){a.openLibrary("All","",metrics["recentId$i"].orEmpty())}.graphicsLayer{
                         alpha=1f-(sweep.value*2f-i*.5f).coerceIn(0f,1f)
                     }.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)),contentAlignment=Alignment.Center){
-                        if(visible&&photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize())
+                        if(visible&&photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize(),false)
                         else if(visible&&design!=null)Column(horizontalAlignment=Alignment.CenterHorizontally){
                             StudioMark(0,25);Text(design,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=12.sp)
                         }
@@ -1319,10 +1355,17 @@ private val studioSettings=listOf(
     LaunchedEffect(Unit){while(true){status=a.sampleSyncStatus();kotlinx.coroutines.delay(1000)}}
     Text(status,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
 }
-@Composable private fun LibraryPhoto(a:MainActivity,path:String,frame:Modifier=Modifier.size(76.dp)){
+@Composable private fun LibraryPhoto(a:MainActivity,path:String,frame:Modifier=Modifier.size(76.dp),enlarge:Boolean=true){
     val bitmap by produceState<Bitmap?>(null,path){value=if(path.isBlank())null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){a.libraryThumbnail(path)}}
     val image=remember(bitmap){bitmap?.asImageBitmap()}
-    if(image!=null)Image(image,"Sample photo",frame.clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
+    var open by remember(path){mutableStateOf(false)}
+    if(open){
+        val full by produceState<Bitmap?>(null,path){
+            value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){android.graphics.BitmapFactory.decodeFile(path)}
+        }
+        (full?:bitmap)?.let{PhotoViewer(it){open=false}}
+    }
+    if(image!=null)Image(image,"Sample photo",frame.clip(RoundedCornerShape(12.dp)).then(if(enlarge)Modifier.clickable(onClickLabel="Enlarge photo"){open=true}else Modifier),contentScale=ContentScale.Crop)
     else Box(Modifier.size(76.dp).background(Color(0xFFCACFDB),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
 }
 @Composable private fun PhotoViewer(bitmap:Bitmap,onClose:()->Unit){
@@ -1330,10 +1373,15 @@ private val studioSettings=listOf(
         var zoom by remember{mutableStateOf(1f)}
         var pan by remember{mutableStateOf(Offset.Zero)}
         Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(bitmap){
-            detectTransformGestures{_,move,scale,_->
-                zoom=(zoom*scale).coerceIn(1f,5f)
-                val x=size.width*(zoom-1)/2;val y=size.height*(zoom-1)/2
-                pan=Offset((pan.x+move.x).coerceIn(-x,x),(pan.y+move.y).coerceIn(-y,y))
+            val fit=minOf(size.width.toFloat()/bitmap.width,size.height.toFloat()/bitmap.height)
+            detectTransformGestures{center,move,scale,_->
+                val next=(zoom*scale).coerceIn(1f,5f)
+                val pivot=center-Offset(size.width/2f,size.height/2f)
+                val shift=pivot+(pan-pivot)*(next/zoom)+move
+                val x=maxOf(0f,(bitmap.width*fit*next-size.width)/2)
+                val y=maxOf(0f,(bitmap.height*fit*next-size.height)/2)
+                pan=Offset(shift.x.coerceIn(-x,x),shift.y.coerceIn(-y,y))
+                zoom=next
             }
         }){
             Image(bitmap.asImageBitmap(),"Full size photo",Modifier.fillMaxSize().graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=pan.x;translationY=pan.y},contentScale=ContentScale.Fit)
@@ -1598,7 +1646,9 @@ private fun sizeRank(x:String):Int{
         val short=available<495.dp
         val tight=available<600.dp
         val gap=when{available<410.dp->2.dp;short->4.dp;tight->5.dp;else->7.dp}
-        val cellHeight=if(tight)48.dp else 56.dp
+        val grouped=available>=575.dp && !wide && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.2f
+        val cellHeight=if(grouped)((available.value-170f-(if(photo==null)0 else 55))/11f).coerceIn(36f,49f).dp else if(short)40.dp else 46.dp
+        val serif=androidx.compose.ui.text.font.FontFamily.Serif
         val active=ready&&!saving&&!cutting
         val fieldMap=remember{(fields+Field("Brand","category2",custom=true)).associateBy{it.key}}
         Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal=10.dp,vertical=gap),verticalArrangement=Arrangement.spacedBy(gap)){
@@ -1650,45 +1700,66 @@ private fun sizeRank(x:String):Int{
             }
         }
         @Composable fun inputs(vararg row:String){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap)){
-                for(k in row)key(k){
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){
+                for((index,k) in row.withIndex())key(k){
+                    if(index>0)Box(Modifier.width(1.dp).fillMaxHeight().background(fieldEdge().copy(alpha=.45f)))
                     val anchor=anchors[k]
-                    val cell=Modifier.weight(1f).heightIn(min=cellHeight).then(if(anchor==null)Modifier else Modifier.bringIntoViewRequester(anchor))
                     val issue=k in invalid
-                    val tint=if(issue)MaterialTheme.colorScheme.error else brass()
-                    when(k){
-                        "rate","category1"->{
-                            val rateField=k=="rate"
-                            val label=if(rateField)"Rate (₹) *" else "DGN No. *"
-                            val interaction=remember{MutableInteractionSource()}
-                            val focused=interaction.collectIsFocusedAsState()
-                            androidx.compose.foundation.text.BasicTextField(
-                                value=if(rateField)price else values[k].orEmpty(),onValueChange={if(rateField)price=it else values[k]=it},
-                                enabled=active,singleLine=true,interactionSource=interaction,
-                                keyboardOptions=KeyboardOptions(keyboardType=if(rateField)KeyboardType.Decimal else KeyboardType.Text,imeAction=androidx.compose.ui.text.input.ImeAction.Done),
-                                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={focus.clearFocus()}),
-                                textStyle=MaterialTheme.typography.bodyMedium.copy(color=studioInk()),
-                                cursorBrush=androidx.compose.ui.graphics.SolidColor(brass()),
-                                modifier=cell.semantics{contentDescription=label}.background(sampleSurface(),FieldShape)
-                                    .border(if(issue||focused.value)BorderStroke(2.dp,tint)else sampleBorder(),FieldShape),
-                                decorationBox={input->Column(Modifier.padding(horizontal=if(tight)8.dp else 12.dp,vertical=4.dp),verticalArrangement=Arrangement.Center){
-                                    Text(label,color=tint,fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold)
-                                    Box{if((if(rateField)price else values[k].orEmpty()).isEmpty()&&!focused.value)Text(if(rateField)"0.00" else "Enter",fontSize=14.sp,lineHeight=20.sp,color=studioInk().copy(alpha=.65f));input()}
-                                }})
-                        }
-                        else->{
-                            val f=fieldMap.getValue(k)
-                            val shown=when(k){"category4"->sizes.joinToString(", ");"string_desc5"->colours.joinToString(", ");else->values[k].orEmpty()}
-                            ChoiceField(f.title+if(k in required)" *" else "",shown,cell,
-                                enabled=enabled(f),invalid=issue,compact=tight||row.size>2){focus.clearFocus();picker=f}
+                    val cell=Modifier.weight(1f).heightIn(min=cellHeight).then(if(anchor==null)Modifier else Modifier.bringIntoViewRequester(anchor))
+                        .then(if(issue)Modifier.border(1.dp,MaterialTheme.colorScheme.error)else Modifier)
+                    val inline=row.size==1 && k!="rate"
+                    val rateField=k=="rate"
+                    val f=fieldMap[k]
+                    val label=when(k){"rate"->"Rate (₹)";"category1"->"DGN No.";else->f!!.title}
+                    val tint=if(issue)MaterialTheme.colorScheme.error else studioInk()
+                    val pad=if(short)6.dp else 11.dp
+                    if(rateField||k=="category1"){
+                        androidx.compose.foundation.text.BasicTextField(
+                            value=if(rateField)price else values[k].orEmpty(),onValueChange={if(rateField)price=it else values[k]=it},
+                            enabled=active,singleLine=true,
+                            keyboardOptions=KeyboardOptions(keyboardType=if(rateField)KeyboardType.Decimal else KeyboardType.Text,imeAction=androidx.compose.ui.text.input.ImeAction.Done),
+                            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={focus.clearFocus()}),
+                            textStyle=MaterialTheme.typography.bodyMedium.copy(color=studioInk(),textAlign=if(inline)TextAlign.End else TextAlign.Start),
+                            cursorBrush=androidx.compose.ui.graphics.SolidColor(brass()),
+                            modifier=cell.semantics{contentDescription=label}.padding(horizontal=pad),
+                            decorationBox={input->
+                                if(inline)Row(verticalAlignment=Alignment.CenterVertically){
+                                    Text(label,color=tint,fontSize=14.sp);Spacer(Modifier.width(8.dp))
+                                    Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd){if(values[k].isNullOrBlank())Text("Enter",color=tint.copy(alpha=.6f),fontSize=14.sp);input()}
+                                }else Column(verticalArrangement=Arrangement.Center){
+                                    Text(label,color=tint,fontSize=12.sp,lineHeight=15.sp)
+                                    Box{if(rateField&&price.isEmpty())Text("0.00",color=tint.copy(alpha=.6f),fontSize=14.sp,lineHeight=18.sp);input()}
+                                }
+                            })
+                    }else if(f!=null){
+                        val shown=when(k){"category4"->sizes.joinToString(", ");"string_desc5"->colours.joinToString(", ");else->values[k].orEmpty()}
+                        val ink=if(enabled(f))tint else tint.copy(alpha=.55f)
+                        Row(cell.clickable(enabled=enabled(f)){focus.clearFocus();picker=f}.padding(horizontal=pad),verticalAlignment=Alignment.CenterVertically){
+                            if(inline){
+                                Text(label,color=ink,fontSize=14.sp)
+                                Spacer(Modifier.width(9.dp))
+                                if(k=="string_desc5")colours.take(2).forEach{v->
+                                    val swatch=runCatching{android.graphics.Color.parseColor(v)}.getOrNull()
+                                    if(swatch!=null)Box(Modifier.padding(end=4.dp).size(13.dp).background(Color(swatch),CircleShape).border(1.dp,ink,CircleShape))
+                                }
+                                Text(shown.ifBlank{"Select"},Modifier.weight(1f),textAlign=TextAlign.End,color=if(shown.isBlank())ink.copy(alpha=.62f)else ink,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp)
+                            }else Column(Modifier.weight(1f)){
+                                Text(label,fontSize=12.sp,lineHeight=15.sp,color=ink,maxLines=1)
+                                Text(shown.ifBlank{"Select"},fontSize=13.sp,lineHeight=17.sp,color=if(shown.isBlank())ink.copy(alpha=.62f)else ink,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            }
+                            if(row.size<4)Text(" ›",fontSize=17.sp,color=brass())
                         }
                     }
                 }
             }
         }
+        @Composable fun panel(content:@Composable ColumnScope.()->Unit){
+            Column(Modifier.fillMaxWidth().clip(FieldShape).background(sampleSurface().copy(alpha=.86f)).border(sampleBorder(),FieldShape),content=content)
+        }
+        @Composable fun line(){Box(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(1.dp).background(fieldEdge().copy(alpha=.45f)))}
         @Composable fun heading(label:String,duplicateAction:Boolean=false){
             Row(Modifier.fillMaxWidth().heightIn(min=if(short)18.dp else 24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Text(label,fontSize=if(short)13.sp else 15.sp,lineHeight=17.sp,fontWeight=FontWeight.Bold,color=studioInk())
+                Text(label,fontFamily=serif,fontSize=if(short)15.sp else 18.sp,lineHeight=17.sp,fontWeight=FontWeight.Bold,color=studioInk())
                 Box(Modifier.weight(1f).height(1.dp).background(brass().copy(alpha=.32f)))
                 if(duplicateAction)Text("Duplicate previous",color=brass(),fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold,
                     modifier=Modifier.clickable(enabled=active){focus.clearFocus();a.latestSample{if(it.isEmpty())ComposeWorkspace.notice(a,"No previous sample")else duplicate=it}}.padding(vertical=if(short)1.dp else 5.dp))
@@ -1696,32 +1767,42 @@ private fun sizeRank(x:String):Int{
         }
         @Composable fun basic(){
             heading("Basic Details",true)
-            inputs("division","section","category2")
-            inputs("vendor","dept")
+            panel{
+                if(grouped){
+                    inputs("division");line();inputs("section");line();inputs("category2");line();inputs("vendor");line();inputs("dept")
+                }else{inputs("division","section","category2");line();inputs("vendor","dept")}
+            }
         }
         @Composable fun specifications(){
             heading("Specifications")
-            inputs("category1","category4","string_desc5")
-            if(short)inputs("category5","string_desc1","string_desc4","string_desc3")
-            else{
-                inputs("category5","string_desc1")
-                inputs("string_desc4","string_desc3")
+            panel{
+                if(grouped){inputs("category1");line();inputs("category4");line();inputs("string_desc5")}
+                else inputs("category1","category4","string_desc5")
+                line()
+                if(short)inputs("category5","string_desc1","string_desc4","string_desc3")
+                else{inputs("category5","string_desc1");line();inputs("string_desc4","string_desc3")}
             }
         }
         if(wide)Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(gap)){basic()}
             Column(Modifier.weight(1.1f),verticalArrangement=Arrangement.spacedBy(gap)){specifications()}
         }else{basic();specifications()}
-        if(short)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            Text("Pricing",color=studioInk(),fontWeight=FontWeight.Bold,fontSize=14.sp)
-            Column(Modifier.weight(1f)){inputs("rate")}
-        }else{heading("Pricing");inputs("rate")}
+        heading("Pricing")
+        panel{
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){inputs("rate")}
+                Column(Modifier.weight(1f).padding(horizontal=10.dp)){
+                    Text("Comparison rate",fontSize=12.sp,lineHeight=15.sp,color=studioInk())
+                    Text(history["paid"]?.toDoubleOrNull()?.let{"₹"+history["paid"]}?:"—",fontSize=15.sp,lineHeight=18.sp,color=studioInk())
+                }
+            }
+        }
         if(history.containsKey("quote"))Text("Already sampled · "+history["date"]+" · ₹"+history["quote"],color=brass(),fontSize=12.sp)
             if(vendor.isNotBlank()&&design.isNotBlank()){
                 val paid=history["paid"]?.toDoubleOrNull()
                 val amount=price.toDoubleOrNull()
                 if(paid!=null){
-                    Text("Comparison rate · ₹"+history["paid"]+" ("+history["source"]+")",fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=15.sp)
+                    Text("Source · "+history["source"],fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=15.sp)
                     if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "",fontSize=12.sp,lineHeight=15.sp)
                 }
             }
