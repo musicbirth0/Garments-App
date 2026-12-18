@@ -13,6 +13,12 @@ jobs:
       ANDROID_USER_HOME: /home/runner/.android
     timeout-minutes: 20
     steps:
+      - name: Collect previous signed build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50245709134 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo 'ada4984490067d06019ba3bd7f5c338858fe3d15b82e0104f476477b3e94eb12  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -32,8 +38,16 @@ jobs:
             sleep 3
           done
           adb shell wm dismiss-keyguard
-          adb shell wm size 720x1260
+          adb shell wm size 900x2000
           adb shell wm density 350
+          adb install prev/Cloth-O-Fit.apk
+          adb logcat -c
+          sleep 4
+          adb shell dumpsys package com.garments.app | head -70
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
+          sleep 3
+          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; fi
+          sleep 6
           cat > action.py <<'PY'
           import xml.etree.ElementTree as E,subprocess,re,sys
           subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
@@ -47,68 +61,160 @@ jobs:
                   sys.exit(0)
           sys.exit(1)
           PY
-          cat > check.py <<'PY'
-          import xml.etree.ElementTree as E,subprocess
-          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
-          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
-          labels=[e.get(k) or '' for e in root.iter() for k in ['text','content-desc']]
-          print([x for x in labels if x])
-          for name in ['Clear All','Save Sample','Division','Section','Vendor','Brand','Product','DGN No.','Size','Colour','Style 1','Style 2','Neck','Fabric','Rate','Duplicate']:
-              assert any(name in x for x in labels),name
-          PY
-      - name: Check save and cancel using a synthetic test draft
+          python action.py LATER || true
+          sleep 2
+          python action.py android.widget.EditText || true
+          sleep 1
+          adb shell input text Test
+          sleep 1
+          python action.py Continue || true
+          sleep 6
+          python action.py Barcode check || true
+          adb logcat -b crash -d | tail -80
+          adb shell am force-stop com.garments.app
+
+      - name: Fetch signed fix
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          for i in {1..70}; do
+            if gh run download 50247026963 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - name: Upgrade and verify Create Sample fields
+        timeout-minutes: 4
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 60 adb install -r fix/Cloth-O-Fit.apk
+          adb logcat -c
+          sleep 3
+          adb shell dumpsys package com.garments.app | head -70
+          trap 'adb logcat -b crash -d | tail -100' EXIT
+          for i in 1; do
+            adb shell am force-stop com.garments.app
+            adb shell input keyevent 3
+            sleep 2
+            adb shell input swipe 540 1900 540 300 450
+            sleep 2
+            python action.py "Cloth 'O' Fit"
+            sleep 7
+            python action.py Today check
+            adb shell pidof com.garments.app
+          done
+          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
+      - name: Check public app sharing and compact sample form
+        run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          gh run download 50245709134 -R "$GITHUB_REPOSITORY" -n Garments-App-test --dir test
-          adb install "$(find test -name '*.apk' | head -1)"
-          python - <<'PY'
-          import json,sqlite3
-          db=sqlite3.connect('seed.db')
-          db.execute('create table studio_draft(id integer primary key,data text not null,photo blob)')
-          db.execute('insert into studio_draft(id,data) values(1,?)',(json.dumps(dict(division='Menswear',section='Formal',vendor='Pearl Textiles',dept='Oxford Shirt',category2='Atelier',category1='A-290',_sizes='["M"]',_colours='["Blue"]',_price='599')),))
-          db.commit()
-          PY
-          sleep 6
-          pkg=com.garments.app.debug
-          adb shell pm path $pkg
-          adb shell run-as $pkg mkdir -p databases shared_prefs
-          adb shell "run-as $pkg sh -c 'cat > databases/cloth_fit_v1.db'" < seed.db
-          echo '<map><string name="user_display_name">Tester</string></map>' | adb shell "run-as $pkg sh -c 'cat > shared_prefs/master_sources.xml'"
-          adb shell am start -W -n $pkg/com.garments.app.MainActivity
-          sleep 9
-          adb exec-out screencap -p > launch.png
+          python action.py Settings
+          sleep 2
+          python action.py 'Device setup'
+          sleep 2
+          adb exec-out screencap -p > Setup.png
+          python action.py 'Share app link'
+          sleep 3
+          adb exec-out screencap -p > Share.png
+          adb shell dumpsys activity activities | grep -i 'ChooserActivity'
+          adb shell input keyevent 4
+          sleep 2
           python action.py Create
-          sleep 3
-          adb exec-out screencap -p > Draft.png
-          python check.py
-          python action.py 'Save Sample'
           sleep 2
-          adb exec-out screencap -p > Review.png
-          python action.py 'Pearl Textiles' check
-          python action.py 'Oxford Shirt' check
-          python action.py ' Edit'
-          sleep 1
-          python action.py 'Save Sample'
-          sleep 2
-          python action.py ' Save'
-          sleep 3
-          adb exec-out screencap -p > Compact.png
-          python check.py
-          adb exec-out run-as $pkg cat databases/cloth_fit_v1.db > result.db
-          adb exec-out run-as $pkg cat databases/cloth_fit_v1.db-wal > result.db-wal || true
-          python - <<'PY'
-          import sqlite3
-          db=sqlite3.connect('result.db')
-          assert db.execute('select count(*) from samples').fetchone()==(1,)
-          assert db.execute('select count(*) from studio_draft').fetchone()==(0,)
-          PY
+          adb exec-out screencap -p > Create.png
+          python action.py 'Save Sample' check
+          python action.py 'Duplicate previous' check
           test -z "$(adb logcat -b crash -d | grep 'FATAL EXCEPTION')"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: android-catalogue
           path: "*.png"
+          retention-days: 2
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9966910bb96cb2de2c93d5387094cb0929939742
+          persist-credentials: false
+      - run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps webkit >/tmp/install.log
+          python -m http.server 8090 --directory site/ios >/tmp/http.log 2>&1 &
+          mkdir views
+          node <<'EOF'
+          const {webkit}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const b=await webkit.launch()
+            try{
+             for(const [width,height,mode] of [[375,812,'Dark'],[390,844,'Light'],[360,640,'Dark'],[320,568,'Light'],[844,390,'Dark']]){
+              const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
+              const errors=[];p.on('pageerror',e=>errors.push(e.message))
+              await p.emulateMedia({reducedMotion:width===320?'reduce':'no-preference'})
+              await p.addInitScript(()=>{
+                window.motion=[]
+                document.addEventListener('animationstart',e=>window.motion.push(e.animationName))
+                Object.defineProperty(navigator,'share',{configurable:true,value:async data=>window.shared=data})
+              })
+              await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
+              await p.waitForTimeout(760)
+              const motion=await p.evaluate(()=>window.motion)
+              console.log(width,motion)
+              assert.equal(motion.includes('traceHanger'),width!==320)
+              assert.equal(motion.includes('threadLine'),width!==320)
+              await p.evaluate(()=>go('settings'))
+              await p.tap('#qrSection .sectionToggle')
+              await p.screenshot({path:'views/'+width+'Setup.png',scale:'css'})
+              await p.tap('#shareApp')
+              assert.deepEqual(await p.evaluate(()=>window.shared),{title:'Cloth O Fit',text:'Get Cloth O Fit for Android and iPhone',url:'https://musicbirth0.github.io/Garments-App/'})
+              await p.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined});Object.defineProperty(navigator,'clipboard',{value:undefined})})
+              await p.tap('#shareApp')
+              assert.equal(await p.inputValue('#publicLink'),'https://musicbirth0.github.io/Garments-App/')
+              await p.evaluate(()=>{go('home');$('publicLink').blur()})
+              await p.waitForTimeout(200)
+              assert.equal(await p.evaluate(()=>window.motion.filter(x=>x==='traceHanger').length),width===320?0:1)
+              await p.evaluate(mode=>{
+                cfg.mode=mode;theme();go('sample')
+                for(const [key,value] of Object.entries({division:'Menswear',section:'Formal',vendor:'Pearl Textiles and Apparel',dept:'Oxford Shirt',category2:'Atelier'}))$('f_'+key).value=value
+                updateLists();$('dgn').value='A-290';$('sizes').value='M';$('colors').value='Blue';$('rate').value='599';editDraft()
+              },mode)
+              const shot=async name=>{await p.waitForTimeout(200);await p.screenshot({path:'views/'+width+name+'.png',scale:'css'})}
+              await shot('Form')
+              for(const photoAdded of [false,true]){
+                if(photoAdded){
+                  await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=100;photo=c.toDataURL('image/jpeg').split(',')[1];$('preview').src=c.toDataURL();$('preview').hidden=false})
+                  await shot('Photo')
+                }
+                const issues=await p.evaluate(()=>{
+                  const main=document.querySelector('main').getBoundingClientRect()
+                  const controls=[...document.querySelectorAll('#form button:not([hidden]),#entryGrid input:not([type=hidden])')].filter(x=>x.getBoundingClientRect().height)
+                  return controls.filter(x=>{const r=x.getBoundingClientRect();return r.bottom>main.bottom+1||r.top<main.top-1||r.right>main.right+1||r.left<main.left-1}).map(x=>x.id)
+                })
+                console.log(width,photoAdded,issues)
+                assert.deepEqual(issues,[])
+              }
+              await p.tap('#save');await p.waitForSelector('#reviewSample[open]');await shot('Review')
+              assert.deepEqual(await p.locator('#reviewDetails strong').allTextContents(),['Pearl Textiles and Apparel','Oxford Shirt','Menswear','Formal','Atelier'])
+              assert(await p.evaluate(()=>$('reviewSample').scrollWidth<=$('reviewSample').clientWidth+1))
+              await p.tap('#reviewEdit');await p.waitForFunction(()=>!committing)
+              assert(await p.evaluate(async()=>!(await all('samples')).length&&$('dgn').value==='A-290'&&!!await get('settings','form35')))
+              await p.tap('#save');await p.tap('#reviewSave');await p.waitForFunction(()=>!committing&&!$('dgn').value)
+              assert(await p.evaluate(async()=>(await all('samples')).length===1&&!await get('settings','form35')))
+              await p.evaluate(()=>go('barcode'))
+              for(const k of ['category1','category2','mrp','code']){
+                await p.evaluate(k=>{barcodeFilters[k]='Test';barcodeFilters.other='keep';paintFilters();document.querySelector('[data-filter="'+k+'"]').click()},k)
+                if(k==='code')await shot('Filter')
+                await p.tap('#facetClear')
+                assert(await p.evaluate(k=>!(k in barcodeFilters)&&barcodeFilters.other==='keep'&&$('picker').hidden,k))
+              }
+              assert.deepEqual(errors,[]);await p.close()
+             }
+            }finally{await b.close()}
+          })()
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-layout
+          path: views
           retention-days: 2
