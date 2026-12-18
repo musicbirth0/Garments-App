@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 50002928015 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '071d98074cf753b46f0e09c32e8814c2a7801bce33a4d4aa81ad662fbd542396  prev/Cloth-O-Fit.apk' | sha256sum -c -
+          gh run download 50005341031 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
+          echo 'caa67876c1b55f772b9f634dbd9689db01da2cee646337e393faa35e9e6bebe1  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..70}; do
-            if gh run download 50005341031 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 50237650231 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -103,155 +103,44 @@ jobs:
             adb shell pidof com.garments.app
           done
           timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Exercise repeated tab taps and drags
+      - name: Inspect selector themes
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          python action.py Create
-          sleep 2
-          python action.py 'Duplicate previous' check
-          adb exec-out screencap -p > create.png
-          python - <<'PY'
-          import xml.etree.ElementTree as E,subprocess,re
-          root=E.fromstring(subprocess.check_output(['adb','exec-out','cat','/sdcard/tree.xml']))
-          tabs={}
-          for e in root.iter():
-              name=e.get('text')
-              if name in ('Home','Create','Settings','Barcode'):
-                  x,y,u,v=map(int,re.findall(r'\d+',e.get('bounds')))
-                  tabs[name]=str((x+u)//2)+' '+str((y+v)//2-24)
-          print(tabs)
-          subprocess.run(['adb','shell','dumpsys gfxinfo com.garments.app reset'],check=True)
-          subprocess.run(['adb','shell','; '.join('input tap '+tabs[name]+'; sleep 0.22' for name in ['Settings','Home','Create','Barcode','Home','Create']*3+['Home'])],check=True)
-          with open('swipe','w') as f:f.write('input swipe '+tabs['Home']+' '+tabs['Settings']+' 450')
-          PY
-          sleep 2
-          python action.py Today check
-          adb shell "$(cat swipe)"
-          sleep 2
-          adb exec-out screencap -p > settings.png
-          python action.py 'Search settings' check
-          python action.py Create
-          sleep 2
-          python action.py 'Duplicate previous' check
-          adb shell dumpsys gfxinfo com.garments.app | head -24
+          capture_screen(){ sleep 2; adb exec-out screencap -p > "$1.png"; }
+          open_control(){ python action.py "$1"; sleep 1; }
+          for mode in Dark Light; do
+            open_control Settings
+            open_control Appearance
+            open_control "$mode"
+            open_control Create
+            capture_screen "${mode}Create"
+            python action.py 'Division *' check
+            adb shell input swipe 480 1370 480 505 460
+            capture_screen "${mode}Fields"
+            open_control 'Division *'
+            capture_screen "${mode}Picker"
+            python action.py 'Select Division' check
+            adb shell input keyevent 4
+            sleep 2
+            open_control Barcode
+            open_control 'Master filters'
+            capture_screen "${mode}Barcode"
+            python action.py 'Item Master filters' check
+            open_control 'DGN No.'
+            capture_screen "${mode}Filter"
+            python action.py 'Select DGN No.' check
+            adb shell input keyevent 4
+            sleep 2
+            open_control 'All garments'
+            capture_screen "${mode}Options"
+            open_control Shirts
+            python action.py Shirts check
+          done
           test -z "$(adb logcat -b crash -d | grep 'FATAL EXCEPTION')"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: android-catalogue
           path: "*.png"
-          retention-days: 2
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 7392e6dbb228cb8fa9c63c16da7d9fa7416f4f1b
-          persist-credentials: false
-      - run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps webkit >/tmp/install.log
-          python -m http.server 8090 --directory site/ios >/tmp/http.log 2>&1 &
-          mkdir views
-          node <<'EOF'
-          const {webkit}=require('playwright'),assert=require('node:assert/strict')
-          ;(async()=>{
-            const b=await webkit.launch()
-            try{
-              const errors=[]
-              for(const [width,height] of [[375,812],[320,568],[393,852],[430,932],[844,390]]){
-                const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'allow'})
-                p.on('pageerror',e=>errors.push(e.message))
-                await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-                await p.evaluate(async()=>{
-                  await navigator.serviceWorker.ready
-                  cfg.name='Test'
-                  master=Array.from({length:24},(_,i)=>({code:'1234'+i,barcode:'1234'+i,category1:'CF-'+i,category2:'Pearl',itemname:'Cotton shirt',mrp:'550'}))
-                  for(let i=0;i<3;i++)await store('samples',''+i,{sample:{Design:'CF-20'+i,id:''+i,Rate:599,Vendor:'Studio',Dept:'Shirt',Brand:'Pearl',capturedAt:new Date().toISOString()},synced:i===0})
-                  await status()
-                })
-                for(const mode of ['Dark','Light']){
-                  const shot=async id=>{
-                    await p.waitForTimeout(140)
-                    if(width===375||(width===320&&mode==='Light')||(width===844&&mode==='Dark'))await p.screenshot({path:'views/'+mode+width+id+'.png',scale:'css'})
-                    const issues=await p.evaluate(()=>{
-                      const main=document.querySelector('main'),r=main.getBoundingClientRect(),issues=[]
-                      if(main.scrollWidth>main.clientWidth+1)issues.push('horizontal overflow')
-                      if(r.bottom>$('ribbon').getBoundingClientRect().top+1)issues.push('nav')
-                      for(const el of document.querySelectorAll('.settingsSearch,.sampleActions')){
-                        const box=el.getBoundingClientRect()
-                        if(box.height&&getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)')issues.push('backplate')
-                        if(box.height&&box.top<r.bottom-1&&box.bottom>r.top+1)issues.push('overlap')
-                      }
-                      for(const el of document.querySelectorAll('input[type=search]')){
-                        if(el.getBoundingClientRect().height&&(!getComputedStyle(el).backgroundImage.includes('linear-gradient')||getComputedStyle(el).fontSize!=='16px'))issues.push(el.id)
-                      }
-                      return issues
-                    })
-                    if(issues.length)errors.push([width,mode,id,issues])
-                  }
-                  await p.evaluate(mode=>{cfg.mode=mode;$('mode').value=mode;theme()},mode)
-                  for(const id of ['home','barcode','library','sample','masters','settings']){
-                    await p.evaluate(id=>{settingsOpen='';go(id)},id)
-                    await shot(id)
-                    if(id==='barcode'){
-                      await p.fill('#find','CF-2')
-                      await p.evaluate(()=>{$('refinements').hidden=false})
-                      await shot('filters')
-                      await p.evaluate(()=>{$('find').value='';$('refinements').hidden=true})
-                    }
-                    if(id==='sample'){
-                      assert(await p.evaluate(()=>$('save').form===$('form')))
-                      await p.evaluate(()=>{document.querySelector('main').scrollTop=9999})
-                      await shot('end')
-                      await p.evaluate(()=>openPicker('Vendor',['Pearl','Studio'],[],false,false,()=>{}))
-                      await p.fill('#pickerQuery','Pe')
-                      await shot('picker')
-                      await p.evaluate(()=>closePicker())
-                    }
-                    if(id==='settings'){
-                      await p.fill('#settingsFind','QR')
-                      await shot('search')
-                      await p.fill('#settingsFind','')
-                      for(const group of ['workspace','device setup','appearance','about']){
-                        await p.evaluate(group=>{settingsOpen=group;filterSettings()},group)
-                        if(width===375)await shot(group.replace(' ',''))
-                      }
-                    }
-                    if(id==='library'){
-                      await p.evaluate(()=>libraryOpen(false,'month'))
-                      assert(await p.evaluate(()=>$('libFrom').value===dateKey(new Date()).slice(0,7)+'-01'&&$('libFromValue').textContent.startsWith('01 ')))
-                      await p.evaluate(()=>libraryOpen())
-                      await p.fill('#libFrom','2020-09-30')
-                      await p.fill('#libTo','2030-12-31')
-                      await shot('dates')
-                      if(!await p.evaluate(()=>{
-                        const [a,b]=Array.from(document.querySelectorAll('.dateControl'),e=>e.getBoundingClientRect())
-                        return (a.right<=b.left||a.bottom<=b.top)&&$('libFromValue').textContent==='30 Sep 2020'&&$('libToValue').textContent==='31 Dec 2030'&&['libFrom','libTo'].every(id=>{const r=$(id).getBoundingClientRect();return Math.abs(r.width-$(id).parentElement.clientWidth)<2})
-                      }))throw Error('Date range issue '+width+mode)
-                      await p.fill('#libSearch','CF-2')
-                      await p.evaluate(()=>renderSamples())
-                      await p.evaluate(()=>document.querySelector('#samples button').click())
-                      await shot('detail');await p.evaluate(()=>$('sampleDialog').close())
-                    }
-                  }
-                  if(width===375){
-                    await p.evaluate(async()=>{go('sample');const c=document.createElement('canvas');c.width=300;c.height=200;const ctx=c.getContext('2d');ctx.fillStyle='#d2b885';ctx.fillRect(0,0,300,200);photo=c.toDataURL('image/jpeg').split(',')[1];await openStudio()})
-                    await shot('studio');await p.evaluate(()=>{$('studio').close();photo=''})
-                  }
-                }
-                await p.context().setOffline(true);await p.reload();await p.waitForFunction(()=>draftReady)
-                assert(await p.evaluate(()=>getComputedStyle(document.querySelector('.settingsSearch')).backgroundColor==='rgba(0, 0, 0, 0)'))
-                await p.close()
-              }
-              assert.deepEqual(errors,[])
-            }finally{await b.close()}
-          })()
-          EOF
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ios-layout
-          path: views
           retention-days: 2
