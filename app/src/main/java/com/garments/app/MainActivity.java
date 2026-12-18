@@ -231,7 +231,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public String updateMessage(){return availableUpdate==null?"No newer published update detected.":"Update available: "+availableUpdate.name+" — "+availableUpdate.notes;}
     public void installAvailableUpdate(){if(availableUpdate!=null)downloadUpdate(availableUpdate);}
     private static final String DOWNLOAD_PAGE="https://musicbirth0.github.io/Garments-App/";
-    private void shareDownload(){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,"Download Cloth O Fit for Android: "+DOWNLOAD_PAGE);startActivity(Intent.createChooser(i,"Share app download"));}
+    public void shareDownload(){
+        Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT,"Cloth O Fit")
+            .putExtra(Intent.EXTRA_TEXT,"Get Cloth O Fit for Android and iPhone\n"+DOWNLOAD_PAGE);
+        try{startActivity(Intent.createChooser(share,"Share app link"));}
+        catch(ActivityNotFoundException e){
+            new AlertDialog.Builder(this).setTitle("Share app link").setMessage(DOWNLOAD_PAGE)
+                .setPositiveButton("Copy link",(d,w)->{
+                    ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("Cloth O Fit",DOWNLOAD_PAGE));toast("App link copied");}
+                }).setNegativeButton("Cancel",null).show();
+        }
+    }
 
     public void action(String name){
         switch(name){
@@ -1063,7 +1075,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         ImageView image=new ImageView(this);image.setImageBitmap(bmp);image.setAdjustViewBounds(true);
                         image.setMaxHeight((int)(getResources().getDisplayMetrics().heightPixels*.56));
                         image.setBackgroundColor(Color.WHITE);image.setPadding(dp(8),dp(8),dp(8),dp(8));
-                        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scan in Settings → Device setup").setView(image).setNeutralButton("Share APK link",(x,y)->shareDownload()).setPositiveButton("Close",null).create();
+                        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Scan in Settings → Device setup").setView(image).setNeutralButton("Share app link",(x,y)->shareDownload()).setPositiveButton("Close",null).create();
                         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
                     });
                 }catch(Exception e){runOnUiThread(()->toast("Unable to verify QR. Check your saved connection."));}

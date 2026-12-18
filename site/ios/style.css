@@ -76,13 +76,12 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 #results summary img{border-radius:11px;width:63px;height:63px}#results summary b,#results summary small{display:block;font-size:14px;margin:3px 0}
 #results summary small{font-size:12px}#results summary span{min-width:0;overflow-wrap:anywhere}
 #results summary em{margin-left:auto;font-size:11px;font-style:normal}dd,dt{overflow-wrap:anywhere;font-size:13px}dt{font-weight:650;margin-top:5px}
-.overlay,#startup{position:fixed;inset:0;z-index:9;background:#100b0766;display:grid;align-items:end}
+.overlay{position:fixed;inset:0;z-index:9;background:#100b0766;display:grid;align-items:end}
 .sheet{border-radius:24px 24px 0 0;padding:17px 16px calc(16px + env(safe-area-inset-bottom));background:var(--panel);max-height:90dvh;overflow:auto}
 #pickerList{max-height:45dvh;overflow:auto;overscroll-behavior:contain}
 #pickerList button{display:flex;justify-content:space-between;width:100%;background:none;border-bottom:1px solid var(--edge);border-radius:0;text-align:left}
 #pickerApply{width:100%;margin-top:7px}
 #notice{position:fixed;display:none;bottom:95px;left:50%;transform:translateX(-50%);background:#24211f;color:white;border-radius:15px;z-index:20;padding:12px 15px;min-width:240px}
-#startup{place-content:center;text-align:center;background:var(--bg)}.fabric{display:grid;font-size:24px}.fabric span{font-size:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 #logo svg{width:100%;height:100%}
@@ -262,7 +261,6 @@ button,summary{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
 #latest button span{padding:0 6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #latest img{min-width:0;min-height:0}
 #notice{width:min(360px,calc(100% - 32px));min-width:0;bottom:calc(85px + var(--foot));max-height:45dvh;overflow:auto}
-#startup{grid-template-columns:minmax(0,1fr);padding:20px}
 body[data-screen=sample] main{scroll-padding-bottom:82px}
 #fields,.filterGrid{align-items:start}
 #fields button span,.field span,.filter span{white-space:normal;overflow:visible;line-height:1.32;position:relative;min-height:43px;padding:11px 24px 10px 10px;overflow-wrap:anywhere}
@@ -388,7 +386,7 @@ body>header{padding-top:calc(7px + var(--status-inset))}
 }
 #ribbon button:nth-child(3) .navIcon{margin-top:0}
 #ribbon button{min-width:0}
-.overlay,#startup{inset:var(--visible-top,0px) 0 auto;height:var(--visible-height,100dvh);padding-top:calc(env(safe-area-inset-top,0px) + 6px);grid-template-rows:minmax(0,1fr)}
+.overlay{inset:var(--visible-top,0px) 0 auto;height:var(--visible-height,100dvh);padding-top:calc(env(safe-area-inset-top,0px) + 6px);grid-template-rows:minmax(0,1fr)}
 .overlay .sheet{max-height:100%;min-height:0;overscroll-behavior:contain}
 #picker .sheet{display:flex;flex-direction:column;gap:5px}
 #picker .sheet>*{flex:none;margin-block:0}
@@ -534,4 +532,12 @@ body[data-screen=sample] main{container:entry / size;padding-bottom:0}
  #form:has(#preview:not([hidden])) .sampleCommands{width:48%;float:left}
  #form:has(#preview:not([hidden])) .tools{width:51%;margin-left:auto}
  #entryGrid{clear:both}
+}
+#publicLink{width:100%;font-size:16px}
+@media(prefers-reduced-motion:no-preference){
+ .threadLaunch #logo path{stroke-dasharray:140;animation:traceHanger 264ms linear both}
+ .threadLaunch[data-screen=home] #pageTitle{position:relative;width:max-content;max-width:100%;overflow:visible}
+ .threadLaunch[data-screen=home] #pageTitle::after{content:"";position:absolute;inset:auto 0 -4px;height:2px;background:repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 7px);pointer-events:none;animation:threadLine 396ms 154ms linear both}
+ @keyframes traceHanger{from{stroke-dashoffset:140}to{stroke-dashoffset:0}}
+ @keyframes threadLine{0%{clip-path:inset(0 100% 0 0);opacity:1}70%{clip-path:inset(0);opacity:1}100%{clip-path:inset(0);opacity:0}}
 }

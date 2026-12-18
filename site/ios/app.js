@@ -61,7 +61,7 @@ let settingsOpen='';
 for(const group of document.querySelectorAll('#settings [data-group]')){
  const h=group.querySelector('h3'),button=el('button',h.textContent);
  button.type='button';button.className='sectionToggle';button.setAttribute('aria-expanded','false');
- button.append(el('small',({'workspace':'Profile, samples & sync','device setup':'Setup QR & connection','appearance':'Light, dark & adaptive','about':'Version & updates'})[group.dataset.group]));
+ button.append(el('small',({'workspace':'Profile, samples & sync','device setup':'Share app, setup QR & connection','appearance':'Light, dark & adaptive','about':'Version & updates'})[group.dataset.group]));
  h.replaceChildren(button);
  button.onclick=()=>{
   settingsOpen=settingsOpen===group.dataset.group?'':group.dataset.group;
@@ -526,6 +526,16 @@ function drawSetup(canvas,config){
  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(code.isDark(y,x))c.fillRect((x+4)*step,(y+4)*step,step,step);
  if(jsQR(c.getImageData(0,0,w,w).data,w,w,{inversionAttempts:'dontInvert'})?.data!==raw)throw Error();
 }
+const publicAppLink='https://musicbirth0.github.io/Garments-App/';
+$('shareApp').onclick=async()=>{
+ const fallback=$('publicLink');fallback.hidden=true;
+ if(navigator.share){
+  try{await navigator.share({title:'Cloth O Fit',text:'Get Cloth O Fit for Android and iPhone',url:publicAppLink});return}
+  catch(e){if(e.name==='AbortError')return}
+ }
+ try{await navigator.clipboard.writeText(publicAppLink);notice('App link copied')}
+ catch{fallback.value=publicAppLink;fallback.hidden=false;fallback.focus();fallback.select()}
+};
 $('qrShow').onclick=()=>{
  stopSetup();
  if(!validConfig(cfg.url,cfg.key))return qrMessage('Save a connection first.');
@@ -873,7 +883,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>77){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.9 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>78){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.3.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -885,7 +895,11 @@ if(drag){if(hover)hover.classList.remove('hover');hover=ribbonAt(e.clientX);hove
 function finishRibbon(e,cancel){if(activePointer!==e.pointerId)return;activePointer=null;if(hover)hover.classList.remove('hover');hover=null;if(drag&&!cancel){suppressClick=true;go(ribbonAt(e.clientX).dataset.go);setTimeout(()=>suppressClick=false,350)}drag=false}
 ribbon.addEventListener('pointerup',e=>finishRibbon(e,false));ribbon.addEventListener('pointercancel',e=>finishRibbon(e,true));
 ribbon.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false}},true);
-function welcome(){if(!cfg.name||matchMedia('(prefers-reduced-motion: reduce)').matches)return;$('welcomeName').textContent=cfg.name;$('startup').hidden=false;setTimeout(()=>$('startup').hidden=true,110)}
+function welcome(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ document.body.classList.add('threadLaunch');
+ setTimeout(()=>document.body.classList.remove('threadLaunch'),600)
+}
 
 // Local draft, purchase references and sample history
 const clean=v=>trim(v).replace(/\s+/g,' ').toLowerCase();
@@ -1094,7 +1108,8 @@ $('exportPdf').onclick=async()=>{
 };
 
 go("home");try{if(document.documentElement&&cfg.mode!=="Light")theme();updateLists()}catch(e){notice('Interface initialization: '+e.message)}
-(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});theme();vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');welcome();sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
+if(typeof matchMedia==="function")welcome();
+(async()=>{try{db=await openDB();Object.assign(cfg,await get('settings','config')||{});theme();vendorMaster=await get('master','vendor')||null;if(vendorMaster?.backend!==cfg.url)vendorMaster=null;let m=await get('master','item');if(m){master=m.rows;groups=m.groups;masterMeta=m.meta}$('url').value=cfg.url;$('key').value=cfg.key;$('name').value=cfg.name;$('mode').value=cfg.mode;theme();updateLists();await loadDraft();go('home');sync();if(currentPage==='barcode')renderSearch();if(master.length)$('progress').textContent='Ready · '+master.length.toLocaleString()+' cached items';lastMasterCheck=vendorMaster?.meta?Number(await get('settings','masterCheckDay'))||0:0;
  checkDailyMaster();
  window.addEventListener('online',()=>{nextMasterRetry=0;checkDailyMaster()});
  window.addEventListener('pageshow',checkDailyMaster);

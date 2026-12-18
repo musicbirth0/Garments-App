@@ -280,6 +280,9 @@ private val LocalLight=compositionLocalOf{false}
             }
         }
     }
+    // Animate only the logo and thread, once per launch. Navigation is always live.
+    val launch=remember{Animatable(if(page=="Home"&&android.animation.ValueAnimator.areAnimatorsEnabled()&&firstBrandDraw.compareAndSet(false,true))0f else 1f)}
+    LaunchedEffect(launch){if(launch.value<1f)launch.animateTo(1f,tween(550,easing=androidx.compose.animation.core.LinearEasing))}
     CompositionLocalProvider(LocalLight provides light){
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
         androidx.activity.compose.BackHandler(enabled=page!="Home"){a.backPage()}
@@ -289,10 +292,31 @@ private val LocalLight=compositionLocalOf{false}
                 topBar={Column{
                     val main=page=="Home"||page=="More"
                     Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        if(main)StudioMark(if(page=="Home")0 else 5,28)
+                        if(page=="Home")StudioMark(0,28,trace={launch.value})
+                        else if(main)StudioMark(5,28)
                         else IconButton(onClick={a.backPage()}){Icon(Icons.Default.ArrowBack,"Back")}
                         Spacer(Modifier.width(7.dp))
-                        Text(when(page){"Home"->"Cloth O Fit";"More"->"Settings";"New Sample"->"Create Sample";"Scan"->"Scan barcode";"Barcode"->"Barcode Master";"Masters"->"Sync Centre";else->page},Modifier.weight(1f),textAlign=if(main)TextAlign.Start else TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=if(main)22.sp else 19.sp)
+                        if(page=="Home")Box(Modifier.weight(1f)){
+                            val thread=brass()
+                            Text("Cloth O Fit",fontWeight=FontWeight.Bold,fontSize=22.sp,modifier=Modifier.drawWithCache{
+                                val step=7.dp.toPx()
+                                val y=size.height+2.dp.toPx()
+                                onDrawWithContent{
+                                    drawContent()
+                                    val t=launch.value
+                                    if(t>.28f&&t<1f){
+                                        val end=size.width*((t-.28f)/.5f).coerceIn(0f,1f)
+                                        val ink=thread.copy(alpha=((1f-t)/.22f).coerceIn(0f,1f))
+                                        var x=0f
+                                        while(x<end){
+                                            drawLine(ink,Offset(x,y),Offset(minOf(x+step*.58f,end),y),1.3.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
+                                            x+=step
+                                        }
+                                        drawCircle(ink,2.dp.toPx(),Offset(end,y))
+                                    }
+                                }
+                            })
+                        }else Text(when(page){"More"->"Settings";"New Sample"->"Create Sample";"Scan"->"Scan barcode";"Barcode"->"Barcode Master";"Masters"->"Sync Centre";else->page},Modifier.weight(1f),textAlign=if(main)TextAlign.Start else TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=if(main)22.sp else 19.sp)
                         if(page=="Home")NotificationDropdown(a,light,sync.value)
                         else if(page=="Barcode")IconButton(onClick={a.navigate("Scan")}){NavArtwork(2,studioInk())}
                         else Spacer(Modifier.width(48.dp))
@@ -501,7 +525,8 @@ private val Porcelain=Brush.linearGradient(listOf(Color(0xF5FFFCFA),Color(0xE8F7
 private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D292A),Color(0xE73E3938)))
 @Composable private fun studioInk()=if(LocalLight.current)Color(0xFF111215) else Color(0xFFFFF9F0)
 @Composable private fun brass()=if(LocalLight.current)Color(0xFF8B540F) else Color(0xFFFFD897)
-@Composable private fun StudioMark(index:Int,dpSize:Int=28,tint:Color=brass()){
+private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
+@Composable private fun StudioMark(index:Int,dpSize:Int=28,tint:Color=brass(),trace:(()->Float)?=null){
     when(index){
         1->Box(Modifier.size(dpSize.dp).background(Gold,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White)}
         2,3->Box(Modifier.size(dpSize.dp),contentAlignment=Alignment.Center){NavArtwork(index,tint,dpSize)}
@@ -516,15 +541,27 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             drawPath(p,tint,style=Stroke(2*u,cap=androidx.compose.ui.graphics.StrokeCap.Round))
         }
         5->Icon(Icons.Default.Settings,null,tint=tint,modifier=Modifier.size(dpSize.dp))
-        else->Canvas(Modifier.size(width=(dpSize*1.45f).dp,height=dpSize.dp)){
+        else->Box(Modifier.size(width=(dpSize*1.45f).dp,height=dpSize.dp).drawWithCache{
             val u=size.width/46f
-            val p=Path().apply{
+            val path=Path().apply{
                 moveTo(18*u,8*u);cubicTo(18*u,0f,30*u,1*u,27*u,9*u)
                 lineTo(23*u,13*u);lineTo(23*u,15*u);lineTo(44*u,27*u)
                 lineTo(2*u,27*u);lineTo(23*u,15*u)
             }
-            drawPath(p,tint,style=Stroke(width=2*u,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
+            val pen=Stroke(width=2*u,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
+            val measure=androidx.compose.ui.graphics.PathMeasure().apply{setPath(path,false)}
+            val segment=Path()
+            onDrawBehind{
+                val fraction=((trace?.invoke()?:1f)/.48f).coerceIn(0f,1f)
+                if(fraction>=1f)drawPath(path,tint,style=pen)
+                else{
+                    drawPath(path,tint.copy(alpha=.24f),style=pen)
+                    segment.reset()
+                    measure.getSegment(0f,measure.length*fraction,segment,true)
+                    drawPath(segment,tint,style=pen)
+                }
+            }
+        })
     }
 }
 @Composable private fun StudioSurface(m:Modifier=Modifier,featured:Boolean=false,press:(()->Unit)?=null,content:@Composable ()->Unit){
@@ -1081,6 +1118,7 @@ private val studioSettings=listOf(
     SettingItem("Workspace","Sample library","library","saved garments photos pdf storage history",0),
     SettingItem("Workspace","Masters & sync","masters","google drive offline data storage refresh update import csv item vendor",7),
     SettingItem("Workspace","Sync pending samples","sync","google drive upload backup retry",4),
+    SettingItem("Device setup","Share app link","download","download android apk iphone ios install public link",9),
     SettingItem("Device setup","Scan setup QR","setup","camera connect qr code phone",2),
     SettingItem("Device setup","Import QR from gallery","setup_gallery","image photo file qr code",7),
     SettingItem("Device setup","Show setup QR","share","share private qr code",8),
@@ -1156,6 +1194,8 @@ private val studioSettings=listOf(
         SettingsLine("Scan setup QR",mark=2){a.action("setup")}
         SettingsRule()
         SettingsLine("Show setup QR",mark=8){a.action("share")}
+        SettingsRule()
+        SettingsLine("Share app link","Public download · Android & iPhone",9){a.shareDownload()}
         SettingsLabel("Master data")
         SettingsLine("Refresh master data","Daily after midnight · Waits for Wi-Fi or mobile data",mark=4){a.action("refresh")}
         SettingsRule()
@@ -1197,7 +1237,7 @@ private val studioSettings=listOf(
                     if(group!=groups.keys.first())Box(Modifier.padding(horizontal=16.dp).fillMaxWidth().height(1.dp).background(studioInk().copy(alpha=.12f)))
                     val caption=when(group){
                         "Workspace"->"Profile, samples & sync"
-                        "Device setup"->"Setup QR & connection"
+                        "Device setup"->"Share app, setup QR & connection"
                         "Appearance"->"Theme & refresh rate"
                         else->"Version & updates"
                     }
@@ -1222,6 +1262,7 @@ private val studioSettings=listOf(
                             when(item.key){
                                 "profile"->SettingsLine(displayName.ifBlank{"Cloth O Fit"},"Edit profile name",6,onEditName)
                                 "credit"->Text(item.title,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=15.dp),fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,color=brass())
+                                "download"->SettingsLine(item.title,"Public download · Android & iPhone",item.icon){focus.clearFocus();a.shareDownload()}
                                 "theme"->ThemeSetting(a)
                                 "motion"->{
                                     var enabled by remember{mutableStateOf(a.smoothDisplayEnabled())}
