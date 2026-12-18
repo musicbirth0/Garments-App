@@ -78,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in {1..70}; do
-            if gh run download 50248949282 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
+            if gh run download 50249190262 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
             sleep 10
           done
           exit 1
@@ -147,7 +147,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          gh run download 50248949282 -R "$GITHUB_REPOSITORY" -n Garments-App-test --dir test
+          gh run download 50249190262 -R "$GITHUB_REPOSITORY" -n Garments-App-test --dir test
           adb install "$(find test -name '*.apk' | head -1)"
           python - <<'PY'
           import json,sqlite3
@@ -203,7 +203,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4d056c26ec98b3039ccf2c9741023490bec4882a
+          ref: 8dfeda0165f730ba90f723f23faa4eedde0303b1
           persist-credentials: false
       - run: |
           npm install --no-save playwright
