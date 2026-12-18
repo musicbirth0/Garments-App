@@ -496,3 +496,42 @@ input[type=search]::-webkit-search-decoration{-webkit-appearance:none}
 #pickerTitle{flex:1;overflow-wrap:anywhere}
 #picker .row :is(#facetClear,#pickerClose){width:auto;flex:none;padding-inline:10px}
 #facetClear{color:var(--accent);background:var(--wash)}
+
+/* Fit the entry grid to the space between the app bar and navigation. */
+body[data-screen=sample] main{container:entry / size;padding-bottom:0}
+#sample{max-width:760px;margin-inline:auto;padding:0}
+#form{--gap:8px;--cell:56px;--inset:11px;--cols:2;padding:4px 0;margin:0}
+#form .sampleCommands{display:grid;grid-template-columns:minmax(60px,22fr) minmax(0,32fr) minmax(0,46fr);gap:var(--gap);margin:0 0 var(--gap)}
+#form .sampleCommands button{height:52px;min-height:44px;margin:0;padding:3px;font-size:14px}
+#form #photoTile{width:100%;max-width:none;grid-row:auto;float:none;gap:0;align-content:center;overflow:hidden;background:var(--panel);border:1px solid var(--field-edge)}
+#form #preview{width:100%;height:50px;object-fit:contain}
+#photoTile small{font-size:11px;line-height:14px}
+#form .tools{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.15fr;gap:5px;margin-bottom:var(--gap)}
+#form:has(#preview[hidden]) .tools{display:none}
+#form .tools button{grid-column:auto;padding:4px 1px;min-height:44px;font-size:12px}
+#entryGrid{display:grid;gap:var(--gap);grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+#form #fields,#form #details{display:contents}
+#form #b_dept{grid-column:auto}
+#entryGrid :is(button.field,label,#duplicateLast){display:flex;flex-direction:column;justify-content:center;align-items:stretch;min-width:0;width:100%;margin:0;padding:4px var(--inset);min-height:var(--cell);border-radius:14px;border:1px solid var(--field-edge);background:var(--panel);color:var(--accent);font-size:12px;line-height:16px;font-weight:600}
+#entryGrid button.field small{margin:0;color:var(--accent);font-size:12px;line-height:16px}
+#entryGrid label:focus-within{outline:2px solid var(--focus-ring);outline-offset:-2px}
+#entryGrid :is(button.field span,input){appearance:none;display:block;position:relative;min-width:0;width:100%;background:transparent;margin:1px 0 0;padding:0;border:none;border-radius:0;min-height:20px;height:20px;line-height:20px;font-size:16px;font-weight:450;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;outline:none}
+#entryGrid button.field span{padding-right:14px;font-size:14px}
+#entryGrid button.field span:after{right:2px;top:5px;color:var(--accent)}
+#entryGrid input::placeholder{color:var(--sub);font-size:14px}
+#entryGrid #duplicateLast{background:var(--glass);align-items:center;text-align:center}
+#form :is(#draftFlag,#comparison,#duplicate,#sampleStatus){margin:5px 0 0;padding:3px 5px;line-height:16px;font-size:12px}
+#form #comparison p{margin:0}
+@container entry (max-height:550px){
+ #form{--cols:3;--gap:5px;--cell:48px;--inset:7px}
+ #entryGrid button.field small,#entryGrid label{font-size:11px}
+ #form .sampleCommands button{font-size:13px;height:46px}
+ #form #preview{height:44px}
+}
+@container entry (min-width:550px) and (max-height:550px){
+ #form{--cols:5}
+ #form .sampleCommands{grid-template-columns:1fr 1.1fr 1.4fr}
+ #form:has(#preview:not([hidden])) .sampleCommands{width:48%;float:left}
+ #form:has(#preview:not([hidden])) .tools{width:51%;margin-left:auto}
+ #entryGrid{clear:both}
+}

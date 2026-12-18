@@ -131,7 +131,7 @@ async function status(){if(!db)return;let allRows=await all('samples'),now=new D
  $('syncDates').textContent=['Last upload','Master refresh'].map((k,i)=>k+' · '+(dates[i]?new Date(dates[i]).toLocaleString():'Not recorded')).join('\n');
  $('syncError').textContent=allRows.filter(r=>r.error&&!r.synced).slice(0,3).map(r=>r.sample.Design+' · '+r.error).join('\n');
  $('vendorInfo').textContent=vendorSummary();$('profileName').textContent=$('greeting').textContent=cfg.name||'Your workspace';$('connection').textContent=connected?'Configured':'Setup required';$('masterStatus').textContent=master.length.toLocaleString();$('totalSamples').textContent=rows.length;$('vendorCount').textContent=vendors;$('pending').textContent=rows.filter(r=>!r.synced).length;$('sampleStatus').textContent=pending?pending+' samples pending sync':'All samples synced';$('masterConnection').textContent=connected?'Connection configured':'Setup required';$('masterPending').textContent=pending+' pending samples';$('noticeSync').textContent=pending?pending+' samples pending sync':'No pending samples'}
-function makeField(label,key){const l=el('div',undefined,'field'),i=el('input'),d=el('datalist'),b=el('button',undefined,'field');i.id='f_'+key;i.type='hidden';d.id='l_'+key;b.type='button';b.id='b_'+key;b.append(el('small',label),el('span','Select'));b.onclick=()=>openFieldPicker(label,key);l.style.display='contents';l.append(i,d,b);return l}
+function makeField(label,key){const l=el('div',undefined,'field'),i=el('input'),d=el('datalist'),b=el('button',undefined,'field');i.id='f_'+key;i.type='hidden';d.id='l_'+key;b.type='button';b.id='b_'+key;b.append(el('small',label+(fields.some(([,k])=>k===key)?' *':'')),el('span','Select'));b.onclick=()=>openFieldPicker(label,key);l.style.display='contents';l.append(i,d,b);return l}
 for(const [label,key] of fields)$('fields').append(makeField(label,key));
 for(const [label,key] of detailFields)$('details').append(makeField(label,key));
 function selected(k){return trim($('f_'+k).value)}
@@ -148,7 +148,7 @@ else if(k==='category2'||k==='category4')arr=groups[k]?.[vendor]||[];
 else arr=groups[k]?.[JSON.stringify([div,sec,dept])]||[];
 return arr}
 function options(k,target,query=''){const a=valuesFor(k),q=query.toLowerCase();const frag=document.createDocumentFragment();let n=0;for(const x of a){if(!q||x.toLowerCase().includes(q)){const o=el('option');o.value=x;frag.append(o);if(++n>=200)break}}$(target).replaceChildren(frag)}
-function updateLists(){for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);if(selected(k))b.classList.remove('missing');b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select sizes';$('colors').placeholder='Select colours'}
+function updateLists(){for(const [label,k] of [...fields,...detailFields]){const b=$('b_'+k);if(selected(k))b.classList.remove('missing');b.querySelector('span').textContent=selected(k)||'Select';b.disabled=k==='section'?!selected('division'):['vendor','dept'].includes(k)?!selected('section'):k==='category2'?!selected('vendor'):detailFields.some(x=>x[1]===k)?!selected('dept'):false}options('category4','sizeList');$('sizes').placeholder='Select';$('colors').placeholder='Select'}
 function applyField(k,x){editDraft();$('f_'+k).value=x;if(k==='division')for(const n of ['section','vendor','category2','dept'])$('f_'+n).value='';if(k==='section')for(const n of ['vendor','category2','dept'])$('f_'+n).value='';if(k==='vendor'){$('f_category2').value='';$('sizes').value=''}updateLists();queueHistory()}
 function clearDetails(){clearTimeout(draftTimer);changed=false;historyRev++;clearTimeout(historyTimer);$("duplicate").hidden=true;$("draftFlag").hidden=true;$("comparison").hidden=true;photoToken++;$('dgn').value=$('sizes').value=$('colors').value=$('rate').value=$('photo').value='';for(const [,k] of detailFields)$('f_'+k).value='';photo=thumb='';$('preview').hidden=true;updateLists()}
 $('clear').onclick=()=>{if(!confirm('Clear current sample fields? Saved samples are not affected.'))return;for(const [,k] of fields)$('f_'+k).value='';forgetDraft();clearDetails();updateLists()};
@@ -258,7 +258,7 @@ $('refresh').onclick=()=>refreshMaster(true);
 function photoJPEG(image,max,q){const scale=Math.min(1,max/Math.max(image.width,image.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(image,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 $('photo').onchange=async()=>{const token=++photoToken,f=$('photo').files[0];photo=thumb='';$('preview').hidden=true;if(!f)return;$('save').disabled=true;let u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();if(token!==photoToken)return;let a=photoJPEG(i,1400,.82);if(a.length>2400000)a=photoJPEG(i,1200,.55);if(a.length>2400000)throw Error('Photo too large');photo=a.split(',')[1];thumb=photoJPEG(i,360,.60).split(',')[1];$('preview').src=a;$('preview').hidden=false}catch(e){notice(e.message);$('photo').value=''}finally{URL.revokeObjectURL(u);editDraft();$('save').disabled=false}};
 const split=s=>[...new Set(s.split(',').map(trim).filter(Boolean))];
-$('form').addEventListener('invalid',e=>{const fold=e.target.closest('details');if(fold)fold.open=true},true);
+
 function reviewSample(){
  const dialog=$('reviewSample'),list=$('reviewDetails');
  list.replaceChildren();
@@ -277,7 +277,7 @@ $('form').onsubmit=async e=>{e.preventDefault();if($('save').disabled||!draftRea
  const required=[...fields.map(([,k])=>[$('b_'+k),selected(k)]),...['dgn','sizes','colors','rate'].map(k=>[$(k),trim($(k).value)])];
  for(const [b,value] of required)b.classList.toggle('missing',!value);
  const first=required.find(([,v])=>!v);
- if(first){const node=first[0];node.closest('details').open=true;node.scrollIntoView({block:'center'});node.focus();notice('Complete the highlighted fields');return}
+ if(first){const node=first[0];node.scrollIntoView({block:'center'});node.focus();notice('Complete the highlighted fields');return}
  $('save').disabled=true;await flushDraft();committing=true;$('form').inert=true;try{const [division,section,vendor,brand,dept]=fields.map(([,k])=>selected(k)),dgn=trim($('dgn').value),sizes=split($('sizes').value),colors=split($('colors').value),rate=Number($('rate').value);if(![division,section,vendor,brand,dept,dgn].every(Boolean)||!sizes.length||!colors.length||sizes.length>50||colors.length>50||sizes.length*colors.length>200||!$('rate').value||!Number.isFinite(rate)||rate<0)throw Error('Complete required fields and valid rate (max 200 combinations)');if(master.length){for(const k of ['division','section','dept'])if(!valuesFor(k).includes(selected(k)))throw Error('Select '+k+' from Item Master')}const prior=latestQuote(await all('samples'),vendor,dgn);
 if(!await reviewSample())return;
 if(prior&&!confirm(vendor+' · '+dgn+' is already saved at ₹'+prior.Rate+'. Save another sample?'))return;
@@ -443,7 +443,7 @@ async function copySample(s){
  const values={division:s.Division,section:s.Section,vendor:s.Vendor,category2:s.Brand,dept:s.Dept||s.Category,category5:s.category5,stringdesc1:s.string_desc1,stringdesc3:s.string_desc3,stringdesc4:s.string_desc4};
  for(const [k,v] of Object.entries(values))$('f_'+k).value=v||'';
  $('sizes').value=(s.sizes||[]).join(', ');$('colors').value=(s.colors||[]).join(', ');$('rate').value=s.Rate;
- updateLists();editDraft();go('sample');$('dgn').closest('details').open=true;$('dgn').focus()
+ updateLists();editDraft();go('sample');$('dgn').focus()
 }
 $('duplicateLast').onclick=async()=>{const latest=(await all('samples')).sort((a,b)=>b.sample.capturedAt.localeCompare(a.sample.capturedAt))[0];if(latest)copySample(latest.sample);else notice('No previous sample')};
 function selectionLabel(){$('exportPdf').textContent='Photo PDF'+(selectedSamples.size?' · '+selectedSamples.size:'')}
@@ -873,7 +873,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>76){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.8 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>77){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.2.9 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.

@@ -33,6 +33,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -132,21 +133,21 @@ private val FieldShape=RoundedCornerShape(14.dp)
     focusedLeadingIconColor=brass(),unfocusedLeadingIconColor=brass()
 )
 @Composable private fun ChoiceField(title:String,value:String,modifier:Modifier,placeholder:String="Select",
-    enabled:Boolean=true,invalid:Boolean=false,onClick:()->Unit){
+    enabled:Boolean=true,invalid:Boolean=false,compact:Boolean=false,onClick:()->Unit){
     val accent=if(invalid)MaterialTheme.colorScheme.error else brass()
     val ink=studioInk()
-    Surface(modifier=modifier.heightIn(min=56.dp),shape=FieldShape,color=sampleSurface(),
+    Surface(modifier=modifier.heightIn(min=if(compact)48.dp else 56.dp),shape=FieldShape,color=sampleSurface(),
         contentColor=ink,border=if(invalid)BorderStroke(2.dp,accent) else sampleBorder(),
         onClick=onClick,enabled=enabled){
-        Row(Modifier.padding(start=12.dp,end=8.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.padding(start=if(compact)7.dp else 12.dp,end=if(compact)3.dp else 8.dp,top=if(compact)4.dp else 8.dp,bottom=if(compact)4.dp else 8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                Text(title,fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold,
+                Text(title,fontSize=if(compact)11.sp else 12.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold,
                     color=accent.copy(alpha=if(enabled)1f else .72f))
                 Text(value.ifEmpty{placeholder},fontSize=14.sp,lineHeight=20.sp,
                     color=ink.copy(alpha=when{!enabled->.55f;value.isEmpty()->.78f;else->1f}),
                     maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            Icon(Icons.Default.KeyboardArrowDown,null,tint=accent.copy(alpha=if(enabled)1f else .48f),modifier=Modifier.size(20.dp))
+            Icon(Icons.Default.KeyboardArrowDown,null,tint=accent.copy(alpha=if(enabled)1f else .48f),modifier=Modifier.size(if(compact)14.dp else 20.dp))
         }
     }
 }
@@ -551,18 +552,6 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
             Spacer(Modifier.height(6.dp))
             Text(value,fontWeight=FontWeight.Bold,fontSize=16.sp,maxLines=1)
             Text(title,fontSize=10.sp,lineHeight=12.sp)
-        }
-    }
-}
-@Composable private fun GarmentBanner(){
-    Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(14.dp))){
-        Image(painterResource(R.drawable.silk),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-        Image(painterResource(R.drawable.rack),null,Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(151.dp),contentScale=ContentScale.FillBounds)
-        val base=if(LocalLight.current)Color(0xFFF6E9DB)else Color(0xFF161619)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to base.copy(alpha=.4f),.44f to base.copy(alpha=.91f),.66f to base.copy(alpha=0f))))
-        Column(Modifier.align(Alignment.BottomStart).padding(13.dp)){
-            Text("Create Sample",fontWeight=FontWeight.Bold,fontSize=18.sp,color=studioInk())
-            Text("Add a new garment sample",fontSize=12.sp,color=studioInk())
         }
     }
 }
@@ -1562,114 +1551,124 @@ private fun sizeRank(x:String):Int{
     fun enabled(f:Field)=ready&&!saving&&when(f.key){"division"->true;"section"->!values["division"].isNullOrEmpty();"vendor","dept"->!values["section"].isNullOrEmpty();"category2"->!values["vendor"].isNullOrEmpty();else->!values["dept"].isNullOrEmpty()}
     androidx.activity.compose.BackHandler(enabled=saving){}
     if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear sample form?")},text={Text("All current selections, entered details and the selected photo will be cleared. Saved samples will not be affected.")},confirmButton={TextButton(onClick={confirmClear=false;clearAll();attempt=0;dirty=false;recovered=false}){Text("Clear all")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Cancel")}})
-    Column(modifier.fillMaxSize().imePadding()){
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        GarmentBanner()
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Text("Required fields *",fontSize=12.sp,modifier=Modifier.weight(1f))
-            TextButton(enabled=ready&&!saving&&!cutting,onClick={a.latestSample{if(it.isEmpty())ComposeWorkspace.notice(a,"No previous sample")else duplicate=it}}){Text("Duplicate previous")}
-        }
-        if(recovered)Row(verticalAlignment=Alignment.CenterVertically){
-            Text("Draft restored",Modifier.weight(1f),fontWeight=FontWeight.Bold)
-            TextButton(onClick={confirmClear=true}){Text("Discard")}
-        }
-        if(history.containsKey("quote"))Text("Already sampled · "+history["date"]+" · ₹"+history["quote"],color=brass(),fontWeight=FontWeight.SemiBold)
-
-            @Composable fun SelectBox(f:Field,m:Modifier=Modifier){
-                val selected=if(f.key=="category4")sizes else colours
-                val shown=if(f.multi)selected.joinToString(", ") else values[f.key].orEmpty()
-                val anchor=anchors[f.key]
-                val issue=f.key in invalid
-                ChoiceField(f.title+if(f.key in required)" *" else "",shown,
-                    if(anchor!=null)m.bringIntoViewRequester(anchor)else m,
-                    enabled=enabled(f),invalid=issue){picker=f}
-            }
-        Fold("Photo",1,initial=true){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
-                Box{
-                    Surface(onClick={if(photo!=null)enlarge=true else {focus.clearFocus();photoMenu=true}},enabled=ready&&!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=studioInk(),border=sampleBorder()){
-                        if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
-                        else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.semantics{contentDescription="Add garment photo"}){PhotoSourceIcon(1,brass())};Text("Photo (optional)",fontSize=9.sp)}
-                    }
-                    if(photoMenu&&photo==null)SamplePhotoMenu(a,false){photoMenu=false}
-                }
-                if(photo!=null){
-                    val chosen=a.quickBackground()
-                    val active=ready&&!saving&&!cutting
-                    fun quick(color:Int){
-                        if(!ready||saving||cutting)return
-                        cutting=true
-                        a.quickPhoto(color){cutting=false}
-                    }
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Button(onClick={quick(0)},enabled=active,modifier=Modifier.fillMaxWidth().height(48.dp),
-                            shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(horizontal=4.dp),
-                            colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF865317),contentColor=Color.White)){
-                            Text(if(cutting)"Processing…" else "Auto Cut",fontWeight=FontWeight.SemiBold,fontSize=14.sp)
-                        }
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            for((name,value) in listOf("White" to android.graphics.Color.WHITE,"Black" to android.graphics.Color.BLACK)){
-                                val picked=chosen==value
-                                Surface(onClick={quick(value)},enabled=active,
-                                    modifier=Modifier.weight(1f).height(48.dp).semantics{selected=picked},
-                                    color=Color(value),contentColor=if(name=="White")Color.Black else Color.White,
-                                    shape=RoundedCornerShape(14.dp),
-                                    border=if(picked)BorderStroke(3.dp,Color(0xFFD39A46)) else sampleBorder()){
-                                    Box(contentAlignment=Alignment.Center){Text(name,fontSize=13.sp,fontWeight=FontWeight.Medium)}
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if(photo!=null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-            TextButton(onClick={a.editComposePhoto()},enabled=ready&&!saving&&!cutting){Text("Edit photo")}
+    // Hold the grid steady while the keyboard changes the viewport.
+    BoxWithConstraints(modifier.fillMaxSize().imePadding()){
+        val columns=remember(maxWidth){when{
+            maxWidth>=580.dp -> 5
+            maxHeight<584.dp -> 3
+            else -> 2
+        }}
+        val tight=columns>2
+        val gap=if(tight)5.dp else 8.dp
+        val cellHeight=remember(maxWidth){if(tight)48.dp else if(maxHeight>=620.dp)60.dp else 56.dp}
+        val active=ready&&!saving&&!cutting
+        val fieldKeys=listOf("division","section","vendor","category2","dept","category1","category4","string_desc5","category5","string_desc1","string_desc4","string_desc3","rate","duplicate")
+        val fieldMap=remember{(fields+Field("Brand","category2",custom=true)).associateBy{it.key}}
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal=10.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(gap)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)){
             Box{
-                TextButton(onClick={focus.clearFocus();photoMenu=true},enabled=ready&&!saving&&!cutting){Text("Photo options")}
-                if(photoMenu)SamplePhotoMenu(a,true){photoMenu=false}
+                Surface(onClick={focus.clearFocus();if(photo!=null)enlarge=true else photoMenu=true},enabled=active,
+                    modifier=Modifier.width(if(tight)64.dp else 76.dp).height(52.dp),shape=FieldShape,
+                    color=sampleSurface(),contentColor=studioInk(),border=sampleBorder()){
+                    if(photo!=null){
+                        val image=remember(photo){photo!!.asImageBitmap()}
+                        Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                    }else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                        PhotoSourceIcon(1,brass());Text("Photo",fontSize=11.sp,lineHeight=13.sp)
+                    }
+                }
+                if(photoMenu&&photo==null)SamplePhotoMenu(a,false){photoMenu=false}
             }
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
             OutlinedButton(onClick={focus.clearFocus();confirmClear=true},
                 enabled=ready&&!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),
                 border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=studioInk()),
-                modifier=Modifier.weight(.42f).heightIn(min=48.dp),contentPadding=PaddingValues(8.dp),shape=FieldShape){Text("Clear All")}
+                modifier=Modifier.weight(.39f).heightIn(min=48.dp),contentPadding=PaddingValues(8.dp),shape=FieldShape){Text("Clear All",fontSize=13.sp)}
             Button(colors=sampleButtonColors(),enabled=ready&&!saving&&!cutting&&!review,onClick={
                 focus.clearFocus()
                 if(required.any{missing(it)}){
                     attempt++
                     ComposeWorkspace.notice(a,"Check the highlighted fields")
                 }else review=true
-            },modifier=Modifier.weight(.58f).heightIn(min=48.dp),contentPadding=PaddingValues(8.dp),shape=FieldShape){
-                Text(if(saving)"Saving…" else "Save Sample",fontWeight=FontWeight.Bold)
+            },modifier=Modifier.weight(.61f).heightIn(min=48.dp),contentPadding=PaddingValues(8.dp),shape=FieldShape){
+                Text(if(saving)"Saving…" else "Save Sample",fontSize=13.sp,fontWeight=FontWeight.Bold)
             }
         }
-        Fold("Basic Details",0,initial=true,expand=attempt){
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[0],Modifier.weight(1f));SelectBox(fields[1],Modifier.weight(1f))}
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[2],Modifier.weight(1f));SelectBox(Field("Brand","category2",custom=true),Modifier.weight(1f))}
-            SelectBox(fields[3],Modifier.fillMaxWidth())
+        if(photo!=null){
+            val chosen=a.quickBackground()
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                for((name,value) in listOf("Auto Cut" to 0,"White" to android.graphics.Color.WHITE,"Black" to android.graphics.Color.BLACK)){
+                    val picked=chosen==value
+                    Surface(onClick={if(!cutting){cutting=true;a.quickPhoto(value){cutting=false}}},enabled=active,
+                        modifier=Modifier.weight(if(value==0)1.4f else 1f).height(48.dp).semantics{selected=picked},
+                        color=if(value==0)sampleSurface()else Color(value),contentColor=if(value==0)brass()else if(name=="White")Color.Black else Color.White,
+                        shape=FieldShape,border=if(picked)BorderStroke(2.dp,brass())else sampleBorder()){
+                        Box(contentAlignment=Alignment.Center){Text(if(cutting&&value==0)"…" else name,fontSize=12.sp)}
+                    }
+                }
+                TextButton(onClick={a.editComposePhoto()},enabled=active,contentPadding=PaddingValues(0.dp),modifier=Modifier.weight(1f)){Text("Edit",fontSize=13.sp)}
+                Box{
+                    IconButton(onClick={focus.clearFocus();photoMenu=true},enabled=active){Icon(Icons.Default.MoreVert,"Photo options",tint=brass())}
+                    if(photoMenu)SamplePhotoMenu(a,true){photoMenu=false}
+                }
+            }
         }
-        Fold("Specifications",5,initial=true,expand=attempt){
-            OutlinedTextField(shape=FieldShape,colors=fieldColors(),isError="category1" in invalid,value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No. *")},singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("category1")))
-            SelectBox(fields[4])
-            SelectBox(fields[5])
-            for(i in 6..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
-            Text(sizes.size.toString()+" sizes × "+colours.size+" colour entries · "+sizes.size*colours.size+" rows",style=MaterialTheme.typography.labelSmall)
+        for(row in fieldKeys.chunked(columns)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap)){
+                for(k in row)key(k){
+                    val anchor=anchors[k]
+                    val cell=Modifier.weight(1f).heightIn(min=cellHeight).then(if(anchor==null)Modifier else Modifier.bringIntoViewRequester(anchor))
+                    val issue=k in invalid
+                    val tint=if(issue)MaterialTheme.colorScheme.error else brass()
+                    when(k){
+                        "duplicate"->OutlinedButton(onClick={focus.clearFocus();a.latestSample{if(it.isEmpty())ComposeWorkspace.notice(a,"No previous sample")else duplicate=it}},
+                            enabled=active,modifier=cell,shape=FieldShape,border=sampleBorder(),contentPadding=PaddingValues(3.dp)){
+                            Text(if(tight)"Duplicate" else "Duplicate previous",fontSize=12.sp,lineHeight=15.sp,textAlign=TextAlign.Center)
+                        }
+                        "rate","category1"->{
+                            val rateField=k=="rate"
+                            val label=if(rateField)"Rate (₹) *" else "DGN No. *"
+                            val interaction=remember{MutableInteractionSource()}
+                            val focused=interaction.collectIsFocusedAsState()
+                            androidx.compose.foundation.text.BasicTextField(
+                                value=if(rateField)price else values[k].orEmpty(),onValueChange={if(rateField)price=it else values[k]=it},
+                                enabled=active,singleLine=true,interactionSource=interaction,
+                                keyboardOptions=KeyboardOptions(keyboardType=if(rateField)KeyboardType.Decimal else KeyboardType.Text,imeAction=androidx.compose.ui.text.input.ImeAction.Done),
+                                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={focus.clearFocus()}),
+                                textStyle=MaterialTheme.typography.bodyMedium.copy(color=studioInk()),
+                                cursorBrush=androidx.compose.ui.graphics.SolidColor(brass()),
+                                modifier=cell.semantics{contentDescription=label}.background(sampleSurface(),FieldShape)
+                                    .border(if(issue||focused.value)BorderStroke(2.dp,tint)else sampleBorder(),FieldShape),
+                                decorationBox={input->Column(Modifier.padding(horizontal=if(tight)8.dp else 12.dp,vertical=4.dp),verticalArrangement=Arrangement.Center){
+                                    Text(label,color=tint,fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold)
+                                    Box{if((if(rateField)price else values[k].orEmpty()).isEmpty()&&!focused.value)Text(if(rateField)"0.00" else "Enter",fontSize=14.sp,lineHeight=20.sp,color=studioInk().copy(alpha=.65f));input()}
+                                }})
+                        }
+                        else->{
+                            val f=fieldMap.getValue(k)
+                            val shown=when(k){"category4"->sizes.joinToString(", ");"string_desc5"->colours.joinToString(", ");else->values[k].orEmpty()}
+                            ChoiceField(f.title+if(k in required)" *" else "",shown,cell,
+                                enabled=enabled(f),invalid=issue,compact=tight){focus.clearFocus();picker=f}
+                        }
+                    }
+                }
+            }
         }
-        Fold("Pricing",3,initial=true,expand=attempt){
+        if(recovered)Row(verticalAlignment=Alignment.CenterVertically){
+            Text("Draft restored",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            TextButton(onClick={confirmClear=true}){Text("Discard")}
+        }
+        if(history.containsKey("quote"))Text("Already sampled · "+history["date"]+" · ₹"+history["quote"],color=brass(),fontSize=12.sp)
             if(vendor.isNotBlank()&&design.isNotBlank()){
                 val paid=history["paid"]?.toDoubleOrNull()
                 val amount=price.toDoubleOrNull()
                 if(paid!=null){
-                    Text("Comparison rate · ₹"+history["paid"]+" ("+history["source"]+")",fontWeight=FontWeight.Bold)
-                    if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "")
+                    Text("Comparison rate · ₹"+history["paid"]+" ("+history["source"]+")",fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=15.sp)
+                    if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "",fontSize=12.sp,lineHeight=15.sp)
                 }
             }
-            OutlinedTextField(shape=FieldShape,colors=fieldColors(),isError="rate" in invalid,value=price,onValueChange={price=it},label={Text("Rate (INR) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("rate")))
-        }
+        Text(sizes.size.toString()+" sizes × "+colours.size+" colour entries · "+sizes.size*colours.size+" rows",style=MaterialTheme.typography.labelSmall)
         InlineUploadStatus(a)
-    }
+        }
     }
     if(review)AlertDialog(
         onDismissRequest={review=false},
