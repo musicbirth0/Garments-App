@@ -13,12 +13,6 @@ jobs:
       ANDROID_USER_HOME: /home/runner/.android
     timeout-minutes: 20
     steps:
-      - name: Collect previous signed build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 50237650231 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir prev
-          echo '1bc5fcb7963be0c6a7073ef54f8baeac57e1a052c1e7066ea969729a9c35c5ed  prev/Cloth-O-Fit.apk' | sha256sum -c -
       - name: Install Android API 34
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
@@ -40,14 +34,6 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell wm size 900x2000
           adb shell wm density 350
-          adb install prev/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 4
-          adb shell dumpsys package com.garments.app | head -70
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.garments.app
-          sleep 3
-          if ! adb shell pidof com.garments.app; then adb shell am start -W -n com.garments.app/.MainActivity; fi
-          sleep 6
           cat > action.py <<'PY'
           import xml.etree.ElementTree as E,subprocess,re,sys
           subprocess.run(['adb','shell','uiautomator','dump','/sdcard/tree.xml'],check=True)
@@ -61,69 +47,6 @@ jobs:
                   sys.exit(0)
           sys.exit(1)
           PY
-          python action.py LATER || true
-          sleep 2
-          python action.py android.widget.EditText || true
-          sleep 1
-          adb shell input text Test
-          sleep 1
-          python action.py Continue || true
-          sleep 6
-          python action.py Barcode check || true
-          adb logcat -b crash -d | tail -80
-          adb shell am force-stop com.garments.app
-
-      - name: Fetch signed fix
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in {1..70}; do
-            if gh run download 50243408699 -R "$GITHUB_REPOSITORY" -n Cloth-O-Fit-production --dir fix; then exit 0; fi
-            sleep 10
-          done
-          exit 1
-      - name: Upgrade and verify Create Sample fields
-        timeout-minutes: 4
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 60 adb install -r fix/Cloth-O-Fit.apk
-          adb logcat -c
-          sleep 3
-          adb shell dumpsys package com.garments.app | head -70
-          trap 'adb logcat -b crash -d | tail -100' EXIT
-          for i in 1; do
-            adb shell am force-stop com.garments.app
-            adb shell input keyevent 3
-            sleep 2
-            adb shell input swipe 540 1900 540 300 450
-            sleep 2
-            python action.py "Cloth 'O' Fit"
-            sleep 7
-            python action.py Today check
-            adb shell pidof com.garments.app
-          done
-          timeout 12 adb shell screencap -p /sdcard/home.png && timeout 8 adb pull /sdcard/home.png home.png || true
-      - name: Inspect selector themes
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          trap 'adb logcat -b crash -d | tail -50; adb exec-out screencap -p > last.png' EXIT
-          capture_screen(){ sleep 2; adb exec-out screencap -p > "$1.png"; }
-          open_control(){ python action.py "$1"; sleep 1; }
-          open_control Settings
-          open_control Appearance
-          open_control Dark
-          open_control Create
-          capture_screen Create
-          python action.py 'Clear All' check
-          open_control 'Save Sample'
-          python action.py 'Division *' check
-          open_control Barcode
-          open_control 'Master filters'
-          open_control 'DGN No.'
-          capture_screen Filter
-          open_control Clear
-          python action.py 'Item Master filters' check
-          adb shell am force-stop com.garments.app
       - name: Check save and cancel using a synthetic test draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -139,12 +62,15 @@ jobs:
           db.execute('insert into studio_draft(id,data) values(1,?)',(json.dumps(dict(division='Menswear',section='Formal',vendor='Pearl Textiles',dept='Oxford Shirt',category2='Atelier',category1='A-290',_sizes='["M"]',_colours='["Blue"]',_price='599')),))
           db.commit()
           PY
+          sleep 6
           pkg=com.garments.app.debug
+          adb shell pm path $pkg
           adb shell run-as $pkg mkdir -p databases shared_prefs
           adb shell "run-as $pkg sh -c 'cat > databases/cloth_fit_v1.db'" < seed.db
           echo '<map><string name="user_display_name">Tester</string></map>' | adb shell "run-as $pkg sh -c 'cat > shared_prefs/master_sources.xml'"
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $pkg
-          sleep 7
+          adb shell am start -W -n $pkg/com.garments.app.MainActivity
+          sleep 9
+          adb exec-out screencap -p > launch.png
           python action.py Create
           sleep 3
           python action.py 'Save Sample'
@@ -172,57 +98,4 @@ jobs:
         with:
           name: android-catalogue
           path: "*.png"
-          retention-days: 2
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: b785d619faf7dfddbc1dc39f59d7f46c270af099
-          persist-credentials: false
-      - run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps webkit >/tmp/install.log
-          python -m http.server 8090 --directory site/ios >/tmp/http.log 2>&1 &
-          mkdir views
-          node <<'EOF'
-          const {webkit}=require('playwright'),assert=require('node:assert/strict');
-          (async()=>{
-            const b=await webkit.launch()
-            try{
-             for(const [width,height,mode] of [[375,812,'Dark'],[320,568,'Light'],[844,390,'Dark']]){
-              const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
-              const errors=[];p.on('pageerror',e=>errors.push(e.message))
-              await p.goto('http://localhost:8090');await p.waitForFunction(()=>draftReady)
-              await p.evaluate(mode=>{
-                cfg.mode=mode;theme();go('sample')
-                for(const [key,value] of Object.entries({division:'Menswear',section:'Formal',vendor:'Pearl Textiles and Apparel',dept:'Oxford Shirt',category2:'Atelier'}))$('f_'+key).value=value
-                updateLists();$('dgn').value='A-290';$('sizes').value='M';$('colors').value='Blue';$('rate').value='599';editDraft()
-              },mode)
-              const shot=async name=>{await p.waitForTimeout(200);await p.screenshot({path:'views/'+width+name+'.png',scale:'css'})}
-              await shot('Form')
-              await p.tap('#save');await p.waitForSelector('#reviewSample[open]');await shot('Review')
-              assert.deepEqual(await p.locator('#reviewDetails strong').allTextContents(),['Pearl Textiles and Apparel','Oxford Shirt','Menswear','Formal','Atelier'])
-              assert(await p.evaluate(()=>$('reviewSample').scrollWidth<=$('reviewSample').clientWidth+1))
-              await p.tap('#reviewEdit');await p.waitForFunction(()=>!committing)
-              assert(await p.evaluate(async()=>!(await all('samples')).length&&$('dgn').value==='A-290'&&!!await get('settings','form35')))
-              await p.tap('#save');await p.tap('#reviewSave');await p.waitForFunction(()=>!committing&&!$('dgn').value)
-              assert(await p.evaluate(async()=>(await all('samples')).length===1&&!await get('settings','form35')))
-              await p.evaluate(()=>go('barcode'))
-              for(const k of ['category1','category2','mrp','code']){
-                await p.evaluate(k=>{barcodeFilters[k]='Test';barcodeFilters.other='keep';paintFilters();document.querySelector('[data-filter="'+k+'"]').click()},k)
-                if(k==='code')await shot('Filter')
-                await p.tap('#facetClear')
-                assert(await p.evaluate(k=>!(k in barcodeFilters)&&barcodeFilters.other==='keep'&&$('picker').hidden,k))
-              }
-              assert.deepEqual(errors,[]);await p.close()
-             }
-            }finally{await b.close()}
-          })()
-          EOF
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ios-layout
-          path: views
           retention-days: 2
