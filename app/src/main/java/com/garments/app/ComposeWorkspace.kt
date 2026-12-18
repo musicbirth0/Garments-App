@@ -94,9 +94,9 @@ object ComposeWorkspace {
         activity.setContent {
             val screen=session.screen
             MaterialTheme(colorScheme = if(screen.light) lightColorScheme(
-                primary=Color(0xFF845215), onPrimary=Color.White, background=Color(0xFFF8F2EA), surface=Color(0xFFFFFAF4), onSurface=Color(0xFF30261F), surfaceVariant=Color(0xFFF1E6D8),secondaryContainer=Color(0xFFF4DFC1)
+                primary=Color(0xFF845215), onPrimary=Color.White, background=Color(0xFFF8F2EA), surface=Color(0xFFFFFAF4), onSurface=Color(0xFF30261F), surfaceVariant=Color(0xFFF1E6D8),secondaryContainer=Color(0xFFF4DFC1),onSecondaryContainer=Color(0xFF382513),secondary=Color(0xFF845215),surfaceContainer=Color(0xFFFFFAF4),onSurfaceVariant=Color(0xFF60564E),outline=Color(0xFF938374)
             ) else darkColorScheme(
-                primary=Color(0xFFF3C57B), onPrimary=Color(0xFF271B0B), background=Color(0xFF191817), surface=Color(0xFF262423), onSurface=Color(0xFFFFF8EC), surfaceVariant=Color(0xFF36312D),secondaryContainer=Color(0xFF594328)
+                primary=Color(0xFFF3C57B), onPrimary=Color(0xFF271B0B), background=Color(0xFF191817), surface=Color(0xFF262423), onSurface=Color(0xFFFFF8EC), surfaceVariant=Color(0xFF36312D),secondaryContainer=Color(0xFF594328),onSecondaryContainer=Color(0xFFFFE2B8),secondary=Color(0xFFF3C57B),surfaceContainer=Color(0xFF332F2D),onSurfaceVariant=Color(0xFFDED5CE),outline=Color(0xFFA99E91)
             )) {
                 Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon,session.notices)
             }
@@ -111,24 +111,45 @@ object ComposeWorkspace {
 private val Champagne=Color(0xFFE3C99B)
 private val Pearl=Color(0xFFE8E5E3)
 private val BubbleInk=Color(0xFF30261F)
-private val BubbleRim=Color(0xFFF7EDDD)
-private val BubbleGradient=Brush.horizontalGradient(listOf(Color(0xFFF6ECE0),Color(0xFFF9F4EE)))
-@Composable private fun Modifier.bubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(BubbleGradient)
+private val BubbleRim=Color(0x46FFE1BA)
+@Composable private fun Modifier.bubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(Graphite)
 @Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this else this.bubble(radius)
-@Composable private fun BubbleContent(content:@Composable ()->Unit){
-    if(LocalLight.current)content()
-    else MaterialTheme(colorScheme=remember{lightColorScheme(primary=Color(0xFF774C16),onPrimary=Color.White,background=Pearl,onBackground=BubbleInk,surface=Pearl,onSurface=BubbleInk,surfaceVariant=Color(0xFFE4E8F1),onSurfaceVariant=Color(0xFF48424A),outline=Color(0xFF78859A),secondaryContainer=Color(0xFFE2D4BF),onSecondaryContainer=BubbleInk,error=Color(0xFF9A2424))}){
-        CompositionLocalProvider(LocalContentColor provides BubbleInk){content()}
-    }
-}
 @Composable private fun TactileGlyph(icon:ImageVector,description:String?=null,tint:Color=MaterialTheme.colorScheme.primary,size:Int=20){
     Box(Modifier.size((size+8).dp),contentAlignment=Alignment.Center){
         Icon(icon,description,tint=tint,modifier=Modifier.size(size.dp))
     }
 }
-@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFFFFAF5).copy(alpha=.90f)else Color(0xFFF6EDE0)
-@Composable private fun sampleBorder()=BorderStroke(1.dp,if(LocalLight.current)Color(0xFFE6D7C3)else Color(0xFF9AA5B8))
-@Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=sampleSurface(),contentColor=if(LocalLight.current)MaterialTheme.colorScheme.onSurface else BubbleInk)
+@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFFFFCF9) else Color(0xFF282526)
+@Composable private fun fieldEdge()=if(LocalLight.current)Color(0xFFD9CABA) else Color(0xFF675E58)
+@Composable private fun sampleBorder()=BorderStroke(1.dp,fieldEdge())
+@Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=brass(),contentColor=if(LocalLight.current)Color.White else Navy)
+private val FieldShape=RoundedCornerShape(14.dp)
+@Composable private fun fieldColors()=OutlinedTextFieldDefaults.colors(
+    focusedContainerColor=sampleSurface(),unfocusedContainerColor=sampleSurface(),
+    errorContainerColor=sampleSurface(),disabledContainerColor=sampleSurface(),
+    focusedBorderColor=brass(),unfocusedBorderColor=fieldEdge(),
+    focusedLabelColor=brass(),unfocusedLabelColor=brass(),
+    focusedLeadingIconColor=brass(),unfocusedLeadingIconColor=brass()
+)
+@Composable private fun ChoiceField(title:String,value:String,modifier:Modifier,placeholder:String="Select",
+    enabled:Boolean=true,invalid:Boolean=false,onClick:()->Unit){
+    val accent=if(invalid)MaterialTheme.colorScheme.error else brass()
+    val ink=studioInk()
+    Surface(modifier=modifier.heightIn(min=56.dp),shape=FieldShape,color=sampleSurface(),
+        contentColor=ink,border=if(invalid)BorderStroke(2.dp,accent) else sampleBorder(),
+        onClick=onClick,enabled=enabled){
+        Row(Modifier.padding(start=12.dp,end=8.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                Text(title,fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.SemiBold,
+                    color=accent.copy(alpha=if(enabled)1f else .72f))
+                Text(value.ifEmpty{placeholder},fontSize=14.sp,lineHeight=20.sp,
+                    color=ink.copy(alpha=when{!enabled->.55f;value.isEmpty()->.78f;else->1f}),
+                    maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.KeyboardArrowDown,null,tint=accent.copy(alpha=if(enabled)1f else .48f),modifier=Modifier.size(20.dp))
+        }
+    }
+}
 private fun Modifier.tabShadow(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp))
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
 private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("New Sample","Create",Icons.Default.Add),Nav("Scan","Scan",Icons.Default.Search),Nav("Barcode","Barcode",Icons.Default.Search),Nav("More","Settings",Icons.Default.Settings))
@@ -241,7 +262,7 @@ private val LocalLight=compositionLocalOf{false}
 
     if(displayName.isBlank()||editName){
         var draft by remember(editName){mutableStateOf(displayName)}
-        AlertDialog(onDismissRequest={if(displayName.isNotBlank())editName=false},title={Text(if(displayName.isBlank())"Welcome to Cloth ’O’ Fit" else "Edit your name")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Enter your name to personalize your workspace.");OutlinedTextField(value=draft,onValueChange={draft=it.take(80)},label={Text("Full name")},singleLine=true)}},confirmButton={TextButton(enabled=draft.isNotBlank(),onClick={if(a.saveUserName(draft)){displayName=a.userName();editName=false}}){Text("Continue")}},dismissButton={if(displayName.isNotBlank())TextButton(onClick={editName=false}){Text("Cancel")}})
+        AlertDialog(onDismissRequest={if(displayName.isNotBlank())editName=false},title={Text(if(displayName.isBlank())"Welcome to Cloth ’O’ Fit" else "Edit your name")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Enter your name to personalize your workspace.");OutlinedTextField(shape=FieldShape,value=draft,onValueChange={draft=it.take(80)},label={Text("Full name")},singleLine=true)}},confirmButton={TextButton(enabled=draft.isNotBlank(),onClick={if(a.saveUserName(draft)){displayName=a.userName();editName=false}}){Text("Continue")}},dismissButton={if(displayName.isNotBlank())TextButton(onClick={editName=false}){Text("Cancel")}})
     }
     if(displayName.isBlank()){Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background));return}
     LaunchedEffect(a){
@@ -417,8 +438,8 @@ private val LocalLight=compositionLocalOf{false}
         val cell=(maxWidth-8.dp)/5
         val popupWidth=76.dp
         val x=animateFloatAsState(preview.toFloat(),tween(110,easing=MotionEase),label="preview position")
-        Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.tabShadow(17)else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
-            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){NavArtwork(preview,if(light)accents[preview]else BubbleInk);Spacer(Modifier.height(4.dp));Text(navs[preview].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(light)accents[preview]else BubbleInk)}
+        Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.tabShadow(17)else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
+            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){NavArtwork(preview,accents[preview]);Spacer(Modifier.height(4.dp));Text(navs[preview].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=accents[preview])}
         }
     }
     }
@@ -439,8 +460,8 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun Section(text:String){Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current
-    Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=if(light)Color(0xFF30261F) else BubbleInk),border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
-        BubbleContent{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)}
+    Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=studioInk()),border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
 }
 @Composable private fun FastListCard(content:@Composable ColumnScope.()->Unit){
@@ -466,7 +487,7 @@ private val LocalLight=compositionLocalOf{false}
 }
 @Composable private fun Action(text:String,sub:String,icon:ImageVector,onClick:()->Unit){
     val light=LocalLight.current
-    Surface(onClick=onClick,shape=RoundedCornerShape(13.dp),color=if(light)sampleSurface()else Color.Transparent,contentColor=if(light)Navy else BubbleInk,border=sampleBorder(),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(13)else Modifier.bubbleFill(13))){
+    Surface(onClick=onClick,shape=RoundedCornerShape(13.dp),color=if(light)sampleSurface()else Color.Transparent,contentColor=studioInk(),border=sampleBorder(),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(13)else Modifier.bubbleFill(13))){
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){TactileGlyph(icon);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(text,fontWeight=FontWeight.Medium);Text(sub,style=MaterialTheme.typography.bodySmall)};TactileGlyph(Icons.Default.KeyboardArrowRight,size=16)}
     }
 }
@@ -715,8 +736,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         item{ModeStrip(listOf("Scan","Browse"),if(autoScan)"Scan" else "Browse"){if((it=="Scan")!=autoScan)a.navigate(if(autoScan)"Barcode" else "Scan")}}
         if(!autoScan)item{
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                OutlinedTextField(phrase,{phrase=it},singleLine=true,modifier=Modifier.weight(1f),leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search style, barcode or description",fontSize=12.sp)},shape=RoundedCornerShape(17.dp))
-                IconButton(onClick={refine=!refine}){Icon(Icons.Default.List,"Master filters")}
+                OutlinedTextField(phrase,{phrase=it},singleLine=true,modifier=Modifier.weight(1f),leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text("Search style, barcode or description",fontSize=12.sp)},shape=FieldShape,colors=fieldColors())
+                IconButton(onClick={refine=!refine}){Icon(Icons.Default.List,"Master filters",tint=if(refine||filters.isNotEmpty())brass() else studioInk())}
             }
         }
         if(!autoScan)item{
@@ -728,9 +749,11 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                             Icon(Icons.Default.ArrowDropDown,"Choose garment type",tint=brass())
                         }
                     }
-                    DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false}){
+                    DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false},shape=FieldShape,containerColor=MaterialTheme.colorScheme.surface,border=sampleBorder()){
                         garments.forEach{(label,terms)->
-                            DropdownMenuItem(text={Text(label)},onClick={
+                            val chosen=terms==filters["_dept"].orEmpty()
+                            DropdownMenuItem(text={Text(label,color=if(chosen)brass() else studioInk())},
+                                trailingIcon={if(chosen)Icon(Icons.Default.Check,null,tint=brass())},onClick={
                                 menuOpen=false
                                 if(terms.isEmpty())filters.remove("_dept")else filters["_dept"]=terms
                                 lookup()
@@ -744,7 +767,7 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         if(scanning||closing||autoScan)item{
             val light=LocalLight.current
             val shape=RoundedCornerShape(22.dp)
-            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=BubbleInk,border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9)else BubbleRim)){
+            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9)else BubbleRim)){
                 BoxWithConstraints(Modifier.fillMaxWidth().height(218.dp).clip(shape)){
                     if(cameraVisible){
                         EmbeddedBarcodeCamera(a,Modifier.fillMaxSize(),torch,onCode={code->
@@ -766,8 +789,8 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
                     }else{
                         Column(Modifier.fillMaxSize().clickable(enabled=!scanning){requestScanner()}.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                             ApertureArtwork({aperture.value},Modifier.size(140.dp).graphicsLayer{val scale=1f+lensZoom.value*(maxOf(this@BoxWithConstraints.maxWidth.value,218f)/140f*1.8f-1f);scaleX=scale;scaleY=scale;translationY=lensZoom.value*15.dp.toPx()})
-                            Text(if(scanning) " " else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=BubbleInk,modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
-                            Text(if(scanning)" " else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=BubbleInk,modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
+                            Text(if(scanning) " " else "Tap to scan barcode",fontWeight=FontWeight.Bold,color=studioInk(),modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
+                            Text(if(scanning)" " else "Camera shutter closed",style=MaterialTheme.typography.labelSmall,color=studioInk(),modifier=Modifier.graphicsLayer{alpha=1f-lensZoom.value})
                         }
                     }
                 }
@@ -796,13 +819,11 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         if(cameraError.isNotBlank())item{Panel{Text(cameraError,color=MaterialTheme.colorScheme.error)}}
         if(refine)item{
             Panel{
-                Section("Search barcode / Item Master")
+                Section("Item Master filters")
                 fieldNames.chunked(2).forEach{pair->
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         pair.forEach{f->
-                            Surface(onClick={picker=f},shape=RoundedCornerShape(12.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,border=sampleBorder(),modifier=Modifier.weight(1f).bubbleFill(12)){
-                                Column(Modifier.padding(12.dp)){Text(f,fontSize=11.sp,fontWeight=FontWeight.Medium);Row(verticalAlignment=Alignment.CenterVertically){Text(filters[f].orEmpty().ifEmpty{"Select / search"},Modifier.weight(1f),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis);TactileGlyph(Icons.Default.ArrowDropDown,size=16)}}
-                            }
+                            ChoiceField(f,filters[f].orEmpty(),Modifier.weight(1f),"Select / search"){picker=f}
                         }
                     }
                 }
@@ -876,13 +897,19 @@ private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D2
         ModalBottomSheet(onDismissRequest={picker=null},containerColor=if(LocalLight.current)Color(0xFFFFF9F1) else Color(0xFF292522),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Select "+field,fontWeight=FontWeight.Bold,fontSize=19.sp)
-                OutlinedTextField(value=query,onValueChange={query=it},label={Text("Search master")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(shape=FieldShape,colors=fieldColors(),value=query,onValueChange={query=it},label={Text("Search master")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Box(Modifier.fillMaxWidth().height(3.dp)){if(busy)LinearProgressIndicator(Modifier.fillMaxSize())}
                 if(failed.isNotBlank())Text(failed,color=MaterialTheme.colorScheme.error)
-                LazyColumn(Modifier.fillMaxWidth().height(280.dp)){
+                LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).heightIn(max=280.dp)){
                     if(!busy&&choices.isEmpty()&&failed.isBlank())item{Text("No matching master values")}
                     items(choices,key={it},contentType={"choice"}){value->
-                        Row(Modifier.fillMaxWidth().height(46.dp).clickable{filters[field]=value;picker=null;lookup()}.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){Text(value,maxLines=1,overflow=TextOverflow.Ellipsis)}
+                        val chosen=filters[field]==value
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(FieldShape)
+                            .background(if(chosen)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .clickable{filters[field]=value;picker=null;lookup()}.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                            Text(value,Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,color=studioInk())
+                            if(chosen)Icon(Icons.Default.Check,null,tint=brass())
+                        }
                     }
                 }
                 if(field=="Barcode / Item Code"&&query.isNotBlank())Button(onClick={filters.clear();filters[field]=query.trim();picker=null;lookup()},modifier=Modifier.fillMaxWidth()){Text("Search barcode / item code")}
@@ -1162,8 +1189,8 @@ private val studioSettings=listOf(
     LaunchedEffect(query){scroll.scrollTo(0)}
     androidx.activity.compose.BackHandler(enabled=query.isNotEmpty()){query="";focus.clearFocus()}
     Column(frame.padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        OutlinedTextField(value=query,onValueChange={query=it},singleLine=true,
-            modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),
+        OutlinedTextField(shape=FieldShape,colors=fieldColors(),value=query,onValueChange={query=it},singleLine=true,
+            modifier=Modifier.fillMaxWidth(),
             placeholder={Text("Search settings")},leadingIcon={Icon(Icons.Default.Search,null,tint=brass())},
             trailingIcon={if(query.isNotEmpty())TextButton(onClick={query="";focus.clearFocus()}){Text("Clear")}},
             keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
@@ -1363,7 +1390,7 @@ private val studioSettings=listOf(
                     TextButton(onClick={grid=!grid}){Text(if(grid)"List" else "Grid")}
                     IconButton(onClick={load(true)},enabled=!busy){Icon(Icons.Default.Refresh,"Refresh")}
                 }
-                OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(bottom=10.dp),shape=RoundedCornerShape(18.dp),singleLine=true,placeholder={Text("DGN, vendor, brand or product",fontSize=14.sp)},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotEmpty())TextButton(onClick={query=""}){Text("Clear")}})
+                OutlinedTextField(query,{query=it},shape=FieldShape,colors=fieldColors(),modifier=Modifier.fillMaxWidth().padding(bottom=10.dp),singleLine=true,placeholder={Text("DGN, vendor, brand or product",fontSize=14.sp)},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotEmpty())TextButton(onClick={query=""}){Text("Clear")}})
                 ModeStrip(listOf("All","Pending","Synced"),scope){scope=it}
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
                     FilterChip(selected=from==today&&to==today,onClick={if(from==today&&to==today){from="";to=""}else{from=today;to=today}},label={Text("Today only")})
@@ -1550,19 +1577,16 @@ private fun sizeRank(x:String):Int{
                 val shown=if(f.multi)selected.joinToString(", ") else values[f.key].orEmpty()
                 val anchor=anchors[f.key]
                 val issue=f.key in invalid
-                Surface(modifier=(if(anchor!=null)m.bringIntoViewRequester(anchor)else m).heightIn(min=52.dp).clip(RoundedCornerShape(12.dp)),shape=RoundedCornerShape(12.dp),color=if(LocalLight.current)sampleSurface()else Color(0xFFF6EDE0),contentColor=Navy,border=if(issue)BorderStroke(2.dp,Color(0xFFB63427))else BorderStroke(1.dp,Color(0x33966636)),onClick={picker=f},enabled=enabled(f)){
-                    Column(Modifier.padding(horizontal=12.dp,vertical=6.dp)){
-                        Text(f.title+if(f.key in required)" *" else "",style=MaterialTheme.typography.labelSmall,color=if(issue)Color(0xFFA62519)else Color(0xFF865317))
-                        Row(verticalAlignment=Alignment.CenterVertically){Text(shown.ifEmpty{"Select"},Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis);TactileGlyph(Icons.Default.ArrowDropDown,size=18)}
-                    }
-                }
+                ChoiceField(f.title+if(f.key in required)" *" else "",shown,
+                    if(anchor!=null)m.bringIntoViewRequester(anchor)else m,
+                    enabled=enabled(f),invalid=issue){picker=f}
             }
         Fold("Photo",1,initial=true){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
                 Box{
-                    Surface(onClick={if(photo!=null)enlarge=true else {focus.clearFocus();photoMenu=true}},enabled=ready&&!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=BubbleInk,border=sampleBorder()){
+                    Surface(onClick={if(photo!=null)enlarge=true else {focus.clearFocus();photoMenu=true}},enabled=ready&&!saving&&!cutting,modifier=Modifier.size(if(photo==null)76.dp else 104.dp).then(if(LocalLight.current)Modifier.tabShadow(14)else Modifier.bubble(14)),shape=RoundedCornerShape(14.dp),color=if(LocalLight.current)sampleSurface()else Color.Transparent,contentColor=studioInk(),border=sampleBorder()){
                         if(photo!=null){val image=remember(photo){photo!!.asImageBitmap()};Image(image,"Garment photo",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
-                        else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.semantics{contentDescription="Add garment photo"}){PhotoSourceIcon(1,BubbleInk)};Text("Photo (optional)",fontSize=9.sp)}
+                        else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.semantics{contentDescription="Add garment photo"}){PhotoSourceIcon(1,brass())};Text("Photo (optional)",fontSize=9.sp)}
                     }
                     if(photoMenu&&photo==null)SamplePhotoMenu(a,false){photoMenu=false}
                 }
@@ -1609,7 +1633,7 @@ private fun sizeRank(x:String):Int{
             SelectBox(fields[3],Modifier.fillMaxWidth())
         }
         Fold("Specifications",5,initial=true,expand=attempt){
-            OutlinedTextField(isError="category1" in invalid,value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No. *")},singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("category1")))
+            OutlinedTextField(shape=FieldShape,colors=fieldColors(),isError="category1" in invalid,value=values["category1"].orEmpty(),onValueChange={values["category1"]=it},label={Text("DGN No. *")},singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("category1")))
             SelectBox(fields[4])
             SelectBox(fields[5])
             for(i in 6..8 step 2){Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){SelectBox(fields[i],Modifier.weight(1f));SelectBox(fields[i+1],Modifier.weight(1f))}}
@@ -1624,7 +1648,7 @@ private fun sizeRank(x:String):Int{
                     if(amount!=null)Text("Difference "+String.format(java.util.Locale.US,"%+.2f",amount-paid)+" INR"+if(paid>0)String.format(java.util.Locale.US," (%+.1f%%)",100*(amount-paid)/paid)else "")
                 }
             }
-            OutlinedTextField(isError="rate" in invalid,value=price,onValueChange={price=it},label={Text("Rate (INR) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("rate")))
+            OutlinedTextField(shape=FieldShape,colors=fieldColors(),isError="rate" in invalid,value=price,onValueChange={price=it},label={Text("Rate (INR) *")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,enabled=ready&&!saving,modifier=Modifier.fillMaxWidth().bringIntoViewRequester(anchors.getValue("rate")))
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.End){
             OutlinedButton(onClick={confirmClear=true},enabled=ready&&!saving&&!cutting&&(values.isNotEmpty()||sizes.isNotEmpty()||colours.isNotEmpty()||price.isNotEmpty()||photo!=null),border=sampleBorder(),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(LocalLight.current)Navy else WhiteIce),shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Refresh,contentDescription=null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Clear all")}
@@ -1650,7 +1674,7 @@ private fun sizeRank(x:String):Int{
     }
     picker?.let{f->
         val selected=if(f.key=="category4")sizes else colours
-        key(f.key){PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),values["vendor"].orEmpty(),if(f.multi)selected.toSet() else emptySet(),onClose={picker=null},onSingle={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);apply(f,it);if(f.key in sticky)a.rememberChoice(f.key,it)
+        key(f.key){PickerSheet(a,f,values["division"].orEmpty(),values["section"].orEmpty(),values["dept"].orEmpty(),values["vendor"].orEmpty(),if(f.multi)selected.toSet() else setOfNotNull(values[f.key]),onClose={picker=null},onSingle={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);apply(f,it);if(f.key in sticky)a.rememberChoice(f.key,it)
             val next=when(f.key){"division"->fields[1];"section"->fields[2];"vendor"->Field("Brand","category2",custom=true);"category2"->fields[3];else->null}
             picker=next?.takeIf{values[it.key].isNullOrBlank()&&enabled(it)};focus.clearFocus()},onMulti={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);selected.clear();selected.addAll(it);picker=null;focus.clearFocus()})}
     }
@@ -1690,7 +1714,7 @@ private fun sizeRank(x:String):Int{
     ModalBottomSheet(onDismissRequest=onClose,containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Select "+f.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))}
-            OutlinedTextField(value=query,onValueChange={query=it},leadingIcon={TactileGlyph(Icons.Default.Search,size=18)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(shape=FieldShape,colors=fieldColors(),value=query,onValueChange={query=it},leadingIcon={TactileGlyph(Icons.Default.Search,size=18)},placeholder={Text("Search "+f.title.lowercase())},singleLine=true,modifier=Modifier.fillMaxWidth())
             val recents=remember(f.key,options){
                 val json=org.json.JSONArray(a.recentChoices(f.key))
                 (0 until json.length()).map{json.getString(it)}.filter{it in options}
@@ -1700,7 +1724,7 @@ private fun sizeRank(x:String):Int{
             }
             val raw=query.trim()
             val canAdd=f.custom&&!loading&&!filtering&&appliedQuery==raw.lowercase(java.util.Locale.ROOT)&&indexed.size==options.size&&error.isEmpty()&&raw.isNotEmpty()&&raw.length<=200&&!exactMatch&&selected.none{it.equals(raw,true)}&&(f.key!="string_desc5"||!raw.all{it.isDigit()}||(raw.toIntOrNull()?:0)>0)
-            Box(Modifier.fillMaxWidth().height(42.dp)){if(canAdd)TextButton(onClick={
+            if(canAdd)Box(Modifier.fillMaxWidth().heightIn(min=48.dp)){TextButton(onClick={
                 val x=raw
                 if(f.multi){
                     if(f.key=="string_desc5"&&x.all{it.isDigit()}){selected.clear();selected.add(x)}
@@ -1710,12 +1734,12 @@ private fun sizeRank(x:String):Int{
             },modifier=Modifier.fillMaxWidth()){Text("Add new: "+raw,modifier=Modifier.weight(1f))}}
             Box(Modifier.fillMaxWidth().height(3.dp)){if(loading||filtering)LinearProgressIndicator(Modifier.fillMaxSize())}
             if(error.isNotEmpty()){Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={retry++}){Text("Retry")}} else Text(if(f.key=="category4"&&options.isEmpty())"No sizes found for this vendor. Type a size to add it." else filtered.size.toString()+" options",style=MaterialTheme.typography.bodySmall)
-            LazyColumn(Modifier.fillMaxWidth().height(280.dp)){
+            LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).heightIn(max=280.dp)){
                 items(filtered,key={it},contentType={"option"}){x->
                     val checked=x in selected
-                    Row(Modifier.fillMaxWidth().height(48.dp).background(if(checked)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable{if(f.multi){if(checked)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)}.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(FieldShape).background(if(checked)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable{if(f.multi){if(checked)selected.remove(x) else{if(f.key=="string_desc5")selected.removeAll{it.all{c->c.isDigit()}};selected.add(x)}}else onSingle(x)}.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
                         Text(x,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-                        if(f.multi)Checkbox(checked=checked,onCheckedChange=null)else Icon(Icons.Default.KeyboardArrowRight,null,modifier=Modifier.size(16.dp))
+                        if(f.multi)Checkbox(checked=checked,onCheckedChange=null)else Icon(if(checked)Icons.Default.Check else Icons.Default.KeyboardArrowRight,null,tint=brass(),modifier=Modifier.size(18.dp))
                     }
                 }
             }
@@ -1729,8 +1753,8 @@ private fun sizeRank(x:String):Int{
       Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Section("Private backend settings")
         Text("Connect to your Apps Script deployment. Leave the access key blank to keep the existing key.",style=MaterialTheme.typography.bodySmall)
-        OutlinedTextField(value=url,onValueChange={url=it;error=""},label={Text("Deployment URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-        OutlinedTextField(value=secret,onValueChange={secret=it;error=""},label={Text("Access key")},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=if(reveal)VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={TextButton(onClick={reveal=!reveal}){Text(if(reveal)"Hide" else "Show")}})
+        OutlinedTextField(shape=FieldShape,colors=fieldColors(),value=url,onValueChange={url=it;error=""},label={Text("Deployment URL")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        OutlinedTextField(shape=FieldShape,colors=fieldColors(),value=secret,onValueChange={secret=it;error=""},label={Text("Access key")},modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=if(reveal)VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={TextButton(onClick={reveal=!reveal}){Text(if(reveal)"Hide" else "Show")}})
         if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
         Button(colors=sampleButtonColors(),border=sampleBorder(),elevation=ButtonDefaults.buttonElevation(defaultElevation=3.dp,pressedElevation=3.dp,focusedElevation=3.dp,hoveredElevation=3.dp),onClick={if(a.saveConnection(url.trim(),secret)){a.navigate("Masters")}else error="Enter a valid Apps Script URL and access key (32+ characters)."},modifier=Modifier.fillMaxWidth()){Text("Save connection")}
         TextButton(onClick={a.backPage()}){Text("Cancel")}
