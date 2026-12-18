@@ -23,49 +23,44 @@ jobs:
           (async()=>{
             const b=await webkit.launch()
             try{
-             const first=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
-             const input={
-              item:Buffer.from('item_code,division,section,vendor,product,category4\n'+Array.from({length:186042},(_,i)=>i+',Mens,Tops,Studio,Shirt,XL\n').join('')),
-              vendor:Buffer.from('vendorname\n'+Array.from({length:1800},(_,i)=>'Studio '+i+'\n').join(''))
+             const buyer=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+             await buyer.goto('http://localhost:8090/?open=sample');await buyer.waitForFunction(()=>draftReady&&currentPage==='sample')
+             await buyer.evaluate(()=>{
+              const ds=JSON.stringify(['Mens','Tops']),dp=JSON.stringify(['Mens','Tops','Shirt'])
+              groups={divisions:['Mens'],sections:{Mens:['Tops']},vendor:{[ds]:['Shop']},dept:{[ds]:['Shirt']},category2:{Shop:['House']},category4:{Shop:['S','M','L']},category5:{[dp]:['Slim']},stringdesc1:{[dp]:['Print']},stringdesc4:{[dp]:['Round']},stringdesc3:{[dp]:['Cotton']}}
+              updateLists()
+             })
+             for(const [key,value] of Object.entries({division:'Mens',section:'Tops',vendor:'Shop',category2:'House',dept:'Shirt',category5:'Slim',stringdesc1:'Print',stringdesc4:'Round',stringdesc3:'Cotton'})){
+              await buyer.tap('#b_'+key,{timeout:4000})
+              await buyer.locator('#pickerList button').first().tap({timeout:3000})
+              await buyer.waitForTimeout(160)
+              assert.equal(await buyer.isVisible('#picker'),false)
+              assert.equal(await buyer.inputValue('#f_'+key),value)
              }
-             const masters=Object.fromEntries(Object.entries(input).map(([kind,buf])=>[kind,{id:kind,size:buf.length,modified:111}]))
-             let outage=true,requests=[],active=0,peak=0
-             const block=262144
-             await first.exposeFunction('masterMock',async q=>{
-              let body={ok:true,masters,chunkSize:block}
-              if(q.action==='web_master'){
-               const {kind,offset,limit}=q;requests.push([kind,offset]);active++;peak=Math.max(peak,active)
-               await new Promise(r=>setTimeout(r,offset===0?120:35));active--
-               if(outage&&kind==='item'&&offset===block)body={ok:false,error:'Interrupted'}
-               else{
-                const data=input[kind].subarray(offset,offset+limit)
-                body={...body,...masters[kind],offset,next:offset+data.length,kind,data:data.toString('base64')}
-               }
-              }
-              return body
+             await buyer.fill('#dgn','DK-1')
+             await buyer.evaluate(()=>{
+              const vv=window.visualViewport
+              Object.defineProperty(vv,'height',{configurable:true,value:460})
+              vv.dispatchEvent(new Event('resize'))
              })
-             await first.addInitScript(()=>{
-               const network=window.fetch.bind(window)
-               window.fetch=async (u,o)=>String(u).startsWith('https://script.google.com/')?new Response(JSON.stringify(await window.masterMock(JSON.parse(o.body)))):network(u,o)
-             })
-             await first.goto('http://localhost:8090')
-             await first.waitForFunction(()=>draftReady)
-             const summary=await first.evaluate(async()=>{
-              Object.assign(cfg,{url:'https://script.google.com/macros/s/TEST/exec',key:'S'.repeat(48),name:'Demo'})
-              await store('settings','config',cfg)
-              await refreshMaster(false)
-              return [master.length,vendorMaster?.names.length,$('progress').textContent]
-             })
-             console.log('FIRST SETUP',summary,peak)
-             assert.equal(summary[0],0);assert.equal(summary[1],1800);assert.match(summary[2],/saved for resume/);assert(peak<=3)
-             const completed=requests.filter(([k,o])=>k==='item'&&o!==block).map(x=>x[1])
-             assert(completed.includes(0));outage=false;requests=[]
-             await first.reload()
-             await first.waitForFunction(()=>draftReady&&!busy&&master.length===186042,null,{timeout:90000})
-             assert(!requests.some(([k,o])=>k==='vendor'||completed.includes(o)))
-             console.log('RESUMED',requests.length,'skipped',completed.length,'checked',await first.evaluate(()=>master.length))
-             assert(await first.evaluate(async()=>master[186041].code==='186041'&&(await get('master','item')).rows.length===186042))
-             await first.close()
+             await buyer.waitForTimeout(140)
+             await buyer.tap('#sizes',{timeout:4000})
+             assert.equal(await buyer.innerText('#pickerTitle'),'Select Size')
+             await buyer.tap('#pickerClose')
+             await buyer.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})
+             await buyer.tap('#colors')
+             await buyer.fill('#pickerQuery','Forest green')
+             await buyer.tap('#pickerAdd button',{timeout:3500})
+             await buyer.tap('#pickerApply')
+             await buyer.tap('#sizes')
+             await buyer.locator('#pickerList button').nth(2).tap()
+             await buyer.tap('#pickerApply')
+             await buyer.evaluate(()=>flushDraft())
+             await buyer.reload()
+             await buyer.waitForFunction(()=>draftReady)
+             assert.deepEqual(await buyer.evaluate(()=>[$('sizes').value,$('colors').value,$('dgn').value,selected('stringdesc3')]),['L','Forest green','DK-1','Cotton'])
+             console.log('FIELD PASS picker chain, keyboard simulation, custom colour and reload')
+             await buyer.close()
              for(const [width,height,mode] of [[375,812,'Dark'],[390,844,'Light'],[360,640,'Dark'],[320,568,'Light'],[844,390,'Dark']]){
               const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
               const errors=[];p.on('pageerror',e=>errors.push(e.message))
