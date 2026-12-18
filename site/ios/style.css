@@ -496,8 +496,8 @@ input[type=search]::-webkit-search-decoration{-webkit-appearance:none}
 #facetClear{color:var(--accent);background:var(--wash)}
 
 /* Fit the entry grid to the space between the app bar and navigation. */
-body[data-screen=sample] main{container:entry / size;padding-bottom:0}
-#sample{max-width:760px;margin-inline:auto;padding:0}
+body[data-screen=sample] main{padding-bottom:0}
+#sample{container:entry / size;height:var(--entry-lock,100%);max-width:760px;margin-inline:auto;padding:0}
 #form{--gap:8px;--cell:56px;--inset:11px;--cols:2;padding:4px 0;margin:0}
 #form .sampleCommands{display:grid;grid-template-columns:minmax(60px,22fr) minmax(0,32fr) minmax(0,46fr);gap:var(--gap);margin:0 0 var(--gap)}
 #form .sampleCommands button{height:52px;min-height:44px;margin:0;padding:3px;font-size:14px}
@@ -662,5 +662,23 @@ body[data-screen=sample] #pageTitle::after,#entryGrid #duplicateLast{font-family
 #form #entryGrid #details>div:nth-child(even)>button{border-left:1px solid var(--field-edge)}
 #form #entryGrid :is(#fields,.specCore) :is(button,label){cursor:pointer}
 @container entry (max-height:574px){
- #form #entryGrid .specCore #colors{background-image:none!important;padding-left:0!important}
+ #form #entryGrid .specCore #colors span{background-image:none!important;padding-left:0!important}
+}
+
+/* One hit target for the caption, value, colour chips and chevron. */
+#form #entryGrid button.field{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#form #entryGrid button.field>*{pointer-events:none}
+#form #entryGrid button.field:active{background:var(--wash)}
+#form #entryGrid .specCore button.field span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#form #entryGrid .field:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+@container entry (min-height:575px){
+ #form #entryGrid .specCore button.field{flex-direction:row;align-items:center;gap:12px}
+ #form #entryGrid .specCore button.field small{font-size:14px;white-space:nowrap}
+ #form #entryGrid .specCore button.field span{flex:1;width:0;text-align:right}
+ #form #entryGrid :is(#fields,.specCore) button.field{min-height:max(40px,var(--cell))}
+}
+@container entry (max-height:574px){
+ #form #entryGrid .specCore button.field small{line-height:15px}
+ #form #entryGrid .specCore button.field span{font-size:13px}
+ #form #entryGrid .specCore button.field{min-height:var(--cell)}
 }
