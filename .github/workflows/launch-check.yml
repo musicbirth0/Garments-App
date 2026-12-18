@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6b50dc2608bba7c022590d25e58bbc37cb4380da
+          ref: f08651e90adc4f6da752712d224c4472fa0f6817
           persist-credentials: false
       - run: |
           npm install --no-save playwright
@@ -23,11 +23,50 @@ jobs:
           (async()=>{
             const b=await webkit.launch()
             try{
+             const first=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+             const input={
+              item:Buffer.from('item_code,division,section,vendor,product,category4\n'+Array.from({length:186042},(_,i)=>i+',Mens,Tops,Studio,Shirt,XL\n').join('')),
+              vendor:Buffer.from('vendorname\n'+Array.from({length:1800},(_,i)=>'Studio '+i+'\n').join(''))
+             }
+             const masters=Object.fromEntries(Object.entries(input).map(([kind,buf])=>[kind,{id:kind,size:buf.length,modified:111}]))
+             let outage=true,requests=[],active=0,peak=0
+             const block=262144
+             await first.route('https://script.google.com/**',async route=>{
+              const q=JSON.parse(route.request().postData())
+              let body={ok:true,masters,chunkSize:block}
+              if(q.action==='web_master'){
+               const {kind,offset,limit}=q;requests.push([kind,offset]);active++;peak=Math.max(peak,active)
+               await new Promise(r=>setTimeout(r,offset===0?120:35));active--
+               if(outage&&kind==='item'&&offset===block)body={ok:false,error:'Interrupted'}
+               else{
+                const data=input[kind].subarray(offset,offset+limit)
+                body={...body,...masters[kind],offset,next:offset+data.length,kind,data:data.toString('base64')}
+               }
+              }
+              await route.fulfill({json:body,headers:{'Access-Control-Allow-Origin':'*'}})
+             })
+             await first.goto('http://localhost:8090')
+             await first.waitForFunction(()=>draftReady)
+             const summary=await first.evaluate(async()=>{
+              Object.assign(cfg,{url:'https://script.google.com/macros/s/TEST/exec',key:'S'.repeat(48),name:'Demo'})
+              await store('settings','config',cfg)
+              await refreshMaster(false)
+              return [master.length,vendorMaster?.names.length,$('progress').textContent]
+             })
+             console.log('FIRST SETUP',summary,peak)
+             assert.equal(summary[0],0);assert.equal(summary[1],1800);assert.match(summary[2],/saved for resume/);assert(peak<=3)
+             const completed=requests.filter(([k,o])=>k==='item'&&o!==block).map(x=>x[1])
+             assert(completed.includes(0));outage=false;requests=[]
+             await first.reload()
+             await first.waitForFunction(()=>draftReady&&!busy&&master.length===186042,null,{timeout:90000})
+             assert(!requests.some(([k,o])=>k==='vendor'||completed.includes(o)))
+             console.log('RESUMED',requests.length,'skipped',completed.length,'checked',await first.evaluate(()=>master.length))
+             assert(await first.evaluate(async()=>master[186041].code==='186041'&&(await get('master','item')).rows.length===186042))
+             await first.close()
              for(const [width,height,mode] of [[375,812,'Dark'],[390,844,'Light'],[360,640,'Dark'],[320,568,'Light'],[844,390,'Dark']]){
               const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
               const errors=[];p.on('pageerror',e=>errors.push(e.message))
               await p.goto('http://localhost:8090/?open=sample');await p.waitForFunction(()=>draftReady&&currentPage==='sample',{},{timeout:8000})
-              await p.addStyleTag({content:"@container entry (min-height:575px){\n #form:has(#preview:not([hidden])){--cell:clamp(35px,calc((100cqh - 260px)/11),48px);--gap:3px}\n #form #entryGrid #details{display:grid}\n #form #entryGrid #details button.field{min-height:max(41px,var(--cell))}\n}\n@container entry (max-height:495px){\n #form{--gap:3px;--cell:39px}\n #form #entryGrid h3{font-size:14px}\n #form #entryGrid #pricing{gap:5px}\n #form #entryGrid #pricing .rateRow label,#form #entryGrid #pricing .compareValue{padding:1px 4px;font-size:11px}\n}\n@container entry (min-width:550px) and (max-height:495px){\n #form{--gap:2px;--cell:38px}\n #form #entryGrid #pricing{grid-column:1/-1}\n}\n#form #entryGrid #details .field:nth-child(even) button{border-left:1px solid var(--field-edge)}\n#form #entryGrid #fields #b_category2{order:0}\n#form #entryGrid #fields #b_vendor{order:1}\n#form #entryGrid #fields #b_dept{order:2}\n#form #entryGrid :is(#fields,#details,.specCore,.rateRow){overflow:hidden}\n#form #entryGrid button.field span{line-height:20px}\n#form #entryGrid #details{border-top:0}\n#form #entryGrid .specCore{border-radius:14px 14px 0 0}\n#form #entryGrid :is(#fields,#details,.specCore,.rateRow)>*{min-width:0}\n"})
               await p.evaluate(mode=>{
                 cfg.mode=mode;theme();go('sample')
                 for(const [key,value] of Object.entries({division:'Menswear',section:'Formal',vendor:'Pearl Textiles and Apparel',dept:'Oxford Shirt',category2:'Atelier'}))$('f_'+key).value=value
@@ -61,7 +100,7 @@ jobs:
                   return controls.filter(x=>{const r=x.getBoundingClientRect();return r.bottom>main.bottom+1||r.top<main.top-1||r.right>main.right+1||r.left<main.left-1}).map(x=>x.id)
                 })
                 console.log(width,photoAdded,issues)
-                if(issues.length)console.log("OVERFLOW",width,issues)
+                assert.deepEqual(issues,[])
               }
               await p.tap('#save');await p.waitForSelector('#reviewSample[open]');await shot('Review')
               assert.deepEqual(await p.locator('#reviewDetails strong').allTextContents(),['Pearl Textiles and Apparel','Oxford Shirt','Menswear','Formal','Atelier'])
