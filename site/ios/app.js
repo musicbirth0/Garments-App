@@ -25,7 +25,7 @@ $('saveName').onclick=async()=>{
  try{await store('settings','config',{...cfg,name});cfg.name=name;$('profileEdit').hidden=true;status()}catch{notice('Unable to save name')}
 };
 $('settingsSync').onclick=()=>{if(!navigator.onLine||!validConfig(cfg.url,cfg.key))notice('Check your connection settings and internet');else{sync();notice('Checking pending samples')}};
-$('chooseQr').onclick=()=>$('qr').click();
+$('chooseQr').onclick=()=>{stopSetup();$('qr').click()};
 if(window.visualViewport){
  const viewport=window.visualViewport;
  let frame=0;
@@ -575,20 +575,24 @@ function decodeSetupFrame(src,max){
 }
 $('qrStart').onclick=async()=>{
  stopSetup();const token=setupEpoch,v=$('qrVideo');
+ $('qrCamera').hidden=false;v.hidden=true;
+ $('qrHint').textContent='Centre the setup QR in the camera or import a saved image.';
+ $('qrCamera').scrollIntoView({block:'nearest'});
  try{
   const feed=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});
   if(token!==setupEpoch){feed.getTracks().forEach(t=>t.stop());return}
-  setupFeed=feed;$('qrCamera').hidden=false;v.srcObject=feed;await v.play();
+  setupFeed=feed;v.hidden=false;v.srcObject=feed;await v.play();
   if(token!==setupEpoch)return;
+  $('qrCamera').scrollIntoView({block:'nearest'});
   $('qrHelp').textContent='Centre the complete setup QR in the camera.';
   function tick(){
    if(token!==setupEpoch)return;
    try{const raw=v.readyState>=2&&decodeSetupFrame(v,960);if(raw){stopSetup();activateQR(raw);return}}
-   catch{stopSetup();qrMessage('QR reader unavailable. Reopen the app.');return}
+   catch{stopSetup();$('qrCamera').hidden=false;v.hidden=true;$('qrHint').textContent='Camera unavailable. Import a saved setup QR below.';return}
    setupFrame=setTimeout(tick,220)
   }
   tick()
- }catch{if(token===setupEpoch){stopSetup();qrMessage('Allow camera access or import a saved QR image.')}}
+ }catch{if(token===setupEpoch){stopSetup();$('qrCamera').hidden=false;v.hidden=true;$('qrHint').textContent='Camera unavailable. Import a saved setup QR below.'}}
 };
 $('qr').onchange=async()=>{
  stopSetup();const token=setupEpoch,f=$('qr').files[0];$('qr').value='';if(!f)return;
@@ -883,7 +887,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>78){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.3.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>79){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.3.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.

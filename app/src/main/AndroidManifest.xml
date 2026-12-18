@@ -33,6 +33,7 @@
         <activity-alias android:name="com.garments.app.StudioRain" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
         <activity-alias android:name="com.garments.app.StudioSnow" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
         <activity-alias android:name="com.garments.app.StudioFestival" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/studio_mark" />
+        <activity android:name=".SetupQrActivity" android:screenOrientation="portrait" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden" />
         <activity android:name=".PortraitScannerActivity" android:screenOrientation="portrait" android:exported="false" android:theme="@style/zxing_CaptureTheme" android:windowSoftInputMode="stateAlwaysHidden" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />

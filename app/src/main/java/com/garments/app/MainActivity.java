@@ -248,7 +248,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     public void action(String name){
         switch(name){
             case "theme":setThemeMode(light?"Dark":"Light");break;
-            case "setup":scanSetup();break;case "setup_gallery":pickSetupImage();break;case "tap_share":nearbySetup().open();break;case "share":showSetupQr();break;case "configure":navigate("Connection");break;
+            case "setup":scanSetup();break;case "share":showSetupQr();break;case "configure":navigate("Connection");break;
             case "update":checkUpdates(true);break;case "item":pick(ITEM);break;case "vendor":pick(VENDOR);break;
             case "refresh":refreshMasters(true);break;case "sync":syncSamples();break;
         }
@@ -992,14 +992,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private NearbySetup nearby;
     private NearbySetup nearbySetup(){if(nearby==null)nearby=new NearbySetup(this);return nearby;}
     private void scanSetup(){
-        try{
-            Intent intent=new com.google.zxing.integration.android.IntentIntegrator(this)
-                .setCaptureActivity(PortraitScannerActivity.class)
-                .setDesiredBarcodeFormats(Collections.singletonList("QR_CODE"))
-                .setPrompt("Device setup • Scan the private QR from Settings on your other phone")
-                .setBeepEnabled(false).setOrientationLocked(true).createScanIntent();
-            startActivityForResult(intent,106);
-        }catch(Exception e){toast("Setup camera unavailable. Import a QR image instead.");}
+        startActivityForResult(new Intent(this,SetupQrActivity.class),106);
     }
     private void pickSetupImage(){
         try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,105);}
@@ -1296,6 +1289,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             return;
         }
         if(req==106){
+            if(result==RESULT_FIRST_USER){pickSetupImage();return;}
             if(result==RESULT_OK&&data!=null){
                 if("QR_CODE".equals(data.getStringExtra("SCAN_RESULT_FORMAT")))applySetup(data.getStringExtra("SCAN_RESULT"));
                 else toast("Scan a Cloth O Fit setup QR");
