@@ -1169,7 +1169,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         q.put("key",key);java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
         conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json");byte[] data=q.toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(data.length);conn.setInstanceFollowRedirects(false);
         try{try(OutputStream out=conn.getOutputStream()){out.write(data);}int status=conn.getResponseCode();if(status==302||status==303){String loc=conn.getHeaderField("Location");java.net.URL target=new java.net.URL(loc);if(!target.getProtocol().equals("https")||!target.getHost().equals("script.googleusercontent.com"))throw new IOException("Unexpected redirect");conn.disconnect();conn=(java.net.HttpURLConnection)target.openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);conn.setInstanceFollowRedirects(false);}
-            int code=conn.getResponseCode();if(code<200||code>=300)throw new IOException("Backend HTTP "+code+" — check Apps Script deployment and permissions");try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>1000000)throw new IOException("API response too large");}String response=out.toString("UTF-8").trim();if(!response.startsWith("{"))throw new IOException("Backend returned a webpage instead of JSON — check web app deployment");JSONObject r=new JSONObject(response);if(!r.optBoolean("ok"))throw new IOException(r.optString("error","API rejected request"));return r;}
+            int code=conn.getResponseCode();if(code<200||code>=300)throw new IOException("Backend HTTP "+code+" — check Apps Script deployment and permissions");try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>("web_master".equals(q.optString("action"))?3000000:1000000))throw new IOException("API response too large");}String response=out.toString("UTF-8").trim();if(!response.startsWith("{"))throw new IOException("Backend returned a webpage instead of JSON — check web app deployment");JSONObject r=new JSONObject(response);if(!r.optBoolean("ok"))throw new IOException(r.optString("error","API rejected request"));return r;}
         }finally{conn.disconnect();}
     }
     public String sampleSyncStatus(){return sampleUploadStatus;}
@@ -1474,21 +1474,44 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     }
                     File temp=File.createTempFile("master",".csv",context.getCacheDir());
                     try{
-                        java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL("https://drive.usercontent.google.com/download?id="+id+"&export=download&confirm=t").openConnection();conn.setConnectTimeout(20000);conn.setReadTimeout(120000);
-                        long expected=meta.getLong("size");if(expected<=0)throw new IOException("Empty master file");
+                        long expected=meta.getLong("size");
+                        if(expected<=0)throw new IOException("Empty master file");
                         int downloadEnd=start+(finish-start)*70/100;
                         progress(start,"Downloading "+name+"…",true,false);
-                        try(InputStream in=conn.getInputStream();OutputStream out=new BufferedOutputStream(new FileOutputStream(temp),262144)){
-                            String type=conn.getContentType();if(type!=null&&type.contains("text/html"))throw new IOException("Master download requires viewer access");
-                            byte[] buf=new byte[262144];int n,last=-1;long total=0,lastReport=0;
-                            while((n=in.read(buf))!=-1){checkSource();
-                                total+=n;if(total>expected)throw new IOException("Unexpected master size");out.write(buf,0,n);
-                                int downloadPercent=(int)(total*100/expected);
+                        // Request a full block even at EOF. Apps Script clips the last range.
+                        final int block=2097152;
+                        try(OutputStream out=new BufferedOutputStream(new FileOutputStream(temp),262144)){
+                            long offset=0;
+                            while(offset<expected){
+                                checkSource();
+                                JSONObject request=new JSONObject().put("action","web_master")
+                                    .put("kind",req==ITEM?"item":"vendor").put("id",id)
+                                    .put("modified",modified).put("offset",offset).put("limit",block);
+                                JSONObject part;
+                                for(int attempt=0;;attempt++){
+                                    try{part=apiAt(request,url,key);break;}
+                                    catch(IOException ex){
+                                        if(attempt>=2||"Unauthorized".equals(ex.getMessage()))throw ex;
+                                        Thread.sleep(750L<<attempt);
+                                        checkSource();
+                                    }
+                                }
+                                checkSource();
+                                long next=part.getLong("next");
+                                if(part.getLong("offset")!=offset||part.getLong("size")!=expected||
+                                    next<=offset||next-offset>block||next>expected||
+                                    !id.equals(part.optString("id",id))||part.optLong("modified",modified)!=modified)
+                                    throw new IOException(name+" changed during download. Refresh again.");
+                                byte[] bytes=android.util.Base64.decode(part.getString("data"),android.util.Base64.DEFAULT);
+                                if(bytes.length!=next-offset)throw new IOException("Incomplete "+name+" range");
+                                out.write(bytes);
+                                offset=next;
+                                int downloadPercent=(int)(offset*100/expected);
                                 percent=start+(downloadEnd-start)*downloadPercent/100;
-                                long now=android.os.SystemClock.elapsedRealtime();if(downloadPercent!=last&&(now-lastReport>=250||downloadPercent==100)){last=downloadPercent;lastReport=now;progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);}
+                                progress(percent,"Downloading "+name+" · "+downloadPercent+"%",true,false);
                             }
-                            if(total!=expected)throw new IOException("Incomplete master download");
-                        }finally{conn.disconnect();}
+                        }
+                        checkSource();
                         percent=downloadEnd;progress(percent,"Importing "+name+" into local database…",true,false);
                         if(!importCsv(Uri.fromFile(temp),req,downloadEnd,finish))throw new IOException(name+" import failed");
                         sources.edit().putString("remote_id"+req,id).putLong("remote_modified"+req,modified).apply();changed++;

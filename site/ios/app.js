@@ -279,7 +279,7 @@ async function fetchMasterFile(kind,m,backend,session={}){
    let r;
    for(let attempt=0;;attempt++){
     try{
-     r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:end-offset});
+     r=await api({action:'web_master',kind,id:m.id,modified:m.modified,offset,limit:block});
      break
     }catch(e){
      if(!navigator.onLine||attempt>=2||/401|403|unauthor|invalid key|changed/i.test(e.message))throw e;
@@ -306,7 +306,7 @@ async function fetchMasterFile(kind,m,backend,session={}){
    try{await download(start)}catch(e){stop=e}
   }
  }
- await Promise.all(Array.from({length:Math.min(3,missing.length)},lane));
+ await Promise.all(Array.from({length:Math.min(2,missing.length)},lane));
  if(stop)throw Error(stop.message+' · '+Math.floor(done*100/size)+'% saved for resume');
  ensureCurrent();report('Preparing');
  // Read in file order regardless of the order in which requests completed.
@@ -1046,7 +1046,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>81){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.4.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>81){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.4.2 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
