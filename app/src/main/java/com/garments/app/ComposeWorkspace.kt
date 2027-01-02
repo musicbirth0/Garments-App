@@ -97,11 +97,11 @@ object ComposeWorkspace {
         activity.setContent {
             val screen=session.screen
             MaterialTheme(colorScheme = if(screen.light) lightColorScheme(
-                primary=Color(0xFF845215), onPrimary=Color.White, background=Color(0xFFF8F2EA), surface=Color(0xFFFFFAF4), onSurface=Color(0xFF30261F), surfaceVariant=Color(0xFFF1E6D8),secondaryContainer=Color(0xFFF4DFC1),onSecondaryContainer=Color(0xFF382513),secondary=Color(0xFF845215),surfaceContainer=Color(0xFFFFFAF4),onSurfaceVariant=Color(0xFF60564E),outline=Color(0xFF938374)
+                primary=Color(0xFF1262E7), onPrimary=Color.White, background=Color(0xFFEEF5FF), surface=Color(0xFFF6F9FF), onSurface=Color(0xFF112445), surfaceVariant=Color(0xFFE3EFFF),secondaryContainer=Color(0xFFF4DFC1),onSecondaryContainer=Color(0xFF382513),secondary=Color(0xFF1262E7),surfaceContainer=Color(0xFFF6F9FF),onSurfaceVariant=Color(0xFF60564E),outline=Color(0xFF938374)
             ) else darkColorScheme(
-                primary=Color(0xFFF3C57B), onPrimary=Color(0xFF271B0B), background=Color(0xFF191817), surface=Color(0xFF262423), onSurface=Color(0xFFFFF8EC), surfaceVariant=Color(0xFF36312D),secondaryContainer=Color(0xFF594328),onSecondaryContainer=Color(0xFFFFE2B8),secondary=Color(0xFFF3C57B),surfaceContainer=Color(0xFF332F2D),onSurfaceVariant=Color(0xFFDED5CE),outline=Color(0xFFA99E91)
+                primary=Color(0xFF86B8FF), onPrimary=Color(0xFF112445), background=Color(0xFF101B30), surface=Color(0xFF1B2E49), onSurface=Color(0xFFF1F7FF), surfaceVariant=Color(0xFF233B59),secondaryContainer=Color(0xFF594328),onSecondaryContainer=Color(0xFFFFE2B8),secondary=Color(0xFF86B8FF),surfaceContainer=Color(0xFF332F2D),onSurfaceVariant=Color(0xFFDED5CE),outline=Color(0xFFA99E91)
             )) {
-                Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon,session.notices)
+                ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily=tiFont)){Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon,session.notices)}
             }
         }
     }
@@ -113,7 +113,7 @@ object ComposeWorkspace {
 }
 private val Champagne=Color(0xFFE3C99B)
 private val Pearl=Color(0xFFE8E5E3)
-private val BubbleInk=Color(0xFF30261F)
+private val BubbleInk=Color(0xFF112445)
 private val BubbleRim=Color(0x46FFE1BA)
 @Composable private fun Modifier.bubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(Graphite)
 @Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this else this.bubble(radius)
@@ -122,8 +122,8 @@ private val BubbleRim=Color(0x46FFE1BA)
         Icon(icon,description,tint=tint,modifier=Modifier.size(size.dp))
     }
 }
-@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFFFFCF9) else Color(0xFF282526)
-@Composable private fun fieldEdge()=if(LocalLight.current)Color(0xFFD9CABA) else Color(0xFF675E58)
+@Composable private fun sampleSurface()=if(LocalLight.current)Color(0xFFF6F9FF) else Color(0xFF203551)
+@Composable private fun fieldEdge()=if(LocalLight.current)Color(0xFFB9D1F4) else Color(0xFF49678D)
 @Composable private fun sampleBorder()=BorderStroke(1.dp,fieldEdge())
 @Composable private fun sampleButtonColors()=ButtonDefaults.buttonColors(containerColor=brass(),contentColor=if(LocalLight.current)Color.White else Navy)
 private val FieldShape=RoundedCornerShape(14.dp)
@@ -155,15 +155,19 @@ private val FieldShape=RoundedCornerShape(14.dp)
 }
 private fun Modifier.tabShadow(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp))
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
-private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("New Sample","Create",Icons.Default.Add),Nav("Scan","Scan",Icons.Default.Search),Nav("Barcode","Barcode",Icons.Default.Search),Nav("More","Settings",Icons.Default.Settings))
+private val tiFont=androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.titanium_inter))
+@Composable private fun TiIcon(i:Int,tint:Color,n:Int){
+    val id=when(i){0->R.drawable.ti_home;1->R.drawable.ti_plus;2->R.drawable.ti_samples;3->R.drawable.ti_scan;4->R.drawable.ti_settings;5->R.drawable.ti_hanger;6->R.drawable.ti_barcode;7->R.drawable.ti_sync;else->R.drawable.ti_bell}
+    Icon(painterResource(id),null,Modifier.size(n.dp),tint=tint)
+}
+private val navs=listOf(Nav("Home","Home",Icons.Default.Home),Nav("New Sample","Create",Icons.Default.Add),Nav("Samples","Samples",Icons.Default.Search),Nav("Scan","Scan",Icons.Default.Search),Nav("More","Settings",Icons.Default.Settings))
 private val WhiteIce=Color(0xFFF2FAFF)
-private val Mint=Color(0xFFEAC07B)
-private val Navy=Color(0xFF29231F)
+private val Mint=Color(0xFF86B8FF)
+private val Navy=Color(0xFF112445)
 private val LocalLight=compositionLocalOf{false}
 @Composable private fun BackgroundPlate(light:Boolean,home:Boolean){
-    Image(painterResource(if(light)R.drawable.satin0 else R.drawable.satin1),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-    val veil=animateFloatAsState(if(home).16f else .52f,tween(110,easing=MotionEase),label="Backdrop")
-    Box(Modifier.fillMaxSize().graphicsLayer{alpha=veil.value}.background(if(light)Color(0xFFFFFAF5) else Color(0xFF100F11)))
+    val stops=if(light)listOf(Color(0xFFEEF5FF),Color(0xFFC6DCFF),Color(0xFFF6F9FF),Color(0xFFD6E4F9)) else listOf(Color(0xFF111C31),Color(0xFF1A3154),Color(0xFF101B30),Color(0xFF142A48))
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(0f to stops[0],.34f to stops[1],.72f to stops[2],1f to stops[3])))
 }
 
 // A short, deterministic intro. Progress represents the intro sequence, not master synchronization.
@@ -174,7 +178,7 @@ private val LocalLight=compositionLocalOf{false}
         timeline.animateTo(1f,tween(110,easing=androidx.compose.animation.core.LinearEasing))
         complete()
     }
-    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFFBF3E7)else Color(0xFF191817))){
+    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFFBF3E7)else Color(0xFF101B30))){
         BackgroundPlate(light,false)
         Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
             Text("CLOTH ‘O’ FIT",fontSize=13.sp,fontWeight=FontWeight.SemiBold,letterSpacing=3.sp,color=if(light)Navy else WhiteIce)
@@ -313,7 +317,7 @@ private val LocalLight=compositionLocalOf{false}
                     val main=page=="Home"||page=="More"
                     if(page=="New Sample")SampleHeader{a.backPage()}
                     else Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        if(page=="Home")StudioMark(0,28,trace={launch.value})
+                        if(page=="Home")TiIcon(5,brass(),29)
                         else if(main)StudioMark(5,28)
                         else IconButton(onClick={a.backPage()}){Icon(Icons.Default.ArrowBack,"Back")}
                         Spacer(Modifier.width(7.dp))
@@ -414,7 +418,7 @@ private val LocalLight=compositionLocalOf{false}
     Box{
         CompactHeaderButton(light,"Notifications",{update=a.updateMessage();available=a.hasUpdate();upload=a.sampleSyncStatus();expanded=!expanded}){
             Box(Modifier.size(22.dp),contentAlignment=Alignment.Center){
-                Icon(Icons.Default.Notifications,null,modifier=Modifier.size(20.dp),tint=brass())
+                TiIcon(8,studioInk(),22)
                 if(available||sync.failed)Box(Modifier.align(Alignment.TopEnd).size(6.dp).background(Color(0xFFFF516C),RoundedCornerShape(4.dp)))
             }
         }
@@ -430,12 +434,12 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @Composable private fun ColourGlideBar(a:MainActivity,page:String,light:Boolean){
-    val accents=remember(light){List(5){if(light)Color(0xFF865317)else Color(0xFFF6CE8D)}}
-    val selectedIndex=navs.indexOfFirst{it.page==if(page in listOf("Masters","Connection","Samples","Notifications"))"More" else page}
+    val accents=remember(light){List(5){if(light)Color(0xFF1262E7)else Color(0xFF86B8FF)}}
+    val selectedIndex=navs.indexOfFirst{it.page==if(page in listOf("Masters","Connection","Notifications"))"More" else page}
     var hover by remember{mutableStateOf(-1)}
     val currentPage by rememberUpdatedState(page)
     BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp).fillMaxWidth()){
-    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=if(light)Color(0xCCFFF9F3)else Color(0xCB312D2B)){
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=if(light)Color(0xCCFFFFFF)else Color(0xCB172B47)){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
             awaitEachGesture{
@@ -472,12 +476,6 @@ private val LocalLight=compositionLocalOf{false}
         }){
             val cell=maxWidth/5
             val target=if(hover>=0)hover else selectedIndex
-            // Fade in place so a distant tap never lights up the intervening tabs.
-            navs.indices.forEach{index->
-                val highlight=animateFloatAsState(if(index==target)1f else 0f,tween(105,easing=MotionEase),label="selection")
-                Box(Modifier.offset(x=cell*index).width(cell).height(58.dp).graphicsLayer{alpha=highlight.value}
-                    .padding(horizontal=2.dp).background(if(light)Color(0xFFC58B34).copy(alpha=.13f)else Color(0xFFE4AC5D).copy(alpha=.11f),RoundedCornerShape(18.dp)))
-            }
             // A non-window overlay is drawn in the parent layout; no popup window steals the gesture.
             Row(Modifier.fillMaxWidth()){
                 navs.forEachIndexed{index,n->
@@ -486,10 +484,10 @@ private val LocalLight=compositionLocalOf{false}
                     val lift=animateFloatAsState(if(lifted)-8f else 0f,tween(110,easing=MotionEase),label="lift")
                     val zoom=animateFloatAsState(if(lifted)1.05f else 1f,tween(110,easing=MotionEase),label="icon lift")
                     Column(Modifier.weight(1f).semantics{selected=active;onClick{if(currentPage!=n.page)a.navigate(n.page);true}}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.then(if(index==2)Modifier.offset(y=(-7).dp).size(52.dp).background(Gold,RoundedCornerShape(50))else Modifier.size(25.dp)),contentAlignment=Alignment.Center){
-                            if(index==4) Icon(Icons.Default.Settings,null,tint=if(active)brass()else studioInk()) else NavArtwork(index,if(index==2)Color.White else if(active)brass() else studioInk())
+                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.size(46.dp,25.dp).background(if(active||lifted)brass().copy(alpha=.12f)else Color.Transparent,RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){
+                            TiIcon(index,if(active)brass()else studioInk().copy(alpha=.74f),24)
                         }
-                        if(index!=2)Text(n.title,fontSize=11.sp,color=if(active)brass()else studioInk(),fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
+                        Text(n.title,fontSize=11.sp,color=if(active)brass()else studioInk(),fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                     }
                 }
             }
@@ -501,7 +499,7 @@ private val LocalLight=compositionLocalOf{false}
         val popupWidth=76.dp
         val x=animateFloatAsState(preview.toFloat(),tween(110,easing=MotionEase),label="preview position")
         Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.tabShadow(17)else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
-            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){NavArtwork(preview,accents[preview]);Spacer(Modifier.height(4.dp));Text(navs[preview].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=accents[preview])}
+            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TiIcon(preview,accents[preview],22);Spacer(Modifier.height(4.dp));Text(navs[preview].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=accents[preview])}
         }
     }
     }
@@ -553,15 +551,15 @@ private val LocalLight=compositionLocalOf{false}
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){TactileGlyph(icon);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(text,fontWeight=FontWeight.Medium);Text(sub,style=MaterialTheme.typography.bodySmall)};TactileGlyph(Icons.Default.KeyboardArrowRight,size=16)}
     }
 }
-private val Gold=Brush.linearGradient(listOf(Color(0xFFFFECCA),Color(0xFFD5A254),Color(0xFF88531F),Color(0xFFEECA8B)))
+private val Gold=Brush.linearGradient(listOf(Color(0xFF3589FF),Color(0xFF1467F8),Color(0xFF1253CC),Color(0xFF2374FB)))
 // Elevation can bleed through translucent faces. Use a single gradient rim.
 private val PearlEdge=Brush.linearGradient(listOf(Color(0xB3FFFFFF),Color(0x50FFFFFF),Color(0x29785031)))
 private val MidnightEdge=Brush.linearGradient(listOf(Color(0x60FFFFFF),Color(0x21FFFFFF),Color(0x34D6BD9F)))
-private val Cream=Brush.linearGradient(listOf(Color(0xCEFFFCFA),Color(0x68F9E9D8),Color(0xABFFF9F1)))
-private val Porcelain=Brush.linearGradient(listOf(Color(0xF5FFFCFA),Color(0xE8F7EEE6),Color(0xEDFFFBF6)))
-private val Graphite=Brush.linearGradient(listOf(Color(0xE94B4544),Color(0xE52D292A),Color(0xE73E3938)))
-@Composable private fun studioInk()=if(LocalLight.current)Color(0xFF111215) else Color(0xFFFFF9F0)
-@Composable private fun brass()=if(LocalLight.current)Color(0xFF8B540F) else Color(0xFFFFD897)
+private val Cream=Brush.linearGradient(listOf(Color(0xCEFFFFFF),Color(0x68F9E9D8),Color(0xABF6F9FF)))
+private val Porcelain=Brush.linearGradient(listOf(Color(0xF5FFFFFF),Color(0xE8EBF3FF),Color(0xEDF6F9FF)))
+private val Graphite=Brush.linearGradient(listOf(Color(0xE9243F60),Color(0xE51A2E49),Color(0xE7203551)))
+@Composable private fun studioInk()=if(LocalLight.current)Color(0xFF112445) else Color(0xFFF1F7FF)
+@Composable private fun brass()=if(LocalLight.current)Color(0xFF1262E7) else Color(0xFF86B8FF)
 private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
 @Composable private fun StudioMark(index:Int,dpSize:Int=28,tint:Color=brass(),trace:(()->Float)?=null){
     when(index){
@@ -957,7 +955,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
             kotlinx.coroutines.delay(85)
             a.barcodeOptions(field,filters.toMap(),query,{if(request==token){choices=it;busy=false}},{if(request==token){failed=it;busy=false}})
         }
-        ModalBottomSheet(onDismissRequest={picker=null},containerColor=if(LocalLight.current)Color(0xFFFFF9F1) else Color(0xFF292522),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+        ModalBottomSheet(onDismissRequest={picker=null},containerColor=if(LocalLight.current)Color(0xFFF6F9FF) else Color(0xFF203551),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Text("Select "+field,Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
@@ -994,23 +992,14 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     val newest=metrics["recentId0"]?.toLongOrNull()?:0L
     val hasRecent=newest>cutoff
     LaunchedEffect(undoTo,cutoff){
-        if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
+        if(hasRecent)TextButton(onClick={prompt=newest},enabled=!clearing){Text("Clear recent list")}
+    if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
         Row(Modifier.weight(1f).heightIn(min=48.dp).clickable{a.navigate("Samples")},verticalAlignment=Alignment.CenterVertically){
-            Text("Recent Samples",fontWeight=FontWeight.Bold,fontSize=17.sp)
-            Icon(Icons.Default.KeyboardArrowRight,"Open sample library")
+            Text("Recent samples",fontWeight=FontWeight.Bold,fontSize=18.sp)
         }
-        if(hasRecent){
-            Surface(onClick={prompt=newest},enabled=!clearing,shape=RoundedCornerShape(50),
-                color=brass().copy(alpha=.09f),contentColor=brass(),border=BorderStroke(1.dp,brass().copy(alpha=.26f))){
-                Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text("✦",fontSize=15.sp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Clear",fontSize=14.sp,fontWeight=FontWeight.SemiBold)
-                }
-            }
-        }
+        TextButton(onClick={a.navigate("Samples")}){Text("View all",color=brass())}
     }
     if(prompt!=null)AlertDialog(
         onDismissRequest={prompt=null},shape=RoundedCornerShape(26.dp),
@@ -1037,21 +1026,26 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
                     if(!visible)return@repeat
                     val design=metrics["design$i"]
                     val photo=metrics["photo$i"].orEmpty()
-                    Box(Modifier.weight(1f).height(90.dp).clickable(enabled=visible&&!clearing){a.openLibrary("All","",metrics["recentId$i"].orEmpty())}.graphicsLayer{
+                    Column(Modifier.weight(1f)){
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clickable(enabled=visible&&!clearing){a.openLibrary("All","",metrics["recentId$i"].orEmpty())}.graphicsLayer{
                         alpha=1f-(sweep.value*2f-i*.5f).coerceIn(0f,1f)
                     }.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)),contentAlignment=Alignment.Center){
                         if(visible&&photo.isNotBlank())LibraryPhoto(a,photo,Modifier.fillMaxSize(),false)
                         else if(visible&&design!=null)Column(horizontalAlignment=Alignment.CenterHorizontally){
-                            StudioMark(0,25);Text(design,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=12.sp)
+                            StudioMark(0,25)
                         }
                     }
+                    Text(design.orEmpty(),fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
                 }
+                repeat(3-(0..2).count{(metrics["recentId$it"]?.toLongOrNull()?:0L)>cutoff}){Spacer(Modifier.weight(1f))}
             }
             if(clearing)Box(Modifier.fillMaxWidth(.22f).height(90.dp).graphicsLayer{
                 translationX=size.width*(5.55f*sweep.value-1f)
             }.background(Brush.horizontalGradient(listOf(Color.Transparent,Color(0xAAFFD582),Color.Transparent))))
         }
     }
+    if(hasRecent)TextButton(onClick={prompt=newest},enabled=!clearing){Text("Clear recent list")}
     if(undoTo!=null){
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brass().copy(alpha=.09f)).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
             Text("Recent list cleared",Modifier.weight(1f),fontSize=14.sp)
@@ -1065,8 +1059,8 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
 @Composable private fun Dashboard(a:MainActivity,displayName:String,snapshot:MutableState<Map<String,String>>){
     val light=LocalLight.current
     var metrics by remember{mutableStateOf(snapshot.value)}
-    var month by remember{mutableStateOf(true)}
-    var period by remember{mutableStateOf("Today")}
+    var month by remember{mutableStateOf(false)}
+    var period by remember{mutableStateOf("All time")}
     var online by remember{mutableStateOf(a.connectedNetwork())}
     LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(10000);online=a.connectedNetwork()}}
     LaunchedEffect(month){
@@ -1076,44 +1070,35 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         }
     }
     val now=java.time.LocalDateTime.now()
-    val greeting=when(now.hour){in 0..11->"Good morning";in 12..16->"Good afternoon";else->"Good evening"}
-    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-        Column(Modifier.weight(1f)){
-            Text("$greeting, $displayName",fontWeight=FontWeight.Bold,fontSize=20.sp,lineHeight=24.sp)
-            Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM")),fontSize=13.sp,color=studioInk().copy(alpha=.75f))
-        }
-        val pending=metrics["allPending"]?.let{it!="0"}==true
-        val label=when{!online->"Offline";!a.configured()->"Set up";pending->"Pending";else->"Online"}
-        Row(Modifier.clip(RoundedCornerShape(24.dp)).background(brass().copy(alpha=.10f)).clickable{a.navigate("Masters")}.padding(horizontal=11.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.size(8.dp).background(when(label){"Online"->Color(0xFF439C70);"Offline"->Color(0xFFDC685D);else->Color(0xFFD79A38)},RoundedCornerShape(50)))
-            Spacer(Modifier.width(6.dp));Text(label,fontSize=12.sp,fontWeight=FontWeight.Medium)
+    val glass=if(light)Color(0xB5FFFFFF)else Color(0xAA203551)
+    val rim=if(light)Color.White else Color(0x446190CD)
+    val shape=RoundedCornerShape(22.dp)
+    Column(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=8.dp)){
+        Text("Hello, $displayName",fontSize=27.sp,lineHeight=32.sp,letterSpacing=(-1.3).sp,fontWeight=FontWeight.Bold)
+        Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM")),fontSize=14.sp,color=studioInk().copy(alpha=.72f))
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal=6.dp).height(150.dp).clip(shape).background(if(light)Color(0xFFEBF1FB)else glass).border(1.dp,rim,shape).clickable{a.navigate("New Sample")}){
+        Image(painterResource(R.drawable.titanium_shirt),null,Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.45f),contentScale=ContentScale.FillBounds)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to (if(light)Color.White else Color(0xFF1A3154)),.55f to (if(light)Color(0xFFEBF1FB)else Color(0xFF203551)),.65f to Color.Transparent)))
+        Column(Modifier.align(Alignment.CenterStart).padding(start=20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Box(Modifier.size(38.dp).background(Color(0xFF1467F8),RoundedCornerShape(50)),contentAlignment=Alignment.Center){TiIcon(1,Color.White,23)}
+            Text(if(metrics["draft"]=="yes")"Continue\ndraft" else "Create\nsample",fontSize=25.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
         }
     }
-    Box(Modifier.fillMaxWidth().clickable{a.navigate("New Sample")},contentAlignment=Alignment.Center){
-        StudioSurface(Modifier.fillMaxWidth().padding(vertical=16.dp),true){
-            Column(Modifier.fillMaxWidth().heightIn(min=148.dp).padding(start=22.dp,end=8.dp,top=14.dp,bottom=14.dp),verticalArrangement=Arrangement.Center){
-                Box(Modifier.size(45.dp).shadow(4.dp,RoundedCornerShape(50)).background(Gold).border(1.dp,Color.White,RoundedCornerShape(50)),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,null,tint=Color.White,modifier=Modifier.size(28.dp))}
-                Text(if(metrics["draft"]=="yes")"Continue\ndraft" else "Create\nSample",Modifier.padding(top=7.dp).fillMaxWidth(.43f),fontWeight=FontWeight.Bold,fontSize=23.sp,lineHeight=24.sp)
-            }
-        }
-        Image(painterResource(if(light)R.drawable.linen0 else R.drawable.linen1),null,Modifier.align(Alignment.CenterEnd).fillMaxWidth(.55f).height(180.dp),contentScale=ContentScale.Fit)
-    }
-    Row(Modifier.fillMaxWidth()){
-        listOf(Triple(3,"Barcode\nMaster","Barcode"),Triple(2,"Scan\nBarcode","Scan"),Triple(4,"Sync\nData","Masters")).forEach{(i,title,destination)->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable{a.navigate(destination)}.padding(bottom=3.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                val circle=RoundedCornerShape(50)
-                Box(Modifier.size(65.dp).clip(circle).background(if(light)Porcelain else Graphite,circle).border(1.dp,Color.White.copy(alpha=if(light).75f else .28f),circle),contentAlignment=Alignment.Center){StudioMark(i,31)}
-                Text(title,Modifier.padding(top=5.dp),fontSize=14.sp,lineHeight=16.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
+        listOf(Triple(3,"Scan","Scan"),Triple(6,"Barcode","Barcode"),Triple(7,"Sync","Masters")).forEach{(i,title,destination)->
+            val chip=RoundedCornerShape(17.dp)
+            Column(Modifier.weight(1f).height(78.dp).clip(chip).background(glass).border(1.dp,rim,chip).clickable{a.navigate(destination)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically)){
+                TiIcon(i,brass(),28)
+                Text(title,fontWeight=FontWeight.SemiBold,fontSize=14.sp)
             }
         }
     }
-    SettingsSheet{
-        Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            ModeStrip(listOf("Today","Month","All time"),period){period=it;month=it!="All time"}
+    Column(Modifier.fillMaxWidth().padding(horizontal=6.dp).clip(shape).background(glass).border(1.dp,rim,shape).padding(vertical=10.dp)){
             val start=when(period){"Today"->now.toLocalDate().toString();"Month"->now.toLocalDate().withDayOfMonth(1).toString();else->""}
             val keys=if(period=="Today")listOf("today","vendorsToday","pendingToday")else listOf("samples","rangeVendors","pending")
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                listOf("Samples","Vendors","Pending Sync").forEachIndexed{i,label->
+                listOf("Samples","Vendors","Pending").forEachIndexed{i,label->
                     if(i>0)Box(Modifier.width(1.dp).height(30.dp).background(brass().copy(alpha=.28f)))
                     Column(Modifier.weight(1f).clickable{a.openLibrary(if(i==2)"Pending" else "All",start,"")},horizontalAlignment=Alignment.CenterHorizontally){
                         Text(metrics[keys[i]]?:"—",fontSize=24.sp,fontWeight=FontWeight.Bold,color=if(i==2)brass()else studioInk())
@@ -1121,6 +1106,11 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
                     }
                 }
             }
+    }
+    RecentSamples(a,metrics)
+    SettingsSheet{
+        Column(Modifier.fillMaxWidth().padding(12.dp)){
+            ModeStrip(listOf("Today","Month","All time"),period){period=it;month=it!="All time"}
             val values=(0..6).map{metrics["day$it"]?.toFloatOrNull()?:0f}
             val ink=brass()
             Canvas(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp).height(22.dp).semantics{contentDescription="Samples per day, last seven days: "+values.joinToString{it.toInt().toString()}}){
@@ -1138,13 +1128,6 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
         Text("Last 7 days · "+(metrics["variants"]?:"—")+" variants today",Modifier.weight(1f),fontSize=12.sp)
         TextButton(onClick={a.navigate("Barcode")}){Text((metrics["items"]?:"—")+" Barcoded",fontSize=12.sp)}
-    }
-    if(metrics.containsKey("design0"))RecentSamples(a,metrics)
-    StudioSurface(Modifier.fillMaxWidth(),true,{a.navigate("Samples")}){
-        Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-            Text("Sample library",Modifier.weight(1f),fontWeight=FontWeight.Bold)
-            Icon(Icons.Default.KeyboardArrowRight,null)
-        }
     }
 
 }
@@ -1447,7 +1430,7 @@ private val studioSettings=listOf(
         val path=row["Photo"].orEmpty()
         val image by produceState<Bitmap?>(null,path){if(path.isNotBlank())value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){android.graphics.BitmapFactory.decodeFile(path)}}
         if(preview)image?.let{PhotoViewer(it){preview=false}}
-        ModalBottomSheet(onDismissRequest={detail=null},containerColor=if(LocalLight.current)Color(0xFFFFF9F1) else Color(0xFF292522),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
+        ModalBottomSheet(onDismissRequest={detail=null},containerColor=if(LocalLight.current)Color(0xFFF6F9FF) else Color(0xFF203551),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text(row["Design"].orEmpty(),fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Text("₹"+row["Rate"]+"   ·   "+row["status"]+"   ·   "+row["date"],color=brass())
