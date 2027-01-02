@@ -111,7 +111,7 @@ object ComposeWorkspace {
     val scale=animateFloatAsState(if(pressed).97f else 1f,tween(110,easing=MotionEase),label="tap")
     return this.graphicsLayer{scaleX=scale.value;scaleY=scale.value}
 }
-private val Champagne=Color(0xFFE3C99B)
+private val Champagne=Color(0xFF96C0FF)
 private val Pearl=Color(0xFFE8E5E3)
 private val BubbleInk=Color(0xFF112445)
 private val BubbleRim=Color(0x46FFE1BA)
@@ -178,7 +178,7 @@ private val LocalLight=compositionLocalOf{false}
         timeline.animateTo(1f,tween(110,easing=androidx.compose.animation.core.LinearEasing))
         complete()
     }
-    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFFBF3E7)else Color(0xFF101B30))){
+    Box(Modifier.fillMaxSize().background(if(light)Color(0xFFEEF5FF)else Color(0xFF101B30))){
         BackgroundPlate(light,false)
         Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
             Text("CLOTH ‘O’ FIT",fontSize=13.sp,fontWeight=FontWeight.SemiBold,letterSpacing=3.sp,color=if(light)Navy else WhiteIce)
@@ -208,7 +208,7 @@ private val LocalLight=compositionLocalOf{false}
                         cubicTo(x+hw*.22f,y+hh+wrinkle,x-hw*.34f,y+hh-wrinkle,x-hw*.88f,y+hh*.75f)
                         quadraticBezierTo(x-hw-wrinkle,y,x-hw,y-hh*.75f);close()
                     }
-                    drawPath(cloth,Brush.linearGradient(listOf(Color(0xFFC99855),Color(0xFFF9E5BE),Color(0xFF9A6B30)),start=Offset(x-hw,y-hh),end=Offset(x+hw,y+hh)))
+                    drawPath(cloth,Brush.linearGradient(listOf(Color(0xFF2374FB),Color(0xFFC6DCFF),Color(0xFF1262E7)),start=Offset(x-hw,y-hh),end=Offset(x+hw,y+hh)))
                     drawPath(cloth,Color(0xFFECE0F3).copy(alpha=.7f),style=Stroke(1.2.dp.toPx()))
                     for(i in 0..5){
                         val q=i/5f
@@ -232,7 +232,7 @@ private val LocalLight=compositionLocalOf{false}
                             val pos=i/19f
                             if(pos<stitching){
                                 val end=minOf(stitching,pos+.033f)
-                                drawLine(Color(0xFFFFF2D1),Offset(sx+length*pos,sy),Offset(sx+length*end,sy),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(Color(0xFFDAEDFF),Offset(sx+length*pos,sy),Offset(sx+length*end,sy),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
                             }
                         }
                         val nx=sx+length*stitching
@@ -241,7 +241,7 @@ private val LocalLight=compositionLocalOf{false}
                         val needleEnd=Offset(nx+12.dp.toPx(),sy-20.dp.toPx()+bob)
                         drawLine(Color(0xFF45465B),needleTip,needleEnd,3.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
                         drawLine(Color(0xFFF9FBFF),needleTip,needleEnd,1.5.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawCircle(Color(0xFFFFF2D1),2.dp.toPx(),needleEnd,style=Stroke(1.dp.toPx()))
+                        drawCircle(Color(0xFFDAEDFF),2.dp.toPx(),needleEnd,style=Stroke(1.dp.toPx()))
                     }
                 }
                 val reveal=((timeline.value-.45f)/.15f).coerceIn(0f,1f)
@@ -397,7 +397,7 @@ private val LocalLight=compositionLocalOf{false}
     }
 }
 @Composable private fun ThemeGlyph(light:Boolean){
-    val tint=if(light)Navy else Color(0xFFF6CB72)
+    val tint=if(light)Navy else Color(0xFF86B8FF)
     Canvas(Modifier.size(18.dp)){
         val c=center;val r=size.minDimension*.25f
         if(light){
@@ -527,14 +527,14 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun FastListCard(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current
     val shape=remember{RoundedCornerShape(15.dp)}
-    Column(Modifier.fillMaxWidth().clip(shape).then(if(light)Modifier.background(Color(0xFFFFFBF7))else Modifier.background(Graphite)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().clip(shape).then(if(light)Modifier.background(Color(0xFFF6F9FF))else Modifier.background(Graphite)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
 }
 @Composable private fun EmptyState(title:String,subtitle:String){
     FastListCard{
         Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
-            Box(Modifier.size(48.dp).background(Color(0xFFE2D4BF),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
+            Box(Modifier.size(48.dp).background(Color(0xFFE3EFFF),RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){Icon(Icons.Default.List,null,tint=BubbleInk)}
             Spacer(Modifier.height(12.dp));Text(title,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center);Text(subtitle,fontSize=12.sp,textAlign=TextAlign.Center)
         }
     }
@@ -553,9 +553,9 @@ private val LocalLight=compositionLocalOf{false}
 }
 private val Gold=Brush.linearGradient(listOf(Color(0xFF3589FF),Color(0xFF1467F8),Color(0xFF1253CC),Color(0xFF2374FB)))
 // Elevation can bleed through translucent faces. Use a single gradient rim.
-private val PearlEdge=Brush.linearGradient(listOf(Color(0xB3FFFFFF),Color(0x50FFFFFF),Color(0x29785031)))
-private val MidnightEdge=Brush.linearGradient(listOf(Color(0x60FFFFFF),Color(0x21FFFFFF),Color(0x34D6BD9F)))
-private val Cream=Brush.linearGradient(listOf(Color(0xCEFFFFFF),Color(0x68F9E9D8),Color(0xABF6F9FF)))
+private val PearlEdge=Brush.linearGradient(listOf(Color(0xB3FFFFFF),Color(0x50FFFFFF),Color(0x291262E7)))
+private val MidnightEdge=Brush.linearGradient(listOf(Color(0x60FFFFFF),Color(0x21FFFFFF),Color(0x347FADFF)))
+private val Cream=Brush.linearGradient(listOf(Color(0xCEFFFFFF),Color(0x68E3EFFF),Color(0xABF6F9FF)))
 private val Porcelain=Brush.linearGradient(listOf(Color(0xF5FFFFFF),Color(0xE8EBF3FF),Color(0xEDF6F9FF)))
 private val Graphite=Brush.linearGradient(listOf(Color(0xE9243F60),Color(0xE51A2E49),Color(0xE7203551)))
 @Composable private fun studioInk()=if(LocalLight.current)Color(0xFF112445) else Color(0xFFF1F7FF)
@@ -992,8 +992,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     val newest=metrics["recentId0"]?.toLongOrNull()?:0L
     val hasRecent=newest>cutoff
     LaunchedEffect(undoTo,cutoff){
-        if(hasRecent)TextButton(onClick={prompt=newest},enabled=!clearing){Text("Clear recent list")}
-    if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
+        if(undoTo!=null){kotlinx.coroutines.delay(8000);undoTo=null}
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
         Row(Modifier.weight(1f).heightIn(min=48.dp).clickable{a.navigate("Samples")},verticalAlignment=Alignment.CenterVertically){
