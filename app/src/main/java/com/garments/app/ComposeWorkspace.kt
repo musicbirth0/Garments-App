@@ -725,9 +725,21 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     AndroidView(factory={camera},modifier=modifier)
 }
 @Composable private fun CompactItemDetails(detail:Map<String,String>,dismiss:()->Unit){
+    val featured=remember(detail){
+        val normalized=detail.entries.filter{it.value.isNotBlank()&&!it.value.trim().equals("null",true)}
+            .associateBy{it.key.lowercase().filter{c->c.isLetterOrDigit()}}
+        listOf(
+            "Vendor" to listOf("vendor","vendorname","supplier","suppliername"),
+            "C2" to listOf("category2","c2","brand"),
+            "Department" to listOf("department","dept","product"),
+            "Rate" to listOf("standardrate","rate","wsp"),
+            "MRP" to listOf("mrp","maximumretailprice")
+        ).map{(label,keys)->label to keys.firstNotNullOfOrNull{normalized[it]}}
+    }
     val fields=remember(detail){
-        val priority=listOf("barcode","itemcode","category1","category2","mrp","standardrate","vendor","department","section","division")
-        detail.entries.filter{it.key!="_lookup_code"&&it.value.isNotBlank()}.sortedBy{
+        val priority=listOf("barcode","itemcode","category1","section","division")
+        val promoted=featured.mapNotNull{it.second?.key}.toSet()
+        detail.entries.filter{it.key!="_lookup_code"&&it.key !in promoted&&it.value.isNotBlank()}.sortedBy{
             val rank=priority.indexOf(it.key.lowercase().replace("_","").replace(" ",""))
             if(rank<0)100 else rank
         }
@@ -738,7 +750,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         Surface(Modifier.padding(12.dp).widthIn(max=520.dp).fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=sampleSurface(),contentColor=studioInk(),border=sampleBorder()){
             BoxWithConstraints(Modifier.padding(horizontal=14.dp,vertical=8.dp)){
                 val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val limit=(((maxHeight.value-125f)/(48f*fontScale)).toInt().coerceIn(1,12))*2
+                val limit=(((maxHeight.value-125f-110f*fontScale)/(48f*fontScale)).toInt().coerceIn(1,12))*2
                 val pages=((fields.size+limit-1)/limit).coerceAtLeast(1)
                 val active=page.coerceAtMost(pages-1)
                 Column{
@@ -748,6 +760,25 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
                     }
                     if(full!=null)Text(full?.second.orEmpty(),Modifier.padding(12.dp))
                     else{
+                        val light=LocalLight.current
+                        val highlight=if(light)Color(0xFF103D90)else Color(0xFFD8EBFF)
+                        Column(Modifier.fillMaxWidth().padding(vertical=4.dp).clip(FieldShape)
+                            .background(if(light)Color(0xFFDCEBFF)else Color(0xFF203E66))
+                            .border(1.dp,brass().copy(alpha=.32f),FieldShape)){
+                            for(group in listOf(featured.take(2),featured.drop(2))){
+                                Row(Modifier.fillMaxWidth()){
+                                    group.forEach{(label,entry)->
+                                        val value=entry?.value?.trim()?:"—"
+                                        val weight=when(label){"Vendor"->1.4f;"Department"->1.35f;else->1f}
+                                        Column(Modifier.weight(weight).clickable{full=label to value}.padding(horizontal=7.dp,vertical=6.dp)){
+                                            Text(label,fontSize=11.sp,lineHeight=14.sp,color=highlight,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                            Text(value,fontSize=15.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold,color=highlight,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                                if(group.size==2)HorizontalDivider(color=brass().copy(alpha=.18f))
+                            }
+                        }
                         fields.drop(active*limit).take(limit).chunked(2).forEach{pair->
                             Row(Modifier.fillMaxWidth()){
                                 pair.forEach{entry->

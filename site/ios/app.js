@@ -756,10 +756,29 @@ let activeRecord=null;
 itemSheet.onclose=()=>{activeRecord=null};
 function itemDetails(record,page=0,focusField=null){
  activeRecord=record;
- const priority=['barcode','itemcode','category1','category2','mrp','standardrate','vendor','department','section','division'];
+ const entries=Object.entries(record);
+ const normalized=new Map(entries.filter(([,v])=>v!=null&&String(v).trim()&&!/^null$/i.test(String(v).trim())).map(e=>[e[0].toLowerCase().replace(/[^a-z0-9]/g,''),e]));
+ const promoted=new Set();
+ const featured=el('div',undefined,'itemHighlights');
+ for(const [label,...aliases] of [
+  ['Vendor','vendor','vendorname','supplier','suppliername'],
+  ['C2','category2','c2','brand'],
+  ['Department','department','dept','product'],
+  ['Rate','standardrate','rate','wsp'],
+  ['MRP','mrp','maximumretailprice']
+ ]){
+  const entry=aliases.map(key=>normalized.get(key)).find(Boolean);
+  if(entry)promoted.add(entry[0]);
+  const value=entry?String(entry[1]).trim():'—';
+  const button=el('button');
+  button.append(el('small',label),el('b',value));
+  button.onclick=()=>itemDetails(record,page,[label,value]);
+  featured.append(button)
+ }
+ const priority=['barcode','itemcode','category1','section','division'];
  const rank=k=>priority.includes(k)?priority.indexOf(k):99;
- const fields=Object.entries(record).filter(([k,v])=>trim(v)&&!(k==='code'&&[record.barcode,record.itemcode].includes(v))).sort(([a],[b])=>rank(a)-rank(b));
- const limit=2*Math.max(1,Math.min(12,Math.floor((innerHeight-184)/46)));
+ const fields=entries.filter(([k,v])=>!promoted.has(k)&&trim(v)&&!(k==='code'&&[record.barcode,record.itemcode].includes(v))).sort(([a],[b])=>rank(a)-rank(b));
+ const limit=2*Math.max(1,Math.min(12,Math.floor((innerHeight-266)/46)));
  const pages=Math.max(1,Math.ceil(fields.length/limit));
  page=Math.min(page,pages-1);
  const title=el('strong',focusField?focusField[0]:'Item details');title.id='itemSheetTitle';
@@ -771,7 +790,7 @@ function itemDetails(record,page=0,focusField=null){
   const b=el('button'),name=key.replaceAll('_',' ');
   b.append(el('small',name),el('b',value));b.onclick=()=>itemDetails(record,page,[name,value]);grid.append(b)
  }
- itemSheet.replaceChildren(top,grid);
+ itemSheet.replaceChildren(top,...(focusField?[grid]:[featured,grid]));
  if(pages>1&&!focusField){
   const footer=el('div',undefined,'sheetTop'),prev=el('button','Previous'),next=el('button','Next');
   prev.disabled=!page;next.disabled=page+1>=pages;prev.onclick=()=>itemDetails(record,page-1);next.onclick=()=>itemDetails(record,page+1);
@@ -1198,7 +1217,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>84){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.5.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>85){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.5.2 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
