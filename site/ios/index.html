@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eef5ff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="studio_mark.png"><link id="siteIcon" rel="icon" href="studio_mark.png"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-:root{--gold:linear-gradient(155deg,#ffe4ab,#d79a35 55%,#926024);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;color:var(--ink);background:var(--bg);--ink:#fffaf3;--sub:#dcd5ce;--bg:#19191c;--panel:#2c2c30;--wash:#353539;--edge:#ffffff17;--shade:#0004;--accent:#fed697;color-scheme:dark}
-body.light{--ink:#111216;--sub:#453f3b;--bg:#faf5f1;--panel:#fffbf8;--wash:#f6ede5;--edge:#77421819;--shade:#78451416;--accent:#8e5309;color-scheme:light}
+:root{--gold:linear-gradient(155deg,#b1ccf9,#2b6ee1 55%,#1d4b99);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;color:var(--ink);background:var(--bg);--ink:#f4f8fe;--sub:#cbd2df;--bg:#19191c;--panel:#2c2c30;--wash:#353539;--edge:#ffffff17;--shade:#0004;--accent:#9ebff7;color-scheme:dark}
+body.light{--ink:#111216;--sub:#363d4a;--bg:#f0f4fb;--panel:#f9fbfe;--wash:#e4ebf7;--edge:#123a7d19;--shade:#0e387e16;--accent:#0b3b8c;color-scheme:light}
 button,input,select,textarea{font:inherit;color:inherit;min-width:0;max-width:100%}
 button,summary{cursor:pointer;touch-action:manipulation}
 button{border:0;background:var(--wash);padding:11px 14px;font-size:14px;font-weight:600;border-radius:13px;transition:transform 110ms ease,opacity 110ms ease}
@@ -29,11 +29,11 @@ body:not(.light) .hero:after{background-image:url(midnight.png);filter:brightnes
 .quickGrid,.filterGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .quick,.metric,article,.fold,.brand,.libraryLink{border:1px solid var(--edge);background:var(--panel);box-shadow:0 4px 10px var(--shade);border-radius:16px;text-align:left}
 .quick{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;min-height:112px;padding:14px clamp(12px,5vw,20px);box-shadow:0 9px 20px var(--shade);background:linear-gradient(145deg,var(--wash),var(--panel))}
-.light .quick{border-color:#fff8;background:linear-gradient(140deg,#fffdfa,#f1e5d9)}
-.light .quick:first-child,.light .brand{background:linear-gradient(130deg,#fff3e1,#efdbbe)}
+.light .quick{border-color:#fff8;background:linear-gradient(140deg,#fafcff,#d7e1f3)}
+.light .quick:first-child,.light .brand{background:linear-gradient(130deg,#e3edfd,#bbcff2)}
 .tileIcon,.badge{display:grid;place-items:center;width:34px;height:34px;margin-bottom:4px;background:transparent}
 .tileIcon svg{width:31px;height:31px}
-.quick:first-child .tileIcon,.brand .badge,nav button:nth-child(3) .navIcon,#save,#connect,#refresh,#sync,#masterSync,#pickerApply,#lookup{background:var(--gold);color:#fff;border:1px solid #bc822a66}
+.quick:first-child .tileIcon,.brand .badge,nav button:nth-child(3) .navIcon,#save,#connect,#refresh,#sync,#masterSync,#pickerApply,#lookup{background:var(--gold);color:#fff;border:1px solid #215ec566}
 .quick:first-child .tileIcon{border-radius:10px}.quick:first-child svg{width:24px}
 .quick strong{font-size:14px;letter-spacing:-.32px}.quick small,.metric small,.fold small,.brand small{font-size:12px;color:var(--sub);font-weight:400}
 .summary,.row,.brand,.libraryLink{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -59,11 +59,11 @@ summary::-webkit-details-marker{display:none}
 .fold summary svg{color:var(--accent)}.fold>div{padding:0 14px 14px}
 #settings .fold summary{min-height:61px}
 #settings .fold summary svg{background:var(--wash);width:39px;height:39px;padding:7px;border-radius:15px}
-.sampleHeading{display:flex;flex-direction:column;justify-content:end;gap:5px;color:#18110b;padding:14px 11px;min-height:116px;border-radius:14px;margin:4px 0 13px;background:linear-gradient(90deg,transparent,#f5e5d1da 43%,transparent 65%),url(rack.png) right center/auto 100% no-repeat,url(silk.png) left/100% 100% no-repeat}
+.sampleHeading{display:flex;flex-direction:column;justify-content:end;gap:5px;color:#0a0f19;padding:14px 11px;min-height:116px;border-radius:14px;margin:4px 0 13px;background:linear-gradient(90deg,transparent,#cfdef7da 43%,transparent 65%),url(rack.png) right center/auto 100% no-repeat,url(silk.png) left/100% 100% no-repeat}
 .sampleHeading h2{font-size:18px}.sampleHeading small{font-size:12px}
-body:not(.light) .sampleHeading{color:white;background:linear-gradient(90deg,#1d1c1e 20%,#19191c35),url(rack.png) right/auto 100% no-repeat}
+body:not(.light) .sampleHeading{color:white;background:linear-gradient(90deg,#1a1c20 20%,#19191c35),url(rack.png) right/auto 100% no-repeat}
 label,.field small{display:block;font-size:12px;font-weight:550;margin-top:11px}
-input,select,textarea,.field span,.filter span{display:block;padding:8px 10px;margin-top:5px;font-size:16px;border:1px solid #91857455;background:var(--panel);border-radius:9px;width:100%}
+input,select,textarea,.field span,.filter span{display:block;padding:8px 10px;margin-top:5px;font-size:16px;border:1px solid #6a7c9b55;background:var(--panel);border-radius:9px;width:100%}
 button.field,.filter{display:block;width:100%;background:none;padding:0;text-align:left;font-weight:400}.field span,.filter span{font-size:14px;overflow-wrap:anywhere}
 .field span:after{content:"⌄";float:right}.inlineStatus,.clearRow{display:inline-block}.clearRow button{color:var(--accent);background:none}
 #save{width:100%;border-radius:30px;min-height:44px}.sectionGap{margin-top:12px}
@@ -76,12 +76,12 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 #results summary img{border-radius:11px;width:63px;height:63px}#results summary b,#results summary small{display:block;font-size:14px;margin:3px 0}
 #results summary small{font-size:12px}#results summary span{min-width:0;overflow-wrap:anywhere}
 #results summary em{margin-left:auto;font-size:11px;font-style:normal}dd,dt{overflow-wrap:anywhere;font-size:13px}dt{font-weight:650;margin-top:5px}
-.overlay{position:fixed;inset:0;z-index:9;background:#100b0766;display:grid;align-items:end}
+.overlay{position:fixed;inset:0;z-index:9;background:#060a1166;display:grid;align-items:end}
 .sheet{border-radius:24px 24px 0 0;padding:17px 16px calc(16px + env(safe-area-inset-bottom));background:var(--panel);max-height:90dvh;overflow:auto}
 #pickerList{max-height:45dvh;overflow:auto;overscroll-behavior:contain}
 #pickerList button{display:flex;justify-content:space-between;width:100%;background:none;border-bottom:1px solid var(--edge);border-radius:0;text-align:left}
 #pickerApply{width:100%;margin-top:7px}
-#notice{position:fixed;display:none;bottom:95px;left:50%;transform:translateX(-50%);background:#24211f;color:white;border-radius:15px;z-index:20;padding:12px 15px;min-width:240px}
+#notice{position:fixed;display:none;bottom:95px;left:50%;transform:translateX(-50%);background:#1c2027;color:white;border-radius:15px;z-index:20;padding:12px 15px;min-width:240px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 #logo svg{width:100%;height:100%}
@@ -92,7 +92,7 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 #sample .fold:not([open]) summary:after{transform:rotate(90deg)}
 #sample .fold summary{padding-block:8px}
 #results em.available{background:#c5efc9;color:#16441d;border-radius:16px;padding:4px 7px}
-#results em.empty{background:#f5d1be;color:#793518;border-radius:16px;padding:4px 7px}
+#results em.empty{background:#bbd2f8;color:#123a7f;border-radius:16px;padding:4px 7px}
 #barcode .chips button{font-size:12px}
 #barcode .chips{scrollbar-width:none}
 #barcode .chips::-webkit-scrollbar{display:none}
@@ -103,7 +103,7 @@ button.field,.filter{display:block;width:100%;background:none;padding:0;text-ali
 #home .quickGrid{position:relative;margin-top:-2px}
 #home .quick .tileIcon{margin-bottom:5px}
 #home .quick:first-child .tileIcon{box-shadow:none}
-.light .quickGrid{background:radial-gradient(ellipse at 68% 39%,#c59d7480,transparent 70%)}
+.light .quickGrid{background:radial-gradient(ellipse at 68% 39%,#6c90cd80,transparent 70%)}
 body[data-screen=sample] main{padding-bottom:0}
 @media(max-width:360px){.quick{padding:12px}.metric{padding-inline:7px}.quick strong{font-size:13px}.hero>div{max-width:57%}}
 
@@ -117,24 +117,24 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
 #pdfLink{display:block;color:var(--accent);padding:10px}
 #liveCamera{margin-bottom:8px}
 .lens{position:relative;overflow:hidden;border-radius:16px}
-.lens:after{content:'';position:absolute;top:50%;left:10%;right:10%;border-top:2px solid #ffda8a}
+.lens:after{content:'';position:absolute;top:50%;left:10%;right:10%;border-top:2px solid #93b8f6}
 #liveVideo{width:100%;height:190px;object-fit:cover;display:block;background:#171515}
 #lastRead{overflow-wrap:anywhere}
 #scanHistory:empty{display:none}
 #scanHistory button{max-width:none}
-#exportPdf{background:var(--gold);color:#291d0d}
+#exportPdf{background:var(--gold);color:#0b172b}
 
 #qrSection button{width:100%;margin-block:4px}
 #qrStart{background:var(--gold);color:white;font-weight:700}
 #qrVideo,#qrCanvas{display:block;width:100%;max-width:430px;margin:10px auto}
-#qrVideo{max-height:45dvh;object-fit:contain;background:#12100f;border-radius:14px}
+#qrVideo{max-height:45dvh;object-fit:contain;background:#0e1013;border-radius:14px}
 #qrCanvas{image-rendering:pixelated}
 #qrHelp{font-size:13px;color:var(--sub);line-height:1.4}
-body{--satin:url(satin1.webp);--linen:url(linen1.webp);--glass:linear-gradient(140deg,#4b4544e9,#2d292ae5,#3e3938e7);--cardEdge:#ffffff36;--rim:#ffffff75;--gold:linear-gradient(145deg,#fff0cf,#d0a66d 44%,#885722 78%,#ebc287);background:linear-gradient(#14101440,#14101440),var(--satin) center/cover}
-body.light{--satin:url(satin0.webp);--linen:url(linen0.webp);--glass:linear-gradient(140deg,#fffcfaf5,#f7eee6e8,#fffbf6ed);--cardEdge:#906b432d;--rim:#ffffffdf;background:linear-gradient(#fffaf52b,#fffaf52b),var(--satin) center/cover}
+body{--satin:url(satin1.webp);--linen:url(linen1.webp);--glass:linear-gradient(140deg,#4b4544e9,#2d292ae5,#3e3938e7);--cardEdge:#ffffff36;--rim:#ffffff75;--gold:linear-gradient(145deg,#d3e2fb,#6590d8 44%,#1b468f 78%,#81abf1);background:linear-gradient(#14101440,#14101440),var(--satin) center/cover}
+body.light{--satin:url(satin0.webp);--linen:url(linen0.webp);--glass:linear-gradient(140deg,#fafcfff5,#e5ecf8e8,#f7fafeed);--cardEdge:#3b5d982d;--rim:#ffffffdf;background:linear-gradient(#f6f9fe2b,#f6f9fe2b),var(--satin) center/cover}
 main{background:none}
 body:not([data-screen=home]){background-image:linear-gradient(#17131785,#17131785),var(--satin)}
-body.light:not([data-screen=home]){background-image:linear-gradient(#fffaf595,#fffaf595),var(--satin)}
+body.light:not([data-screen=home]){background-image:linear-gradient(#f6f9fe95,#f6f9fe95),var(--satin)}
 #bell{background:none}
 #home .hero{min-height:67px;padding:7px 5px 12px}
 #home .hero:after{display:none}#home .hero>div{max-width:100%}
@@ -154,7 +154,7 @@ body.light:not([data-screen=home]){background-image:linear-gradient(#fffaf595,#f
 #dailyCard>strong,#recentTitle{font-size:17px}
 #dailyStats,#latest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
 #dailyStats span{display:grid;font-size:12px;font-weight:400;overflow-wrap:anywhere}
-#dailyStats span+span{border-left:1px solid #bf904a99}
+#dailyStats span+span{border-left:1px solid #4073c999}
 #dailyStats b{font-size:21px;line-height:1.15}
 #trend{width:100%;height:24px;color:var(--accent)}
 #recentTitle{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;padding:10px 5px}
@@ -172,7 +172,7 @@ nav#ribbon button:nth-child(3) .navIcon{margin:-7px 0 0;border:1px solid var(--r
 #recentUndo{justify-content:space-between;background:var(--glass);border-radius:16px;padding:4px 8px 4px 14px;font-size:14px}
 #latest.sweeping{position:relative;overflow:hidden}
 #latest.sweeping>*{opacity:0;transition:opacity 120ms}
-#latest.sweeping:after{content:'';position:absolute;inset:0 auto 0 0;width:24%;background:linear-gradient(90deg,transparent,#ffd582aa,transparent);animation:recentSweep 120ms both}
+#latest.sweeping:after{content:'';position:absolute;inset:0 auto 0 0;width:24%;background:linear-gradient(90deg,transparent,#8bb3f6aa,transparent);animation:recentSweep 120ms both}
 @keyframes recentSweep{from{transform:translateX(-100%)}to{transform:translateX(420%)}}
 @media(prefers-reduced-motion:reduce){#latest.sweeping:after{display:none}#latest.sweeping>*{transition:none}}
 
@@ -208,7 +208,7 @@ body:is([data-screen=sample],[data-screen=barcode]) nav#ribbon{display:grid}
 #library .row>*{min-width:0}
 #library input[type=date]{max-width:100%;font-size:14px}
 dialog{color:var(--ink);background:var(--panel);border:1px solid var(--rim);border-radius:22px;max-width:94vw;width:410px;max-height:88dvh;overflow:auto}
-dialog::backdrop{background:#14100bb0}
+dialog::backdrop{background:#0a0e15b0}
 #detailBody img{width:100%;max-height:40vh;object-fit:contain}
 #photoDone{position:sticky;top:0;left:0}
 #bigImage{max-width:none}
@@ -216,7 +216,7 @@ dialog::backdrop{background:#14100bb0}
 #form .missing{outline:2px solid #c54f3b}
 #form .field{min-height:48px}
 #photoTile:has(img[hidden])~#removePhoto{display:none}
-#save,#connect,#masterSync,#refresh,#pickerApply,#copyRow{background:linear-gradient(110deg,#885019,#a26520,#754016);color:#fff}
+#save,#connect,#masterSync,#refresh,#pickerApply,#copyRow{background:linear-gradient(110deg,#13408e,#184eaa,#10387b);color:#fff}
 #lastRead{font-weight:700;font-size:18px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
 
@@ -360,21 +360,21 @@ body[data-screen=sample] main{scroll-padding-bottom:82px}
 #garmentGroup{flex:1;margin:0;background:var(--glass);color:var(--ink);border:1px solid var(--edge);border-radius:15px;padding:8px 10px;min-width:0;font-size:16px}
 #barcode #fromFile{color:var(--accent);min-height:44px;display:flex;align-items:center;gap:5px;flex:none;background:var(--wash);border-radius:15px}
 #resultRange{font-size:13px;font-variant-numeric:tabular-nums}
-.garment{display:block;flex:none;width:56px;height:60px;background:linear-gradient(145deg,#fff9ef,#eed6b0) center/85% auto no-repeat;background-color:#f6e9d6;border-radius:16px;border:1px solid #aa75252e}
-body:not(.light) .garment{background-color:#4a3c30;border-color:#e8bb7750}
+.garment{display:block;flex:none;width:56px;height:60px;background:linear-gradient(145deg,#f0f5fe,#acc6f2) center/85% auto no-repeat;background-color:#d4e1f8;border-radius:16px;border:1px solid #1d54b22e}
+body:not(.light) .garment{background-color:#2b384f;border-color:#719fee50}
 @media(max-width:360px){#results summary:has(.garment){grid-template-columns:auto minmax(0,1fr)}#results summary:has(.garment) em{grid-column:2}.garment{grid-row:span 2;width:48px;height:54px}}
-.garment.shirt{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M23%2010L16%2013L6%2031L16%2036L20%2028L18%2053Q32%2057%2046%2053L44%2028L48%2036L58%2031L48%2013L41%2010L38%208L26%208Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M26%208L32%2017L26%2022L22%2011ZM38%208L32%2017L38%2022L42%2011ZM35%2026H42V32L38%2034L35%2032Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2017V54M28%208Q32%2013%2036%208M16%2013L20%2028M48%2013L44%2028M29%2026H29.5M29%2034H29.5M29%2042H29.5%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.pants{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M18%208H46L50%2055L36%2056L32%2025L28%2056L14%2055Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M18%208H46V14H18ZM17%2014H25Q24%2021%2017%2023ZM47%2014H39Q40%2021%2047%2023Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2014V25M35%2014V20L32%2023M23%209V14M41%209V14M15%2051L28%2052M36%2052L49%2051M23%2025L21%2048M41%2025L43%2048%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.coat{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M24%209L14%2014L6%2047L15%2050L20%2031L18%2054H29L32%2049L35%2054H46L44%2031L49%2050L58%2047L50%2014L40%209L38%207H26Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M26%207L34%2034L19%2020L24%2017L20%2013ZM38%207L32%2029L45%2020L40%2017L44%2013ZM21%2038L28%2036V39L21%2041ZM43%2038L36%2036V39L43%2041Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M34%2034L32%2049M14%2014L20%2031M50%2014L44%2031M30%2036H30.6M30%2042H30.6M37%2027H42%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.dress{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M25%208L18%2012L12%2022L20%2026L24%2022L25%2029Q16%2042%2012%2052Q32%2060%2052%2052Q48%2042%2039%2029L40%2022L44%2026L52%2022L46%2012L39%208Q32%2019%2025%208Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M25%2026H39V30H25ZM25%209Q32%2024%2039%209Q32%2017%2025%209Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M29%2030L23%2052M35%2030L41%2052M32%2030V54M15%2049Q32%2055%2049%2049%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.kurta{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M26%208L17%2012L7%2037L14%2040L21%2024L18%2054Q32%2057%2046%2054L43%2024L50%2040L57%2037L47%2012L38%208Q32%2013%2026%208Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M26%208L30%2017V27H34V17L38%208Q32%2013%2026%208ZM19%2049Q32%2052%2045%2049L46%2054Q32%2057%2018%2054Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2018V24M17%2012L21%2024M47%2012L43%2024M9%2033L16%2036M55%2033L48%2036%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.tee{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M24%2010L15%2014L5%2027L15%2035L20%2029V54H44V29L49%2035L59%2027L49%2014L40%2010Q32%2018%2024%2010Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M24%2010Q32%2026%2040%2010Q32%2017%2024%2010ZM20%2049H44V54H20Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M15%2014L20%2029M49%2014L44%2029M8%2024L17%2031M56%2024L47%2031M35%2025H41V31L38%2033L35%2031Z%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.shorts{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2014H48L53%2048L35%2050L32%2033L29%2050L11%2048Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M16%2014H48V20H16ZM16%2021H24Q22%2028%2014%2029ZM48%2021H40Q42%2028%2050%2029Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2020V33M35%2020V29L32%2031M12%2044L29%2046M35%2046L52%2044M23%2014V20M41%2014V20%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
-.garment.hanger{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%23805021%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M31%2025L7%2041Q3%2045%2010%2046H54Q61%2045%2057%2041L33%2025Z%22%20fill%3D%22%23F9E7C8%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M31%2030L14%2041H50L33%2030Z%22%20fill%3D%22%23D8A663%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M25%2018C25%208%2040%208%2039%2018Q39%2022%2032%2024V26M23%2040H41%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.shirt{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M23%2010L16%2013L6%2031L16%2036L20%2028L18%2053Q32%2057%2046%2053L44%2028L48%2036L58%2031L48%2013L41%2010L38%208L26%208Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M26%208L32%2017L26%2022L22%2011ZM38%208L32%2017L38%2022L42%2011ZM35%2026H42V32L38%2034L35%2032Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2017V54M28%208Q32%2013%2036%208M16%2013L20%2028M48%2013L44%2028M29%2026H29.5M29%2034H29.5M29%2042H29.5%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.pants{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M18%208H46L50%2055L36%2056L32%2025L28%2056L14%2055Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M18%208H46V14H18ZM17%2014H25Q24%2021%2017%2023ZM47%2014H39Q40%2021%2047%2023Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2014V25M35%2014V20L32%2023M23%209V14M41%209V14M15%2051L28%2052M36%2052L49%2051M23%2025L21%2048M41%2025L43%2048%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.coat{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M24%209L14%2014L6%2047L15%2050L20%2031L18%2054H29L32%2049L35%2054H46L44%2031L49%2050L58%2047L50%2014L40%209L38%207H26Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M26%207L34%2034L19%2020L24%2017L20%2013ZM38%207L32%2029L45%2020L40%2017L44%2013ZM21%2038L28%2036V39L21%2041ZM43%2038L36%2036V39L43%2041Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M34%2034L32%2049M14%2014L20%2031M50%2014L44%2031M30%2036H30.6M30%2042H30.6M37%2027H42%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.dress{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M25%208L18%2012L12%2022L20%2026L24%2022L25%2029Q16%2042%2012%2052Q32%2060%2052%2052Q48%2042%2039%2029L40%2022L44%2026L52%2022L46%2012L39%208Q32%2019%2025%208Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M25%2026H39V30H25ZM25%209Q32%2024%2039%209Q32%2017%2025%209Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M29%2030L23%2052M35%2030L41%2052M32%2030V54M15%2049Q32%2055%2049%2049%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.kurta{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M26%208L17%2012L7%2037L14%2040L21%2024L18%2054Q32%2057%2046%2054L43%2024L50%2040L57%2037L47%2012L38%208Q32%2013%2026%208Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M26%208L30%2017V27H34V17L38%208Q32%2013%2026%208ZM19%2049Q32%2052%2045%2049L46%2054Q32%2057%2018%2054Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2018V24M17%2012L21%2024M47%2012L43%2024M9%2033L16%2036M55%2033L48%2036%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.tee{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M24%2010L15%2014L5%2027L15%2035L20%2029V54H44V29L49%2035L59%2027L49%2014L40%2010Q32%2018%2024%2010Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M24%2010Q32%2026%2040%2010Q32%2017%2024%2010ZM20%2049H44V54H20Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M15%2014L20%2029M49%2014L44%2029M8%2024L17%2031M56%2024L47%2031M35%2025H41V31L38%2033L35%2031Z%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.shorts{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%2014H48L53%2048L35%2050L32%2033L29%2050L11%2048Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M16%2014H48V20H16ZM16%2021H24Q22%2028%2014%2029ZM48%2021H40Q42%2028%2050%2029Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M32%2020V33M35%2020V29L32%2031M12%2044L29%2046M35%2046L52%2044M23%2014V20M41%2014V20%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
+.garment.hanger{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20stroke%3D%22%231D4F99%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M31%2025L7%2041Q3%2045%2010%2046H54Q61%2045%2057%2041L33%2025Z%22%20fill%3D%22%23DAECFF%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20d%3D%22M31%2030L14%2041H50L33%2030Z%22%20fill%3D%22%23558FEB%22%20stroke-width%3D%221.45%22/%3E%3Cpath%20d%3D%22M25%2018C25%208%2040%208%2039%2018Q39%2022%2032%2024V26M23%2040H41%22%20fill%3D%22none%22%20stroke-width%3D%221.55%22/%3E%3C/svg%3E")}
 
 /* The visual viewport changes as Safari's controls and keyboard move. */
-html{height:100%;overflow:hidden;background-color:#1b1918;color-scheme:dark;--status-inset:env(safe-area-inset-top,0px)}
-html[data-appearance=light]{background-color:#faf5ee;color-scheme:light}
+html{height:100%;overflow:hidden;background-color:#16191d;color-scheme:dark;--status-inset:env(safe-area-inset-top,0px)}
+html[data-appearance=light]{background-color:#edf2fb;color-scheme:light}
 body{position:fixed;inset:var(--visible-top,0px) 0 auto;height:var(--visible-height,100%);height:var(--visible-height,100dvh);width:100%;min-height:0}
 body>header,nav#ribbon{max-width:min(680px,calc(100% - var(--left) - var(--right)))}
 main{min-width:0;overflow-x:hidden;padding-bottom:24px}
@@ -435,19 +435,19 @@ body[data-screen=settings]>.settingsSearch{display:block;padding:5px 0 11px}
 body[data-screen=sample] main{padding-bottom:8px;scroll-padding-bottom:12px}
 body[data-screen=settings] main{padding-bottom:4px}
 body{
- --field-fill:linear-gradient(125deg,#524a47f5,#362f2ef5);
- --field-edge:#f4d9b64a;--hint:#ede3d9;--focus-ring:#f7cf89
+ --field-fill:linear-gradient(125deg,#414958f5,#362f2ef5);
+ --field-edge:#b3ccf74a;--hint:#d7e0ef;--focus-ring:#8ab2f6
 }
 body.light{
- --field-fill:linear-gradient(125deg,#fffdf9f7,#f8efe6f5);
- --field-edge:#92643842;--hint:#69594c;--focus-ring:#936125
+ --field-fill:linear-gradient(125deg,#f9fbfff7,#e5ecf9f5);
+ --field-edge:#30579a42;--hint:#455570;--focus-ring:#1e4c9a
 }
 body :is(#settingsFind,#find,#libSearch,#pickerQuery){
  -webkit-appearance:none;appearance:none;display:block;min-width:0;min-height:46px;
  font:inherit;font-size:16px;line-height:1.3;margin:0;padding:11px 12px 11px 41px;
  border:1px solid var(--field-edge);border-radius:17px;color:var(--ink);
  -webkit-text-fill-color:currentColor;caret-color:var(--accent);
- background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bd8a47' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7.3'/%3E%3Cpath d='M16 16l5 5'/%3E%3C/svg%3E") 13px 50%/19px 19px no-repeat,var(--field-fill);
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23477ECD' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7.3'/%3E%3Cpath d='M16 16l5 5'/%3E%3C/svg%3E") 13px 50%/19px 19px no-repeat,var(--field-fill);
  box-shadow:inset 0 1px 0 var(--rim)
 }
 body :is(#settingsFind,#find,#libSearch,#pickerQuery)::placeholder{
@@ -489,7 +489,7 @@ input[type=search]::-webkit-search-decoration{-webkit-appearance:none}
 #reviewDetails .keyDetail{display:flex;flex-direction:column;gap:3px;background:var(--wash);border-radius:14px;padding:12px;align-items:stretch}
 #reviewDetails .keyDetail strong{font-size:18px}
 #reviewSample form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#reviewSave{background:#88531c;color:white}
+#reviewSave{background:#15428f;color:white}
 #picker .row:has(#facetClear){display:flex;gap:6px}
 #pickerTitle{flex:1;overflow-wrap:anywhere}
 #picker .row :is(#facetClear,#pickerClose){width:auto;flex:none;padding-inline:10px}
@@ -543,11 +543,11 @@ body[data-screen=sample] main{padding-bottom:0}
 }
 
 /* The original silk and garment artwork share the title bar. */
-body[data-screen=sample]>header{--heroH:clamp(54px,10dvh,88px);width:min(760px,calc(100% - 24px - var(--left) - var(--right)));max-width:none;min-height:0;height:var(--heroH);flex:none;margin-top:calc(4px + var(--status-inset));margin-bottom:4px;padding:0 39% 0 0;gap:0;border-radius:14px;overflow:hidden;isolation:isolate;color:#241a10;background:url(silk.png) center/100% 100% no-repeat}
+body[data-screen=sample]>header{--heroH:clamp(54px,10dvh,88px);width:min(760px,calc(100% - 24px - var(--left) - var(--right)));max-width:none;min-height:0;height:var(--heroH);flex:none;margin-top:calc(4px + var(--status-inset));margin-bottom:4px;padding:0 39% 0 0;gap:0;border-radius:14px;overflow:hidden;isolation:isolate;color:#0e1726;background:url(silk.png) center/100% 100% no-repeat}
 body[data-screen=sample]>header{padding-right:0}
-body[data-screen=sample]>header::before{content:"";position:absolute;inset:0 0 0 60%;z-index:-1;background:linear-gradient(90deg,#f6e9db,transparent 32%),url(rack.png) center top/cover no-repeat}
-body[data-screen=sample]:not(.light)>header{background:linear-gradient(#211d1dea,#211d1de0),url(silk.png) center/100% 100%;color:#fff8ec}
-body[data-screen=sample]:not(.light)>header::before{background:linear-gradient(90deg,#312a25,transparent 35%),url(rack.png) center top/cover no-repeat}
+body[data-screen=sample]>header::before{content:"";position:absolute;inset:0 0 0 60%;z-index:-1;background:linear-gradient(90deg,#d9e5f8,transparent 32%),url(rack.png) center top/cover no-repeat}
+body[data-screen=sample]:not(.light)>header{background:linear-gradient(#211d1dea,#211d1de0),url(silk.png) center/100% 100%;color:#edf3fe}
+body[data-screen=sample]:not(.light)>header::before{background:linear-gradient(90deg,#222934,transparent 35%),url(rack.png) center top/cover no-repeat}
 body[data-screen=sample] .headTitle{max-width:calc(67% - 44px)}
 body[data-screen=sample] #pageTitle{font-size:clamp(17px,5vw,20px);margin:0;text-align:left;line-height:1.2;color:inherit}
 body[data-screen=sample] #pageTitle::after{display:block;content:"Fast Entry";font-size:11px;font-weight:450;line-height:1.2;margin-top:3px}
@@ -624,8 +624,8 @@ body[data-screen=sample] #pageTitle::after,#entryGrid #duplicateLast{font-family
 }
 @container entry (max-height:574px){#form{--cell:41px;--gap:4px}}
 @container entry (max-height:495px){#form #entryGrid #pricing{grid-template-columns:auto minmax(0,1fr)}}
-#notice{top:calc(env(safe-area-inset-top,0px) + 6px);bottom:auto;z-index:120;width:max-content;max-width:min(92vw,390px);padding:12px 20px 12px 34px;border-radius:28px;border:1px solid #685642;background:#191716;color:#fff;line-height:19px;font-size:14px;overflow-wrap:anywhere;pointer-events:none}
-#notice:before{content:'';position:absolute;left:16px;top:17px;width:8px;height:8px;border-radius:50%;background:#ffda96}
+#notice{top:calc(env(safe-area-inset-top,0px) + 6px);bottom:auto;z-index:120;width:max-content;max-width:min(92vw,390px);padding:12px 20px 12px 34px;border-radius:28px;border:1px solid #3b4e6f;background:#14171b;color:#fff;line-height:19px;font-size:14px;overflow-wrap:anywhere;pointer-events:none}
+#notice:before{content:'';position:absolute;left:16px;top:17px;width:8px;height:8px;border-radius:50%;background:#9ebff7}
 #notice[data-ok=true]:before{background:#80d7a5}
 @media(prefers-reduced-motion:no-preference){#notice{animation:islandIn 110ms ease-out}}
 @keyframes islandIn{from{opacity:0;transform:translateX(-50%) scale(.96)}}
@@ -704,7 +704,43 @@ html body.light{--field-fill:#ffffffb5;--field-edge:#b9d1f4;--hint:#516581;--foc
 body :is(#connect,#masterSync,#refresh,#pickerApply,#copyRow,#sync,#save,#exportPdf){background:#1467f8!important;color:white!important}
 body[data-screen=sample]>header,body[data-screen=sample]:not(.light)>header{background:var(--glass);color:var(--ink);border:1px solid var(--edge)}
 body[data-screen=sample]>header::before,body[data-screen=sample]:not(.light)>header::before{background:url(rack.png) center top/cover no-repeat;filter:grayscale(1);mix-blend-mode:luminosity;mask-image:linear-gradient(90deg,transparent,#000 34%)}
-</style><title>Cloth ‘O’ Fit — iOS</title></head><body><header><button id="back" class="headIcon" aria-label="Back home" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12 15 20"/></svg></button><div id="logo"><svg viewBox="0 0 46 30" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M18 8C18 0 30 1 27 9L23 13V15L44 27H2L23 15"/></svg></div><div class="headTitle"><h1 id="pageTitle">Cloth ‘O’ Fit</h1><small id="subtitle">GARMENT WORKSPACE</small></div><button id="bell" class="headIcon" aria-label="Notifications"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H19L17 13V9A5 5 0 0 0 7 9V13ZM10 20H14"/></svg></button><button data-go="scan" class="headIcon" id="openCamera" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></button><aside id="notifications" class="pearl" hidden><h3>Notifications</h3><p id="noticeSync">No recent updates</p><button data-go="library">View sample sync</button><button id="theme" class="headIcon" aria-label="Change theme">◐</button><button id="headerRefresh" class="headIcon" aria-label="Refresh master"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7A9 9 0 1 0 21 15M20 2V8H14"/></svg></button></aside></header><div class="settingsSearch"><input id="settingsFind" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></div><main><section id="home" class="screen"><div id="tiHome"></div><div class="hero"><div><span id="salute">Welcome,</span> <span id="greeting">Your workspace</span><strong hidden id="clock"></strong><span id="today"></span><button id="onlineBadge" data-go="masters">Sync</button></div></div><div class="quickGrid"><button class="quick pearl" data-go="sample"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><strong id="createLabel">Create Sample</strong><small>Add new garment</small></button><button class="quick pearl" data-go="barcode"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><strong>Barcode Master</strong><small>View & manage</small></button><button class="quick pearl" data-go="scan"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><strong>Scan Barcode</strong><small>Quick scan</small></button><button class="quick pearl" data-go="masters"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><strong>Sync Data</strong><small>Drive & offline</small></button></div><details id="activityPanel" hidden><summary>Activity &amp; recent list</summary><div class="libraryLink" id="dailyCard"><div class="row"><strong>At a Glance</strong><select id="period" aria-label="Sample period"><option value="today">Today</option><option value="month">Month</option><option selected value="all">All time</option></select></div><span id="daily" hidden></span><span id="dailyStats" role="group"><button id="statSamples"><b id="countToday">—</b>Samples</button><button id="statVendors"><b id="countVendors">—</b>Vendors</button><button id="statPending"><b id="countPending">—</b>Pending</button></span><svg id="trend" viewBox="0 0 300 24" role="img" aria-label="Samples per day over the last seven days"></svg></div>
+
+body{--ti-glass:linear-gradient(145deg,#3a587daa,#1a3456da 55%,#152945c9);--ti-depth:inset 0 1px 1px #ffffff24,0 5px 14px -7px #02091988}
+body.light{--ti-glass:linear-gradient(145deg,#ffffffed,#edf6ffd4 60%,#ffffffa0);--ti-depth:inset 0 1px 1px #ffffffcc,0 6px 14px -8px #153b8044}
+body :is(.fold,.libraryLink,article,.pearl,#notifications,.settingsGroup){background:var(--ti-glass);box-shadow:var(--ti-depth);border-color:var(--rim)}
+body :is(button.active,button[aria-selected=true],button[aria-pressed=true]):not([disabled]){box-shadow:var(--ti-depth);background:linear-gradient(#418aff,#135ad9);color:white}
+#networkState{display:flex;align-items:center;gap:5px;border-radius:24px;color:var(--ink);background:var(--ti-glass);box-shadow:var(--ti-depth);padding:8px 9px;min-height:32px;font-size:11px;flex:none;white-space:nowrap}
+#networkState:before{content:'';height:7px;width:7px;background:#21b581;border-radius:50%}
+#networkState.off:before{background:#e55b67}
+body[data-screen=sample]>header,body[data-screen=sample]:not(.light)>header{background:#02040b url(jackets.webp) right top/auto 122% no-repeat!important;color:white;position:relative;padding-right:7px;box-shadow:var(--ti-depth)}
+body[data-screen=sample]>header:before{display:none}
+body[data-screen=sample] #networkState{background:#102340c9;color:white}
+body[data-screen=sample] #back,body[data-screen=sample] #pageTitle{color:white;text-shadow:0 1px 4px #02040b}
+body[data-screen=sample] #pageTitle::after{display:none}
+body[data-screen=sample] .headTitle{max-width:none}
+body[data-screen=sample] #pageTitle{font-size:clamp(15px,4.8vw,20px);letter-spacing:-.04em}
+body>header .headTitle #pageTitle{overflow-wrap:normal}
+#itemSheet{width:min(520px,94vw);max-width:94vw;max-height:95dvh;height:auto;inset:0;margin:auto;background:var(--panel);border:1px solid var(--field-edge);color:var(--ink);border-radius:22px;padding:8px 14px;box-shadow:0 18px 66px #05142e54}
+#itemSheet::backdrop{background:#040d2366}
+#itemSheet .sheetTop{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:16px}
+#itemSheet .sheetTop button{font-size:14px;color:var(--accent);padding:8px;background:var(--wash);min-height:40px}
+.itemGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
+#itemSheet .itemGrid button{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:left;min-width:0;height:44px;min-height:0;border-radius:0;border-bottom:1px solid var(--field-edge);padding:4px 6px;background:transparent;color:var(--ink)}
+.itemGrid button>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.itemGrid small{font-size:11px;line-height:14px;text-transform:capitalize;color:var(--accent)}
+.itemGrid b{font-size:14px;line-height:18px}
+.itemGrid p{grid-column:1/-1;overflow-wrap:anywhere}
+@media(max-width:360px){body>header{gap:1px;padding-inline:5px}body>header #pageTitle{font-size:16px}#networkState{padding-inline:6px}}
+
+body[data-screen=sample]>header{display:grid;grid-template-columns:34px 1fr;grid-template-rows:1fr 1fr;gap:0 5px;padding-block:0}
+body[data-screen=sample]>header #back{grid-column:1;grid-row:1/3}
+body[data-screen=sample]>header .headTitle{grid-column:2;grid-row:1;align-self:end}
+body[data-screen=sample]>header #networkState{grid-column:2;grid-row:2;justify-self:start;align-self:start;min-height:22px;padding:3px 8px;line-height:14px;font-size:11px}
+body[data-screen=sample]>header #pageTitle{line-height:1.12;margin-bottom:2px}
+#itemSheet{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;height:fit-content;min-height:0;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)}
+#itemSheet .sheetTop button{min-height:36px}
+@media(max-height:500px){body[data-screen=sample]>header #pageTitle{font-size:15px}}
+</style><title>Cloth ‘O’ Fit — iOS</title></head><body><header><button id="back" class="headIcon" aria-label="Back home" hidden><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12 15 20"/></svg></button><div id="logo"><svg viewBox="0 0 46 30" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M18 8C18 0 30 1 27 9L23 13V15L44 27H2L23 15"/></svg></div><div class="headTitle"><h1 id="pageTitle">Cloth ‘O’ Fit</h1><small id="subtitle">GARMENT WORKSPACE</small></div><button id="bell" class="headIcon" aria-label="Notifications"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H19L17 13V9A5 5 0 0 0 7 9V13ZM10 20H14"/></svg></button><button data-go="scan" class="headIcon" id="openCamera" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></button><button id="networkState" data-go="masters">Online</button><aside id="notifications" class="pearl" hidden><h3>Notifications</h3><p id="noticeSync">No recent updates</p><button data-go="library">View sample sync</button><button id="theme" class="headIcon" aria-label="Change theme">◐</button><button id="headerRefresh" class="headIcon" aria-label="Refresh master"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7A9 9 0 1 0 21 15M20 2V8H14"/></svg></button></aside></header><div class="settingsSearch"><input id="settingsFind" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></div><main><section id="home" class="screen"><div id="tiHome"></div><div class="hero"><div><span id="salute">Welcome,</span> <span id="greeting">Your workspace</span><strong hidden id="clock"></strong><span id="today"></span><button id="onlineBadge" data-go="masters">Sync</button></div></div><div class="quickGrid"><button class="quick pearl" data-go="sample"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><strong id="createLabel">Create Sample</strong><small>Add new garment</small></button><button class="quick pearl" data-go="barcode"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><strong>Barcode Master</strong><small>View & manage</small></button><button class="quick pearl" data-go="scan"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><strong>Scan Barcode</strong><small>Quick scan</small></button><button class="quick pearl" data-go="masters"><span class="tileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18A5 5 0 0 1 5 8A7 7 0 0 1 19 10A4 4 0 0 1 19 18H5M12 9V16M9 13L12 16L15 13"/></svg></span><strong>Sync Data</strong><small>Drive & offline</small></button></div><details id="activityPanel" hidden><summary>Activity &amp; recent list</summary><div class="libraryLink" id="dailyCard"><div class="row"><strong>At a Glance</strong><select id="period" aria-label="Sample period"><option value="today">Today</option><option value="month">Month</option><option selected value="all">All time</option></select></div><span id="daily" hidden></span><span id="dailyStats" role="group"><button id="statSamples"><b id="countToday">—</b>Samples</button><button id="statVendors"><b id="countVendors">—</b>Vendors</button><button id="statPending"><b id="countPending">—</b>Pending</button></span><svg id="trend" viewBox="0 0 300 24" role="img" aria-label="Samples per day over the last seven days"></svg></div>
 <div class="recentHead"><button id="recentTitle" data-go="library"><span id="recentLabel">Recent Samples</span>›</button><button id="clearRecent" hidden><span aria-hidden="true">✦</span> Clear</button></div><div id="recentUndo" role="status" hidden>Recent list cleared<button id="undoRecent">Undo</button></div><div id="latest" aria-label="Recent samples"></div><span id="dailyDetail"></span>
 <div hidden><strong id="totalSamples"></strong><strong id="pending"></strong></div><button data-go="barcode" class="plain">Barcoded · <span id="masterStatus"></span></button><button class="libraryLink" data-go="library">Sample library <span>›</span></button></details></section><section id="sample" class="screen" hidden><form id="form"><div class="sampleCommands"><button type="button" id="photoTile" class="pearl" aria-label="Add optional garment photo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H8L10 4H14L16 7H21V20H3ZM12 16A4 4 0 1 0 12 8A4 4 0 1 0 12 16"/></svg><small>Photo</small><img id="preview" hidden alt="Selected garment"></button><button type="button" id="clear">Clear All</button><button id="save" type="submit">Save Sample</button></div><div class="tools"><button type="button" id="editPhoto">Edit</button><button type="button" id="quickWhite">White</button><button type="button" id="quickBlack">Black</button><button type="button" id="removePhoto">Remove</button></div><input id="photo" type="file" accept="image/*" hidden><div id="entryGrid">
 <section id="basicGroup"><h3>Basic Details<button id="duplicateLast" type="button">Duplicate previous</button></h3><div id="fields"></div></section>
@@ -728,7 +764,7 @@ body[data-screen=sample]>header::before,body[data-screen=sample]:not(.light)>hea
 </div>
 <div data-option="connection settings google drive url backend deployment private access key apps script account"><details id="connectionEdit"><summary class="pref">Connection settings<small>Deployment URL and access key</small></summary><div><p id="connection"></p><label>Apps Script deployment URL<input id="url" type="url" autocomplete="off" spellcheck="false"></label><label>Private access key<input id="key" type="password" autocomplete="off" spellcheck="false"></label><button id="connect">Save connection</button><p>Use only your authorized setup credentials. Credentials stay in this browser.</p></div></details></div><p id="qrHelp" role="status">Scan the QR from a trusted phone to connect and load your master data.</p></div>
 <div data-group="appearance"><h3>Appearance</h3><label data-option="theme light dark adaptive automatic mode colour color" class="pref modeChoice">Theme<select id="mode"><option>Light</option><option>Dark</option><option>Adaptive</option></select></label></div>
-<div data-group="about"><h3>About</h3><button class="pref" data-option="about check for updates version install" id="checkWebUpdate">Check for updates<small>Cloth O Fit · 4.5.0 · iOS 4</small></button><div class="appCredit" data-option="made with care by rohit mj developer author credits">Made with care by Rohit MJ</div></div>
+<div data-group="about"><h3>About</h3><button class="pref" data-option="about check for updates version install" id="checkWebUpdate">Check for updates<small>Cloth O Fit · 4.5.1 · iOS 5</small></button><div class="appCredit" data-option="made with care by rohit mj developer author credits">Made with care by Rohit MJ</div></div>
 <p id="settingsEmpty" hidden role="status">No matching settings</p></div></section></main><dialog id="reviewSample" aria-labelledby="reviewHeading"><h2 id="reviewHeading">Save sample?</h2><b>Basic Details</b><div id="reviewDetails"></div><form method="dialog"><button id="reviewEdit" value="edit" autofocus>✕ Edit</button><button id="reviewSave" value="save">✓ Save</button></form></dialog><dialog id="sampleDialog"><button id="detailDone">Close</button><div id="detailBody"></div><button id="copyRow">Duplicate sample</button></dialog><dialog id="photoDialog"><button id="photoDone">Close</button><img alt="Garment" id="bigImage"></dialog><div id="tiBar"></div><nav id="ribbon"><button data-go="home" aria-label="Home"><span class="navIcon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg></span><span>Home</span></button><button data-go="sample" aria-label="Create"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V20M4 12H20"/></svg></span><span>Create</span></button><button data-go="scan" aria-label="Scan"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4H8M16 4H21V8M21 16V20H16M8 20H3V16M3 12H21"/></svg></span><span>Scan</span></button><button data-go="barcode" aria-label="Barcode"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4V20M7 4V20M10 4V20M14 4V20M16 4V20M21 4V20"/></svg></span><span>Barcode</span></button><button data-go="settings" aria-label="Settings"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.1 1.2 2.7-.5 2 3.4-1.9 2v2.5l1.9 2-2 3.5-2.7-.5-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.7.5-2-3.5 1.9-2v-2.5l-1.9-2 2-3.4 2.7.5 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></span><span>Settings</span></button></nav><div id="picker" class="overlay" hidden><div class="sheet" role="dialog" aria-labelledby="pickerTitle" aria-modal="true"><div class="handle"></div><div class="row"><h2 id="pickerTitle"></h2><button type="button" id="facetClear" hidden>Clear</button><button id="pickerClose" class="secondary">Close</button></div><input id="pickerQuery" type="search" aria-label="Search options" placeholder="Search" autocomplete="off"><div id="pickerAdd"></div><p id="pickerCount"></p><div id="pickerList"></div><button id="pickerApply" hidden>Apply</button></div></div><div id="notice" role="status" aria-live="polite"></div><script src="qrcode.js"></script><script src="jsQR.js"></script><script>'use strict';
 const $=id=>document.getElementById(id), cfg={url:'',key:'',name:'',mode:'Light'};
 let db,master=[],groups={},photo='',thumb='',busy=false,syncing=false,pageSize=30,searchToken=0,photoToken=0,masterMeta=null;
@@ -836,25 +872,52 @@ function titanium(host,markup){
 .t0{--sw:#2374fb;--bg:linear-gradient(150deg,#eef5ff,#c6dcff 34%,#f6f9ff 72%,#d6e4f9);--fg:#112445;--sub:#516581;--accent:#1262e7;--fill:#1467f8;--paper:#ffffffb5;--line:#ffffffed;--radius:6cqw;--pale:#e3efff}.appbar{padding:2cqw 5.2cqw 3.4cqw}.brand{font-weight:760;font-size:5.4cqw;letter-spacing:-.05em;gap:2cqw}.brand svg{color:var(--accent);width:7.6cqw}.circle{border-radius:50%;width:10cqw;height:10cqw;background:var(--paper);border:1px solid var(--line);position:relative}.circle.dot:after{position:absolute;content:'';width:2cqw;height:2cqw;background:var(--accent);border-radius:50%;top:1.7cqw;right:2cqw}h1,h2,p{margin:0}h1{font-size:7.3cqw;line-height:1.13;letter-spacing:-.055em;font-weight:740}p,small{font-size:3.65cqw;color:var(--sub);line-height:1.4;display:block;margin-top:1.2cqw}h2{font-size:4.9cqw;font-weight:700;letter-spacing:-.035em}.greet{margin:1cqw 0 5cqw}.hero{width:100%;height:43cqw;position:relative;overflow:hidden;border-radius:var(--radius);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3cqw;text-align:left;padding:5cqw;isolation:isolate}.hero b{font-size:6.6cqw;letter-spacing:-.05em;line-height:1.04}.hero .plus{display:grid;place-items:center;width:10cqw;height:10cqw;border-radius:50%;background:var(--fill);color:white}.t0 .hero{background:linear-gradient(115deg,#fff,#ffffff42),#c7d5ee;border:1px solid #fff;box-shadow:0 3cqw 6cqw #174f9e13}.art{background-image:url(garments.webp);background-size:202% 202%;background-position:var(--pos);border-radius:3.5cqw;aspect-ratio:1;display:block;flex:none}.hero .art{position:absolute;right:0;top:0;height:100%;width:51%;border-radius:0;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 21%);mix-blend-mode:multiply}.shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:2.2cqw;margin:3cqw 0 5cqw}.shortcuts button{background:var(--paper);border:1px solid var(--line);border-radius:calc(var(--radius)*.75);height:24cqw;gap:2.2cqw;font-size:3.65cqw;flex-direction:column;font-weight:620}.shortcuts svg{font-size:5cqw;color:var(--accent)}.stat{margin:3cqw 0 5cqw;background:var(--paper);padding:4cqw 2cqw;border:1px solid var(--line);border-radius:var(--radius);gap:0}.stat button{flex:1;display:block;font-weight:740;font-size:6.5cqw;letter-spacing:-.05em}.stat button+button{border-left:1px solid var(--line)}.stat small{letter-spacing:0;font-weight:510;font-size:3.4cqw}.stat button:last-child{color:var(--accent)}.link{color:var(--accent);font-size:3.65cqw;font-weight:650}.recent{margin:5cqw 0 3cqw}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5cqw}.cards button{display:block;text-align:left;font-size:3.6cqw;font-weight:660}.cards .art{margin-bottom:1.8cqw}.cards button small{font-size:3.2cqw;margin-top:.6cqw}nav{gap:0;background:var(--paper);border-top:1px solid var(--line);padding:2.6cqw 1cqw 5.7cqw;position:relative}nav:after{display:none;content:'';width:30%;height:1cqw;position:absolute;bottom:1.7cqw;left:35%;background:var(--fg);opacity:.8;border-radius:1cqw}nav button{width:20%;font-size:3.35cqw;color:var(--sub);font-weight:560;flex-direction:column;gap:1.2cqw}nav button svg{width:6.3cqw;height:6.3cqw}nav button.active{color:var(--accent);font-weight:740}.t0 nav{margin:0 3cqw 3cqw;border-radius:9cqw;background:#ffffffdc;border:1px solid white;padding:2.8cqw .5cqw;box-shadow:0 1cqw 5cqw #3466aa22}.t0 nav:after{display:none;display:none}.t0 nav .active svg{background:var(--pale);border-radius:3cqw;width:12cqw}
 .t0 .hero{height:38cqw}.t0 .shortcuts button{height:20cqw}.t0 .stat{padding:2.7cqw 1cqw;margin:2cqw 0}.t0 .recent{margin:3cqw 0 2cqw}.t0 .shortcuts{margin:2.7cqw 0}.t0 .hero .art{width:45%}:host{display:block;container-type:inline-size}
 .t0{font:500 4.35cqw Inter,system-ui;color:var(--fg);letter-spacing:-.022em}
-:host-context(body:not(.light)) .t0,.t0.dark{--fg:#edf5ff;--sub:#b7cde9;--paper:#203551dd;--line:#ffffff2f;--accent:#86b8ff;--pale:#244573}
+.t0.dark{--fg:#edf5ff;--sub:#b7cde9;--paper:#203551dd;--line:#ffffff2f;--accent:#86b8ff;--pale:#244573}
 .dark .hero{background:#203551;border-color:var(--line)}.dark .hero .art{mix-blend-mode:normal}
 .appbar{padding-top:3.4cqw}.inner{padding:1.8cqw 5cqw 5cqw}.cards img{width:100%;object-fit:cover}
 .cards button{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t0 nav{margin-bottom:calc(2cqw + env(safe-area-inset-bottom))}
 nav button.hover{color:var(--accent);transform:translateY(-3px)}h1{overflow-wrap:anywhere}
+
+[hidden]{display:none!important}
+.t0{--tint:linear-gradient(145deg,#ffffffed,#edf6ffd4 60%,#ffffff9c);--depth:inset 0 1px 1px #ffffffc9,inset 0 -1px 2px #6099dc20,0 5px 12px -5px #153b8040}
+.t0.dark{--tint:linear-gradient(145deg,#44658bc9,#1c3658df 60%,#152945d6);--depth:inset 0 1px 1px #ffffff38,inset 0 -1px 2px #07142a62,0 7px 15px -5px #02091980}
+.t0 :is(.stat,.shortcuts button,.circle,.net,nav){background:var(--tint);box-shadow:var(--depth);border:1px solid var(--line)}
+.t0 nav{box-shadow:var(--depth),0 9px 21px -8px #0a265c55}
+.t0 nav .active svg{background:linear-gradient(#509aff,#1259dd);color:white;box-shadow:inset 0 1px 2px #ffffff9c,0 3px 6px #1352b24a;transform:translateY(-2px)}
+.t0 nav button svg{transition:transform .11s}
+.t0 .hero{box-shadow:var(--depth)}
+.appbar{gap:2cqw}.brand{margin-right:auto;font-size:min(5cqw,22px);white-space:nowrap}
+.appbar .circle,.appbar .mode{width:clamp(36px,10cqw,44px);height:clamp(36px,10cqw,44px);flex:none;border-radius:50%;background:var(--tint);box-shadow:var(--depth);border:1px solid var(--line)}
+.appbar .mode svg{width:1.25em;height:1.25em}
+.net{padding:7px 9px;border-radius:25px;font-size:clamp(11px,3.2cqw,14px);font-weight:620;gap:5px}
+.net:before{content:"";background:#21b581;width:7px;height:7px;border-radius:50%}.net.off:before{background:#e55b67}
+.recent h2{margin-right:auto}.recent button.link{min-height:38px}.cards{transition:opacity .11s,transform .11s}.cards.removing{opacity:0;transform:translateY(-5px)}
+@container(max-width:350px){.brand{font-size:4.7cqw}.net{padding:6px}.recent h2{font-size:4.4cqw}}
 </style><div class="t0">${markup}</div>`;
  root.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
  return root
 }
-const tiHome=titanium($('tiHome'),`<div class="spread appbar"><div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1 3 3v2L2 17q-1 2 1 2h18q2 0 1-2l-10-6"/></svg> Cloth O Fit</div><button class="circle" aria-label="Notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7M10 21h4"/></svg></button></div>
+const tiHome=titanium($('tiHome'),`<div class="spread appbar"><div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1 3 3v2L2 17q-1 2 1 2h18q2 0 1-2l-10-6"/></svg> Cloth O Fit</div><button class="net" data-go="masters">Online</button><button class="mode" aria-label="Switch theme"></button><button class="circle" aria-label="Notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7M10 21h4"/></svg></button></div>
 <div class="inner"><div class="greet"><h1></h1><p></p></div>
 <button class="hero" data-go="sample"><span class="plus"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg></span><b>Create<br>sample</b><span class="art" style="--pos:0 0"></span></button>
-<div class="shortcuts"><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="barcode"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M6 5v14M10 5v14M12 5v14M17 5v14M21 5v14"/></svg>Barcode</button><button data-go="masters"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5l-2 3m0-5v5h5m-5 4a8 8 0 0 0 14 5l2-3m0 5v-5h-5"/></svg>Sync</button></div><div class="stat"><button><span>0</span><small>Samples</small></button><button><span>0</span><small>Vendors</small></button><button><span>0</span><small>Pending</small></button></div><div class="recent spread"><h2>Recent samples</h2><button class="link" data-go="library">View all</button></div><div class="cards"></div></div>`),tiBar=titanium($('tiBar'),`<nav><button data-go="home"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>Home</button><button data-go="sample"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>Create</button><button data-go="library"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v13H4zM2 3h20v5H2zM9 12h6"/></svg>Samples</button><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h8m4 0h6M3 18h3m4 0h11M3 12h12m4 0h2M11 4h4v4h-4zM6 16h4v4H6zM15 10h4v4h-4z"/></svg>Settings</button></nav>`);
+<div class="shortcuts"><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="barcode"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M6 5v14M10 5v14M12 5v14M17 5v14M21 5v14"/></svg>Barcode</button><button data-go="masters"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5l-2 3m0-5v5h5m-5 4a8 8 0 0 0 14 5l2-3m0 5v-5h-5"/></svg>Sync</button></div><div class="stat"><button><span>0</span><small>Samples</small></button><button><span>0</span><small>Vendors</small></button><button><span>0</span><small>Pending</small></button></div><div class="recent spread"><h2>Recent samples</h2><button class="link clear" hidden>Clear</button><button class="link" data-go="library">View all</button></div><div class="cards"></div></div>`),tiBar=titanium($('tiBar'),`<nav><button data-go="home"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>Home</button><button data-go="sample"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>Create</button><button data-go="library"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v13H4zM2 3h20v5H2zM9 12h6"/></svg>Samples</button><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h8m4 0h6M3 18h3m4 0h11M3 12h12m4 0h2M11 4h4v4h-4zM6 16h4v4H6zM15 10h4v4h-4z"/></svg>Settings</button></nav>`);
 tiHome.querySelector('h2').innerHTML='<button aria-label="Recent sample activity" style="font:inherit;letter-spacing:inherit">Recent samples</button>';
 tiHome.querySelector('h2 button').onclick=()=>{const panel=$('activityPanel');panel.hidden=!panel.hidden;panel.open=!panel.hidden;if(panel.open)panel.scrollIntoView({block:'nearest'})};
+tiHome.querySelector('.mode').onclick=()=>$('theme').click();
+const previewClear=tiHome.querySelector('.clear');
+previewClear.onclick=()=>$(previewClear.dataset.undo?'undoRecent':'clearRecent').click();
+function networkState(){
+ for(const b of [tiHome.querySelector('.net'),$('networkState')]){
+  b.classList.toggle('off',!navigator.onLine);
+  b.textContent=navigator.onLine?'Online':'Offline'
+ }
+}
+window.addEventListener('online',networkState);window.addEventListener('offline',networkState);window.addEventListener('pageshow',networkState);networkState();
 tiHome.querySelector('.circle').onclick=()=>$('bell').click();
 tiHome.querySelectorAll('.stat button').forEach((b,i)=>b.onclick=()=>i===2?go('masters'):libraryOpen(false,$('period').value));
 function tiUpdate(recent){
  const q=s=>tiHome.querySelector(s);
+ if(!previewClear.dataset.undo)previewClear.hidden=!recent.length;
  q('h1').textContent=cfg.name?'Hello, '+cfg.name:'Hello';
  q('.greet p').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
  q('.circle').classList.toggle('dot',Number($('countPending').textContent)>0);
@@ -868,6 +931,7 @@ function tiUpdate(recent){
  }));
 }
 function go(id,back=false){
+ if(itemSheet.open)itemSheet.close();
  if(!back&&id!==currentPage){if(id==='home')trail=[];else trail=[...trail.filter(x=>x!==currentPage),currentPage].slice(-10)}
  if(currentPage==="settings"){stopSetup();$('connectionEdit').open=false;$('profileEdit').hidden=true;}if(id==="settings"){$('settingsFind').value="";filterSettings();scrollPositions.settings=0;}if(currentPage==="sample"){if(pickerState)closePicker();flushDraft()}if(currentPage==="barcode"){stopLive();++searchToken;if(pickerState?.facet)closePicker()}++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode'){renderSearch();if(!scan)warmChoices()}document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');tiBar.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':['masters'].includes(id)?'settings':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Sync Centre',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library')displayRange();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -882,6 +946,9 @@ function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date()
  for(const shadow of [tiBar,tiHome])shadow.querySelector('.t0').classList.toggle('dark',!light);
  if(root)root.dataset.appearance=light?'light':'dark';
  const meta=document.querySelector('meta[name=theme-color]');
+ const mode=tiHome.querySelector('.mode');
+ mode.setAttribute('aria-label',light?'Switch to dark mode':'Switch to light mode');
+ mode.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">'+(light?'<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>')+'</svg>';
  const tint=light?'#eef5ff':'#111c31';
  if(meta.content!==tint)meta.content=tint;
  try{if(localStorage.getItem('cloth.appearance')!==cfg.mode)localStorage.setItem('cloth.appearance',cfg.mode)}catch{}}
@@ -1450,7 +1517,37 @@ $('prevResults').onclick=()=>renderSearch(resultPage-1);
 $('nextResults').onclick=()=>renderSearch(resultPage+1);
 $('refine').onclick=()=>{$('refinements').hidden=!$('refinements').hidden};
 $('find').oninput=()=>{if(recentCodes.includes(barcodeFilters.code)){delete barcodeFilters.code;paintFilters()}renderSearch()};
-function renderSearch(page=0){
+const itemSheet=document.createElement('dialog');
+itemSheet.id='itemSheet';itemSheet.setAttribute('aria-labelledby','itemSheetTitle');document.body.append(itemSheet);
+let activeRecord=null;
+itemSheet.onclose=()=>{activeRecord=null};
+function itemDetails(record,page=0,focusField=null){
+ activeRecord=record;
+ const priority=['barcode','itemcode','category1','category2','mrp','standardrate','vendor','department','section','division'];
+ const rank=k=>priority.includes(k)?priority.indexOf(k):99;
+ const fields=Object.entries(record).filter(([k,v])=>trim(v)&&!(k==='code'&&[record.barcode,record.itemcode].includes(v))).sort(([a],[b])=>rank(a)-rank(b));
+ const limit=2*Math.max(1,Math.min(12,Math.floor((innerHeight-184)/46)));
+ const pages=Math.max(1,Math.ceil(fields.length/limit));
+ page=Math.min(page,pages-1);
+ const title=el('strong',focusField?focusField[0]:'Item details');title.id='itemSheetTitle';
+ const close=el('button',focusField?'Back':'Close');close.onclick=()=>focusField?itemDetails(record,page):itemSheet.close();
+ const top=el('div',undefined,'sheetTop');top.append(title,close);
+ const grid=el('div',undefined,'itemGrid');
+ if(focusField)grid.append(el('p',focusField[1]));
+ else for(const [key,value] of fields.slice(page*limit,(page+1)*limit)){
+  const b=el('button'),name=key.replaceAll('_',' ');
+  b.append(el('small',name),el('b',value));b.onclick=()=>itemDetails(record,page,[name,value]);grid.append(b)
+ }
+ itemSheet.replaceChildren(top,grid);
+ if(pages>1&&!focusField){
+  const footer=el('div',undefined,'sheetTop'),prev=el('button','Previous'),next=el('button','Next');
+  prev.disabled=!page;next.disabled=page+1>=pages;prev.onclick=()=>itemDetails(record,page-1);next.onclick=()=>itemDetails(record,page+1);
+  footer.append(prev,el('span',(page+1)+' / '+pages),next);itemSheet.append(footer)
+ }
+ if(!itemSheet.open)itemSheet.showModal()
+}
+window.addEventListener('resize',()=>{if(itemSheet.open&&activeRecord)itemDetails(activeRecord)});
+function renderSearch(page=0,fromScan=false){
 resultPage=Number.isInteger(page)&&page>0?page:0;
 $('garmentGroup').value=deptFilter;
 $('resultPages').hidden=true;
@@ -1459,7 +1556,7 @@ const token=++searchToken;setTimeout(async()=>{if(token!==searchToken)return;let
 const icon=el('i',undefined,'garment '+illustration(r));icon.setAttribute('aria-hidden','true');sum.append(icon);
 const label=el('span');label.append(el('b',val(r,'category1')||r.code),document.createTextNode(name),el('small','▥  '+r.code));
 const stock=r.stock??r.currentstock??r.stockqty,known=trim(stock)!==''&&Number.isFinite(Number(stock)),available=Number(stock)>0;
-sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length?'':'No matching items';
+sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);sum.onclick=event=>{event.preventDefault();itemDetails(r)};a.append(d);frag.append(a)}$('results').replaceChildren(frag);if(fromScan&&currentPage==='barcode'){if(matches.length)itemDetails(matches[0]);else{if(itemSheet.open)itemSheet.close();notice('Item not found')}}$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length?'':'No matching items';
 $('resultPages').hidden=!resultPage&&matches.length<=200;
 $('prevResults').disabled=!resultPage;$('nextResults').disabled=matches.length<=200;
 $('resultRange').textContent=(resultPage*200+1)+'–'+(resultPage*200+Math.min(200,matches.length));
@@ -1821,7 +1918,7 @@ function stopLive(){
 }
 function useCode(code){
  for(const key of Object.keys(barcodeFilters))delete barcodeFilters[key];
- $('find').value='';deptFilter='All';barcodeFilters.code=code;paintFilters();renderSearch();
+ $('find').value='';deptFilter='All';barcodeFilters.code=code;paintFilters();renderSearch(0,true);
  $('lastRead').textContent='Latest · '+code;
  recentCodes=[code,...recentCodes.filter(v=>v!==code)].slice(0,30);
  $('scanHistory').replaceChildren(...recentCodes.map(v=>{const b=el('button',v);b.onclick=()=>useCode(v);return b}));
@@ -1868,7 +1965,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>83){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.5.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>84){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.5.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -1989,6 +2086,8 @@ $('clearRecent').onclick=()=>{
  const previous=recentThrough;
  if(!setRecentThrough(lastRecent))return;
  $('clearRecent').disabled=true;
+ previewClear.disabled=true;
+ tiHome.querySelector('.cards').classList.add('removing');
  $('latest').classList.add('sweeping');
  clearTimeout(undoRecentTimer);
  setTimeout(()=>{
@@ -1998,12 +2097,16 @@ $('clearRecent').onclick=()=>{
    $('recentLabel').textContent='Open sample library';
   }
   $('clearRecent').disabled=false;
-  $('recentUndo').hidden=false;
+  const cards=tiHome.querySelector('.cards');
+  cards.replaceChildren();cards.classList.remove('removing');
+  previewClear.disabled=false;previewClear.dataset.undo='1';previewClear.textContent='Undo';
+  const resetPreview=()=>{delete previewClear.dataset.undo;previewClear.textContent='Clear';previewClear.hidden=!lastRecent;$('recentUndo').hidden=true};
+  $('recentUndo').hidden=false;status();
   $('undoRecent').onclick=()=>{
    if(!setRecentThrough(previous))return;
-   clearTimeout(undoRecentTimer);$('recentUndo').hidden=true;status()
+   clearTimeout(undoRecentTimer);resetPreview();status()
   };
-  undoRecentTimer=setTimeout(()=>{$('recentUndo').hidden=true},8000);
+  undoRecentTimer=setTimeout(resetPreview,8000);
  },120);
 };
 function daily(rows){

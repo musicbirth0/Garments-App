@@ -105,25 +105,52 @@ function titanium(host,markup){
 .t0{--sw:#2374fb;--bg:linear-gradient(150deg,#eef5ff,#c6dcff 34%,#f6f9ff 72%,#d6e4f9);--fg:#112445;--sub:#516581;--accent:#1262e7;--fill:#1467f8;--paper:#ffffffb5;--line:#ffffffed;--radius:6cqw;--pale:#e3efff}.appbar{padding:2cqw 5.2cqw 3.4cqw}.brand{font-weight:760;font-size:5.4cqw;letter-spacing:-.05em;gap:2cqw}.brand svg{color:var(--accent);width:7.6cqw}.circle{border-radius:50%;width:10cqw;height:10cqw;background:var(--paper);border:1px solid var(--line);position:relative}.circle.dot:after{position:absolute;content:'';width:2cqw;height:2cqw;background:var(--accent);border-radius:50%;top:1.7cqw;right:2cqw}h1,h2,p{margin:0}h1{font-size:7.3cqw;line-height:1.13;letter-spacing:-.055em;font-weight:740}p,small{font-size:3.65cqw;color:var(--sub);line-height:1.4;display:block;margin-top:1.2cqw}h2{font-size:4.9cqw;font-weight:700;letter-spacing:-.035em}.greet{margin:1cqw 0 5cqw}.hero{width:100%;height:43cqw;position:relative;overflow:hidden;border-radius:var(--radius);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3cqw;text-align:left;padding:5cqw;isolation:isolate}.hero b{font-size:6.6cqw;letter-spacing:-.05em;line-height:1.04}.hero .plus{display:grid;place-items:center;width:10cqw;height:10cqw;border-radius:50%;background:var(--fill);color:white}.t0 .hero{background:linear-gradient(115deg,#fff,#ffffff42),#c7d5ee;border:1px solid #fff;box-shadow:0 3cqw 6cqw #174f9e13}.art{background-image:url(garments.webp);background-size:202% 202%;background-position:var(--pos);border-radius:3.5cqw;aspect-ratio:1;display:block;flex:none}.hero .art{position:absolute;right:0;top:0;height:100%;width:51%;border-radius:0;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 21%);mix-blend-mode:multiply}.shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:2.2cqw;margin:3cqw 0 5cqw}.shortcuts button{background:var(--paper);border:1px solid var(--line);border-radius:calc(var(--radius)*.75);height:24cqw;gap:2.2cqw;font-size:3.65cqw;flex-direction:column;font-weight:620}.shortcuts svg{font-size:5cqw;color:var(--accent)}.stat{margin:3cqw 0 5cqw;background:var(--paper);padding:4cqw 2cqw;border:1px solid var(--line);border-radius:var(--radius);gap:0}.stat button{flex:1;display:block;font-weight:740;font-size:6.5cqw;letter-spacing:-.05em}.stat button+button{border-left:1px solid var(--line)}.stat small{letter-spacing:0;font-weight:510;font-size:3.4cqw}.stat button:last-child{color:var(--accent)}.link{color:var(--accent);font-size:3.65cqw;font-weight:650}.recent{margin:5cqw 0 3cqw}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5cqw}.cards button{display:block;text-align:left;font-size:3.6cqw;font-weight:660}.cards .art{margin-bottom:1.8cqw}.cards button small{font-size:3.2cqw;margin-top:.6cqw}nav{gap:0;background:var(--paper);border-top:1px solid var(--line);padding:2.6cqw 1cqw 5.7cqw;position:relative}nav:after{display:none;content:'';width:30%;height:1cqw;position:absolute;bottom:1.7cqw;left:35%;background:var(--fg);opacity:.8;border-radius:1cqw}nav button{width:20%;font-size:3.35cqw;color:var(--sub);font-weight:560;flex-direction:column;gap:1.2cqw}nav button svg{width:6.3cqw;height:6.3cqw}nav button.active{color:var(--accent);font-weight:740}.t0 nav{margin:0 3cqw 3cqw;border-radius:9cqw;background:#ffffffdc;border:1px solid white;padding:2.8cqw .5cqw;box-shadow:0 1cqw 5cqw #3466aa22}.t0 nav:after{display:none;display:none}.t0 nav .active svg{background:var(--pale);border-radius:3cqw;width:12cqw}
 .t0 .hero{height:38cqw}.t0 .shortcuts button{height:20cqw}.t0 .stat{padding:2.7cqw 1cqw;margin:2cqw 0}.t0 .recent{margin:3cqw 0 2cqw}.t0 .shortcuts{margin:2.7cqw 0}.t0 .hero .art{width:45%}:host{display:block;container-type:inline-size}
 .t0{font:500 4.35cqw Inter,system-ui;color:var(--fg);letter-spacing:-.022em}
-:host-context(body:not(.light)) .t0,.t0.dark{--fg:#edf5ff;--sub:#b7cde9;--paper:#203551dd;--line:#ffffff2f;--accent:#86b8ff;--pale:#244573}
+.t0.dark{--fg:#edf5ff;--sub:#b7cde9;--paper:#203551dd;--line:#ffffff2f;--accent:#86b8ff;--pale:#244573}
 .dark .hero{background:#203551;border-color:var(--line)}.dark .hero .art{mix-blend-mode:normal}
 .appbar{padding-top:3.4cqw}.inner{padding:1.8cqw 5cqw 5cqw}.cards img{width:100%;object-fit:cover}
 .cards button{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t0 nav{margin-bottom:calc(2cqw + env(safe-area-inset-bottom))}
 nav button.hover{color:var(--accent);transform:translateY(-3px)}h1{overflow-wrap:anywhere}
+
+[hidden]{display:none!important}
+.t0{--tint:linear-gradient(145deg,#ffffffed,#edf6ffd4 60%,#ffffff9c);--depth:inset 0 1px 1px #ffffffc9,inset 0 -1px 2px #6099dc20,0 5px 12px -5px #153b8040}
+.t0.dark{--tint:linear-gradient(145deg,#44658bc9,#1c3658df 60%,#152945d6);--depth:inset 0 1px 1px #ffffff38,inset 0 -1px 2px #07142a62,0 7px 15px -5px #02091980}
+.t0 :is(.stat,.shortcuts button,.circle,.net,nav){background:var(--tint);box-shadow:var(--depth);border:1px solid var(--line)}
+.t0 nav{box-shadow:var(--depth),0 9px 21px -8px #0a265c55}
+.t0 nav .active svg{background:linear-gradient(#509aff,#1259dd);color:white;box-shadow:inset 0 1px 2px #ffffff9c,0 3px 6px #1352b24a;transform:translateY(-2px)}
+.t0 nav button svg{transition:transform .11s}
+.t0 .hero{box-shadow:var(--depth)}
+.appbar{gap:2cqw}.brand{margin-right:auto;font-size:min(5cqw,22px);white-space:nowrap}
+.appbar .circle,.appbar .mode{width:clamp(36px,10cqw,44px);height:clamp(36px,10cqw,44px);flex:none;border-radius:50%;background:var(--tint);box-shadow:var(--depth);border:1px solid var(--line)}
+.appbar .mode svg{width:1.25em;height:1.25em}
+.net{padding:7px 9px;border-radius:25px;font-size:clamp(11px,3.2cqw,14px);font-weight:620;gap:5px}
+.net:before{content:"";background:#21b581;width:7px;height:7px;border-radius:50%}.net.off:before{background:#e55b67}
+.recent h2{margin-right:auto}.recent button.link{min-height:38px}.cards{transition:opacity .11s,transform .11s}.cards.removing{opacity:0;transform:translateY(-5px)}
+@container(max-width:350px){.brand{font-size:4.7cqw}.net{padding:6px}.recent h2{font-size:4.4cqw}}
 </style><div class="t0">${markup}</div>`;
  root.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
  return root
 }
-const tiHome=titanium($('tiHome'),`<div class="spread appbar"><div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1 3 3v2L2 17q-1 2 1 2h18q2 0 1-2l-10-6"/></svg> Cloth O Fit</div><button class="circle" aria-label="Notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7M10 21h4"/></svg></button></div>
+const tiHome=titanium($('tiHome'),`<div class="spread appbar"><div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1 3 3v2L2 17q-1 2 1 2h18q2 0 1-2l-10-6"/></svg> Cloth O Fit</div><button class="net" data-go="masters">Online</button><button class="mode" aria-label="Switch theme"></button><button class="circle" aria-label="Notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7M10 21h4"/></svg></button></div>
 <div class="inner"><div class="greet"><h1></h1><p></p></div>
 <button class="hero" data-go="sample"><span class="plus"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg></span><b>Create<br>sample</b><span class="art" style="--pos:0 0"></span></button>
-<div class="shortcuts"><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="barcode"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M6 5v14M10 5v14M12 5v14M17 5v14M21 5v14"/></svg>Barcode</button><button data-go="masters"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5l-2 3m0-5v5h5m-5 4a8 8 0 0 0 14 5l2-3m0 5v-5h-5"/></svg>Sync</button></div><div class="stat"><button><span>0</span><small>Samples</small></button><button><span>0</span><small>Vendors</small></button><button><span>0</span><small>Pending</small></button></div><div class="recent spread"><h2>Recent samples</h2><button class="link" data-go="library">View all</button></div><div class="cards"></div></div>`),tiBar=titanium($('tiBar'),`<nav><button data-go="home"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>Home</button><button data-go="sample"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>Create</button><button data-go="library"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v13H4zM2 3h20v5H2zM9 12h6"/></svg>Samples</button><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h8m4 0h6M3 18h3m4 0h11M3 12h12m4 0h2M11 4h4v4h-4zM6 16h4v4H6zM15 10h4v4h-4z"/></svg>Settings</button></nav>`);
+<div class="shortcuts"><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="barcode"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M6 5v14M10 5v14M12 5v14M17 5v14M21 5v14"/></svg>Barcode</button><button data-go="masters"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-5l-2 3m0-5v5h5m-5 4a8 8 0 0 0 14 5l2-3m0 5v-5h-5"/></svg>Sync</button></div><div class="stat"><button><span>0</span><small>Samples</small></button><button><span>0</span><small>Vendors</small></button><button><span>0</span><small>Pending</small></button></div><div class="recent spread"><h2>Recent samples</h2><button class="link clear" hidden>Clear</button><button class="link" data-go="library">View all</button></div><div class="cards"></div></div>`),tiBar=titanium($('tiBar'),`<nav><button data-go="home"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>Home</button><button data-go="sample"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>Create</button><button data-go="library"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v13H4zM2 3h20v5H2zM9 12h6"/></svg>Samples</button><button data-go="scan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12"/></svg>Scan</button><button data-go="settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h8m4 0h6M3 18h3m4 0h11M3 12h12m4 0h2M11 4h4v4h-4zM6 16h4v4H6zM15 10h4v4h-4z"/></svg>Settings</button></nav>`);
 tiHome.querySelector('h2').innerHTML='<button aria-label="Recent sample activity" style="font:inherit;letter-spacing:inherit">Recent samples</button>';
 tiHome.querySelector('h2 button').onclick=()=>{const panel=$('activityPanel');panel.hidden=!panel.hidden;panel.open=!panel.hidden;if(panel.open)panel.scrollIntoView({block:'nearest'})};
+tiHome.querySelector('.mode').onclick=()=>$('theme').click();
+const previewClear=tiHome.querySelector('.clear');
+previewClear.onclick=()=>$(previewClear.dataset.undo?'undoRecent':'clearRecent').click();
+function networkState(){
+ for(const b of [tiHome.querySelector('.net'),$('networkState')]){
+  b.classList.toggle('off',!navigator.onLine);
+  b.textContent=navigator.onLine?'Online':'Offline'
+ }
+}
+window.addEventListener('online',networkState);window.addEventListener('offline',networkState);window.addEventListener('pageshow',networkState);networkState();
 tiHome.querySelector('.circle').onclick=()=>$('bell').click();
 tiHome.querySelectorAll('.stat button').forEach((b,i)=>b.onclick=()=>i===2?go('masters'):libraryOpen(false,$('period').value));
 function tiUpdate(recent){
  const q=s=>tiHome.querySelector(s);
+ if(!previewClear.dataset.undo)previewClear.hidden=!recent.length;
  q('h1').textContent=cfg.name?'Hello, '+cfg.name:'Hello';
  q('.greet p').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
  q('.circle').classList.toggle('dot',Number($('countPending').textContent)>0);
@@ -137,6 +164,7 @@ function tiUpdate(recent){
  }));
 }
 function go(id,back=false){
+ if(itemSheet.open)itemSheet.close();
  if(!back&&id!==currentPage){if(id==='home')trail=[];else trail=[...trail.filter(x=>x!==currentPage),currentPage].slice(-10)}
  if(currentPage==="settings"){stopSetup();$('connectionEdit').open=false;$('profileEdit').hidden=true;}if(id==="settings"){$('settingsFind').value="";filterSettings();scrollPositions.settings=0;}if(currentPage==="sample"){if(pickerState)closePicker();flushDraft()}if(currentPage==="barcode"){stopLive();++searchToken;if(pickerState?.facet)closePicker()}++filterRequest;const scan=id==="scan";if(scan)id="barcode";if(!$(id))return;scrollPositions[currentPage]=document.querySelector("main").scrollTop;currentPage=id;document.body.dataset.screen=id;$('openCamera').hidden=id!=='barcode';if(id==='barcode'){renderSearch();if(!scan)warmChoices()}document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter')});$(id).classList.add('enter');tiBar.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===(scan?'scan':['masters'].includes(id)?'settings':id)));$('pageTitle').textContent=({home:'Cloth O Fit',sample:'Create Sample',barcode:'Barcode Master',library:'Samples',masters:'Sync Centre',settings:'Settings'})[id];$('logo').hidden=id!=='home';$('subtitle').hidden=id!=='home';$('back').hidden=id==='home';$('back').innerHTML=id==='settings'?settingsIcon:backIcon;$('theme').hidden=id==='settings';$('notifications').hidden=true;document.querySelector("main").scrollTop=scan?0:(scrollPositions[id]||0);if(scan)$('scanner').click();if(id==='library')displayRange();if(id==='library'&&db)renderSamples().catch(e=>notice('Samples unavailable: '+e.message));if(id==='home'||id==='masters')status().catch(e=>notice('Storage: '+e.message))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -151,6 +179,9 @@ function theme(){let light=cfg.mode==='Light'||cfg.mode==='Adaptive'&&new Date()
  for(const shadow of [tiBar,tiHome])shadow.querySelector('.t0').classList.toggle('dark',!light);
  if(root)root.dataset.appearance=light?'light':'dark';
  const meta=document.querySelector('meta[name=theme-color]');
+ const mode=tiHome.querySelector('.mode');
+ mode.setAttribute('aria-label',light?'Switch to dark mode':'Switch to light mode');
+ mode.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">'+(light?'<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>')+'</svg>';
  const tint=light?'#eef5ff':'#111c31';
  if(meta.content!==tint)meta.content=tint;
  try{if(localStorage.getItem('cloth.appearance')!==cfg.mode)localStorage.setItem('cloth.appearance',cfg.mode)}catch{}}
@@ -719,7 +750,37 @@ $('prevResults').onclick=()=>renderSearch(resultPage-1);
 $('nextResults').onclick=()=>renderSearch(resultPage+1);
 $('refine').onclick=()=>{$('refinements').hidden=!$('refinements').hidden};
 $('find').oninput=()=>{if(recentCodes.includes(barcodeFilters.code)){delete barcodeFilters.code;paintFilters()}renderSearch()};
-function renderSearch(page=0){
+const itemSheet=document.createElement('dialog');
+itemSheet.id='itemSheet';itemSheet.setAttribute('aria-labelledby','itemSheetTitle');document.body.append(itemSheet);
+let activeRecord=null;
+itemSheet.onclose=()=>{activeRecord=null};
+function itemDetails(record,page=0,focusField=null){
+ activeRecord=record;
+ const priority=['barcode','itemcode','category1','category2','mrp','standardrate','vendor','department','section','division'];
+ const rank=k=>priority.includes(k)?priority.indexOf(k):99;
+ const fields=Object.entries(record).filter(([k,v])=>trim(v)&&!(k==='code'&&[record.barcode,record.itemcode].includes(v))).sort(([a],[b])=>rank(a)-rank(b));
+ const limit=2*Math.max(1,Math.min(12,Math.floor((innerHeight-184)/46)));
+ const pages=Math.max(1,Math.ceil(fields.length/limit));
+ page=Math.min(page,pages-1);
+ const title=el('strong',focusField?focusField[0]:'Item details');title.id='itemSheetTitle';
+ const close=el('button',focusField?'Back':'Close');close.onclick=()=>focusField?itemDetails(record,page):itemSheet.close();
+ const top=el('div',undefined,'sheetTop');top.append(title,close);
+ const grid=el('div',undefined,'itemGrid');
+ if(focusField)grid.append(el('p',focusField[1]));
+ else for(const [key,value] of fields.slice(page*limit,(page+1)*limit)){
+  const b=el('button'),name=key.replaceAll('_',' ');
+  b.append(el('small',name),el('b',value));b.onclick=()=>itemDetails(record,page,[name,value]);grid.append(b)
+ }
+ itemSheet.replaceChildren(top,grid);
+ if(pages>1&&!focusField){
+  const footer=el('div',undefined,'sheetTop'),prev=el('button','Previous'),next=el('button','Next');
+  prev.disabled=!page;next.disabled=page+1>=pages;prev.onclick=()=>itemDetails(record,page-1);next.onclick=()=>itemDetails(record,page+1);
+  footer.append(prev,el('span',(page+1)+' / '+pages),next);itemSheet.append(footer)
+ }
+ if(!itemSheet.open)itemSheet.showModal()
+}
+window.addEventListener('resize',()=>{if(itemSheet.open&&activeRecord)itemDetails(activeRecord)});
+function renderSearch(page=0,fromScan=false){
 resultPage=Number.isInteger(page)&&page>0?page:0;
 $('garmentGroup').value=deptFilter;
 $('resultPages').hidden=true;
@@ -728,7 +789,7 @@ const token=++searchToken;setTimeout(async()=>{if(token!==searchToken)return;let
 const icon=el('i',undefined,'garment '+illustration(r));icon.setAttribute('aria-hidden','true');sum.append(icon);
 const label=el('span');label.append(el('b',val(r,'category1')||r.code),document.createTextNode(name),el('small','▥  '+r.code));
 const stock=r.stock??r.currentstock??r.stockqty,known=trim(stock)!==''&&Number.isFinite(Number(stock)),available=Number(stock)>0;
-sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);d.addEventListener('toggle',()=>{if(d.open&&d.children.length===1){const dl=el('dl');for(const [key,value] of Object.entries(r))if(value)dl.append(el('dt',key),el('dd',value));d.append(dl)}});a.append(d);frag.append(a)}$('results').replaceChildren(frag);$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length?'':'No matching items';
+sum.append(label,el('em',known?(available?'In Stock':'Out of Stock'):'•••',known?(available?'available':'empty'):''));d.append(sum);sum.onclick=event=>{event.preventDefault();itemDetails(r)};a.append(d);frag.append(a)}$('results').replaceChildren(frag);if(fromScan&&currentPage==='barcode'){if(matches.length)itemDetails(matches[0]);else{if(itemSheet.open)itemSheet.close();notice('Item not found')}}$('refreshMissing').hidden=matches.length>0;$('resultCount').textContent=!rows.length?'Import or refresh Item Master in Sync Data to see garments.':matches.length?'':'No matching items';
 $('resultPages').hidden=!resultPage&&matches.length<=200;
 $('prevResults').disabled=!resultPage;$('nextResults').disabled=matches.length<=200;
 $('resultRange').textContent=(resultPage*200+1)+'–'+(resultPage*200+Math.min(200,matches.length));
@@ -1090,7 +1151,7 @@ function stopLive(){
 }
 function useCode(code){
  for(const key of Object.keys(barcodeFilters))delete barcodeFilters[key];
- $('find').value='';deptFilter='All';barcodeFilters.code=code;paintFilters();renderSearch();
+ $('find').value='';deptFilter='All';barcodeFilters.code=code;paintFilters();renderSearch(0,true);
  $('lastRead').textContent='Latest · '+code;
  recentCodes=[code,...recentCodes.filter(v=>v!==code)].slice(0,30);
  $('scanHistory').replaceChildren(...recentCodes.map(v=>{const b=el('button',v);b.onclick=()=>useCode(v);return b}));
@@ -1137,7 +1198,7 @@ $('scanImage').onchange=async()=>{
   const code=await readCode(img);if(!code)throw Error('No readable barcode');useCode(code);
  }catch(e){notice(e.message)}finally{URL.revokeObjectURL(url);$('scanImage').value=''}
 };
-$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>83){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.5.0 is up to date')}}catch(e){notice('Update unavailable offline')}};
+$('back').onclick=()=>go(trail.pop()||'home',true);$('bell').onclick=()=>{$('notifications').hidden=!$('notifications').hidden};$('headerRefresh').onclick=()=>{$('refresh').click();go('masters')};$('masterSync').onclick=sync;$('checkWebUpdate').onclick=async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update();const response=await fetch('../update.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Version unavailable');const release=await response.json();if(!Number.isInteger(release.versionCode))throw Error('Invalid version');if(release.versionCode>84){notice('New version '+release.versionName+' available. Save your work and reopen the app.')}else{notice('Cloth O Fit 4.5.1 is up to date')}}catch(e){notice('Update unavailable offline')}};
 function clock(){let n=new Date,h=n.getHours();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('today').textContent=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'short'});$('salute').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,'}clock();setInterval(clock,30000);
 // Native button clicks remain the primary navigation mechanism.
 // Capture only after an intentional horizontal drag; never capture an ordinary tap.
@@ -1258,6 +1319,8 @@ $('clearRecent').onclick=()=>{
  const previous=recentThrough;
  if(!setRecentThrough(lastRecent))return;
  $('clearRecent').disabled=true;
+ previewClear.disabled=true;
+ tiHome.querySelector('.cards').classList.add('removing');
  $('latest').classList.add('sweeping');
  clearTimeout(undoRecentTimer);
  setTimeout(()=>{
@@ -1267,12 +1330,16 @@ $('clearRecent').onclick=()=>{
    $('recentLabel').textContent='Open sample library';
   }
   $('clearRecent').disabled=false;
-  $('recentUndo').hidden=false;
+  const cards=tiHome.querySelector('.cards');
+  cards.replaceChildren();cards.classList.remove('removing');
+  previewClear.disabled=false;previewClear.dataset.undo='1';previewClear.textContent='Undo';
+  const resetPreview=()=>{delete previewClear.dataset.undo;previewClear.textContent='Clear';previewClear.hidden=!lastRecent;$('recentUndo').hidden=true};
+  $('recentUndo').hidden=false;status();
   $('undoRecent').onclick=()=>{
    if(!setRecentThrough(previous))return;
-   clearTimeout(undoRecentTimer);$('recentUndo').hidden=true;status()
+   clearTimeout(undoRecentTimer);resetPreview();status()
   };
-  undoRecentTimer=setTimeout(()=>{$('recentUndo').hidden=true},8000);
+  undoRecentTimer=setTimeout(resetPreview,8000);
  },120);
 };
 function daily(rows){

@@ -97,9 +97,9 @@ object ComposeWorkspace {
         activity.setContent {
             val screen=session.screen
             MaterialTheme(colorScheme = if(screen.light) lightColorScheme(
-                primary=Color(0xFF1262E7), onPrimary=Color.White, background=Color(0xFFEEF5FF), surface=Color(0xFFF6F9FF), onSurface=Color(0xFF112445), surfaceVariant=Color(0xFFE3EFFF),secondaryContainer=Color(0xFFF4DFC1),onSecondaryContainer=Color(0xFF382513),secondary=Color(0xFF1262E7),surfaceContainer=Color(0xFFF6F9FF),onSurfaceVariant=Color(0xFF60564E),outline=Color(0xFF938374)
+                primary=Color(0xFF1262E7), onPrimary=Color.White, background=Color(0xFFEEF5FF), surface=Color(0xFFF6F9FF), onSurface=Color(0xFF112445), surfaceVariant=Color(0xFFE3EFFF),secondaryContainer=Color(0xFFDCEBFF),onSecondaryContainer=Color(0xFF112445),secondary=Color(0xFF1262E7),surfaceContainer=Color(0xFFF6F9FF),onSurfaceVariant=Color(0xFF516581),outline=Color(0xFF6686B5)
             ) else darkColorScheme(
-                primary=Color(0xFF86B8FF), onPrimary=Color(0xFF112445), background=Color(0xFF101B30), surface=Color(0xFF1B2E49), onSurface=Color(0xFFF1F7FF), surfaceVariant=Color(0xFF233B59),secondaryContainer=Color(0xFF594328),onSecondaryContainer=Color(0xFFFFE2B8),secondary=Color(0xFF86B8FF),surfaceContainer=Color(0xFF332F2D),onSurfaceVariant=Color(0xFFDED5CE),outline=Color(0xFFA99E91)
+                primary=Color(0xFF86B8FF), onPrimary=Color(0xFF112445), background=Color(0xFF101B30), surface=Color(0xFF1B2E49), onSurface=Color(0xFFF1F7FF), surfaceVariant=Color(0xFF233B59),secondaryContainer=Color(0xFF254671),onSecondaryContainer=Color(0xFFE3EFFF),secondary=Color(0xFF86B8FF),surfaceContainer=Color(0xFF1B2E49),onSurfaceVariant=Color(0xFFB7CDE9),outline=Color(0xFF7897C0)
             )) {
                 ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily=tiFont)){Workspace(activity,screen.page,screen.light,screen.revision,session.sync,screen.ribbon,session.notices)}
             }
@@ -112,9 +112,9 @@ object ComposeWorkspace {
     return this.graphicsLayer{scaleX=scale.value;scaleY=scale.value}
 }
 private val Champagne=Color(0xFF96C0FF)
-private val Pearl=Color(0xFFE8E5E3)
+private val Pearl=Color(0xFFEAF3FF)
 private val BubbleInk=Color(0xFF112445)
-private val BubbleRim=Color(0x46FFE1BA)
+private val BubbleRim=Color(0x4695BDFF)
 @Composable private fun Modifier.bubble(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp)).background(Graphite)
 @Composable private fun Modifier.bubbleFill(radius:Int):Modifier=if(LocalLight.current)this else this.bubble(radius)
 @Composable private fun TactileGlyph(icon:ImageVector,description:String?=null,tint:Color=MaterialTheme.colorScheme.primary,size:Int=20){
@@ -153,7 +153,7 @@ private val FieldShape=RoundedCornerShape(14.dp)
         }
     }
 }
-private fun Modifier.tabShadow(radius:Int):Modifier=this.clip(RoundedCornerShape(radius.dp))
+private fun Modifier.tabShadow(radius:Int):Modifier=this.shadow(3.dp,RoundedCornerShape(radius.dp))
 private data class Nav(val page:String,val title:String,val icon:ImageVector)
 private val tiFont=androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.titanium_inter))
 @Composable private fun TiIcon(i:Int,tint:Color,n:Int){
@@ -209,7 +209,7 @@ private val LocalLight=compositionLocalOf{false}
                         quadraticBezierTo(x-hw-wrinkle,y,x-hw,y-hh*.75f);close()
                     }
                     drawPath(cloth,Brush.linearGradient(listOf(Color(0xFF2374FB),Color(0xFFC6DCFF),Color(0xFF1262E7)),start=Offset(x-hw,y-hh),end=Offset(x+hw,y+hh)))
-                    drawPath(cloth,Color(0xFFECE0F3).copy(alpha=.7f),style=Stroke(1.2.dp.toPx()))
+                    drawPath(cloth,Color(0xFFDBEBFF).copy(alpha=.7f),style=Stroke(1.2.dp.toPx()))
                     for(i in 0..5){
                         val q=i/5f
                         val p=Path().apply{moveTo(x-hw*.88f,y-hh*.60f+q*hh*1.30f);cubicTo(x-hw*.38f,y-hh*.7f+q*hh*1.30f+wrinkle,x+hw*.38f,y-hh*.5f+q*hh*1.30f-wrinkle,x+hw*.87f,y-hh*.60f+q*hh*1.30f)}
@@ -219,15 +219,15 @@ private val LocalLight=compositionLocalOf{false}
                         val side=hw*(.20f+.10f*fold)
                         val left=Path().apply{moveTo(x-hw,y-hh*.75f);lineTo(x-hw+side*fold,y-hh*.62f);lineTo(x-hw+side*fold,y+hh*.67f);lineTo(x-hw*.88f,y+hh*.75f);close()}
                         val right=Path().apply{moveTo(x+hw,y-hh*.75f);lineTo(x+hw-side*fold,y-hh*.62f);lineTo(x+hw-side*fold,y+hh*.67f);lineTo(x+hw*.88f,y+hh*.75f);close()}
-                        drawPath(left,Color(0xFF543777).copy(alpha=.28f*fold))
-                        drawPath(right,Color(0xFF543777).copy(alpha=.28f*fold))
+                        drawPath(left,Color(0xFF285197).copy(alpha=.28f*fold))
+                        drawPath(right,Color(0xFF285197).copy(alpha=.28f*fold))
                         drawLine(Color.White.copy(alpha=.45f*fold),Offset(x-hw+side*fold,y-hh*.60f),Offset(x-hw+side*fold,y+hh*.60f),1.2.dp.toPx())
                         drawLine(Color.White.copy(alpha=.45f*fold),Offset(x+hw-side*fold,y-hh*.60f),Offset(x+hw-side*fold,y+hh*.60f),1.2.dp.toPx())
                     }
                     val stitching=phase(.58f,.97f)
                     if(t>=.58f){
                         val sy=y+hh*.49f;val sx=x-hw*.72f;val length=hw*1.44f
-                        drawLine(Color(0xFF553A73).copy(alpha=.24f),Offset(sx,sy),Offset(sx+length,sy),1.dp.toPx())
+                        drawLine(Color(0xFF3966A6).copy(alpha=.24f),Offset(sx,sy),Offset(sx+length,sy),1.dp.toPx())
                         for(i in 0 until 19){
                             val pos=i/19f
                             if(pos<stitching){
@@ -246,8 +246,8 @@ private val LocalLight=compositionLocalOf{false}
                 }
                 val reveal=((timeline.value-.45f)/.15f).coerceIn(0f,1f)
                 Column(Modifier.fillMaxWidth(.66f).graphicsLayer{alpha=reveal;translationY=(1f-reveal)*10.dp.toPx()},horizontalAlignment=Alignment.CenterHorizontally){
-                    Text("WELCOME",fontSize=10.sp,letterSpacing=3.sp,color=Color(0xFF392450))
-                    Text(name,fontSize=24.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis,color=Color(0xFF30203F))
+                    Text("WELCOME",fontSize=10.sp,letterSpacing=3.sp,color=Color(0xFF112445))
+                    Text(name,fontSize=24.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis,color=Color(0xFF112445))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -315,15 +315,15 @@ private val LocalLight=compositionLocalOf{false}
             Scaffold(
                 topBar={Column{
                     val main=page=="Home"||page=="More"
-                    if(page=="New Sample")SampleHeader{a.backPage()}
+                    if(page=="New Sample")SampleHeader(a){a.backPage()}
                     else Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        if(page=="Home")TiIcon(5,brass(),29)
+                        if(page=="Home")TiIcon(5,brass(),24)
                         else if(main)StudioMark(5,28)
                         else IconButton(onClick={a.backPage()}){Icon(Icons.Default.ArrowBack,"Back")}
                         Spacer(Modifier.width(7.dp))
                         if(page=="Home")Box(Modifier.weight(1f)){
                             val thread=brass()
-                            Text("Cloth O Fit",fontWeight=FontWeight.Bold,fontSize=22.sp,modifier=Modifier.drawWithCache{
+                            Text("Cloth O Fit",maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold,fontSize=if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<365)15.sp else 19.sp,modifier=Modifier.drawWithCache{
                                 val step=7.dp.toPx()
                                 val y=size.height+2.dp.toPx()
                                 onDrawWithContent{
@@ -341,10 +341,14 @@ private val LocalLight=compositionLocalOf{false}
                                     }
                                 }
                             })
-                        }else Text(when(page){"More"->"Settings";"New Sample"->"Create Sample";"Scan"->"Scan barcode";"Barcode"->"Barcode Master";"Masters"->"Sync Centre";else->page},Modifier.weight(1f),textAlign=if(main)TextAlign.Start else TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=if(main)22.sp else 19.sp)
-                        if(page=="Home")NotificationDropdown(a,light,sync.value)
+                        }else Text(when(page){"More"->"Settings";"New Sample"->"Create Sample";"Scan"->"Scan barcode";"Barcode"->"Barcode Master";"Masters"->"Sync Centre";else->page},Modifier.weight(1f),textAlign=if(main)TextAlign.Start else TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=if(main)20.sp else 17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        NetworkChip(a)
+                        if(page=="Home"){
+                            CompactHeaderButton(light,"Switch theme",{a.action("theme")}){ThemeGlyph(light)}
+                            NotificationDropdown(a,light,sync.value)
+                        }
                         else if(page=="Barcode")IconButton(onClick={a.navigate("Scan")}){NavArtwork(2,studioInk())}
-                        else Spacer(Modifier.width(48.dp))
+                        else Spacer(Modifier.width(2.dp))
                     }
                     if(sync.value.active)LinearProgressIndicator(progress={sync.value.percent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth().height(2.dp))
                 }},
@@ -378,10 +382,10 @@ private val LocalLight=compositionLocalOf{false}
                 val message=rememberUpdatedState(island)
                 var last by remember{mutableStateOf(island)}
                 if(message.value.isNotBlank())SideEffect{last=message.value}
-                Row(Modifier.widthIn(max=390.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF191716))
-                    .border(1.dp,Color(0xFF635447),RoundedCornerShape(26.dp)).clickable{island=""}.padding(horizontal=18.dp,vertical=11.dp),
+                Row(Modifier.widthIn(max=390.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF101B30))
+                    .border(1.dp,Color(0xFF425D82),RoundedCornerShape(26.dp)).clickable{island=""}.padding(horizontal=18.dp,vertical=11.dp),
                     verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(8.dp).background(if(island.contains("saved")||island.contains("uploaded"))Color(0xFF80D7A5)else Color(0xFFFFD694),CircleShape))
+                    Box(Modifier.size(8.dp).background(if(island.contains("saved")||island.contains("uploaded"))Color(0xFF80D7A5)else Color(0xFF86B8FF),CircleShape))
                     Spacer(Modifier.width(10.dp))
                     Text(island.ifBlank{last},color=Color.White,fontSize=14.sp,lineHeight=18.sp,
                         modifier=Modifier.semantics{liveRegion=androidx.compose.ui.semantics.LiveRegionMode.Polite})
@@ -392,8 +396,8 @@ private val LocalLight=compositionLocalOf{false}
 }
 @Composable private fun CompactHeaderButton(light:Boolean,description:String,onClick:()->Unit,content:@Composable ()->Unit){
     // 44dp touch region with a smaller visual button.
-    IconButton(onClick=onClick,modifier=Modifier.size(44.dp).semantics{contentDescription=description}){
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(if(light)Color(0xFFF5E6D2)else Color(0xFF383028)),contentAlignment=Alignment.Center){content()}
+    IconButton(onClick=onClick,modifier=Modifier.size(40.dp).semantics{contentDescription=description}){
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(if(light)Color(0xFFF6FAFF)else Color(0xFF253E62)),contentAlignment=Alignment.Center){content()}
     }
 }
 @Composable private fun ThemeGlyph(light:Boolean){
@@ -402,7 +406,7 @@ private val LocalLight=compositionLocalOf{false}
         val c=center;val r=size.minDimension*.25f
         if(light){
             drawCircle(tint,size.minDimension*.40f)
-            drawCircle(Color(0xFFF8F6FA),size.minDimension*.36f,center=Offset(c.x+size.width*.18f,c.y-size.height*.13f))
+            drawCircle(Color(0xFFF6FAFF),size.minDimension*.36f,center=Offset(c.x+size.width*.18f,c.y-size.height*.13f))
         }else{
             drawCircle(tint,r,style=Stroke(width=1.6.dp.toPx()))
             for(i in 0..7){val theta=i*kotlin.math.PI/4;val x=kotlin.math.cos(theta).toFloat();val y=kotlin.math.sin(theta).toFloat();drawLine(tint,Offset(c.x+x*r*1.35f,c.y+y*r*1.35f),Offset(c.x+x*r*1.85f,c.y+y*r*1.85f),strokeWidth=1.4.dp.toPx())}
@@ -439,8 +443,8 @@ private val LocalLight=compositionLocalOf{false}
     var hover by remember{mutableStateOf(-1)}
     val currentPage by rememberUpdatedState(page)
     BoxWithConstraints(Modifier.navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp).fillMaxWidth()){
-    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=if(light)Color(0xCCFFFFFF)else Color(0xCB172B47)){
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
+    Surface(modifier=Modifier.fillMaxWidth().shadow(10.dp,RoundedCornerShape(34.dp)),shape=RoundedCornerShape(34.dp),border=BorderStroke(1.dp,if(light)PearlEdge else MidnightEdge),color=Color.Transparent){
+        BoxWithConstraints(Modifier.fillMaxWidth().background(if(light)Porcelain else Graphite).padding(horizontal=4.dp,vertical=8.dp).pointerInput(a){
             fun at(x:Float)=(x/(size.width/5f)).toInt().coerceIn(0,4)
             awaitEachGesture{
                 val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -481,11 +485,11 @@ private val LocalLight=compositionLocalOf{false}
                 navs.forEachIndexed{index,n->
                     val active=index==selectedIndex
                     val lifted=index==hover
-                    val lift=animateFloatAsState(if(lifted)-8f else 0f,tween(110,easing=MotionEase),label="lift")
+                    val lift=animateFloatAsState(if(lifted)-8f else if(active)-3f else 0f,tween(110,easing=MotionEase),label="lift")
                     val zoom=animateFloatAsState(if(lifted)1.05f else 1f,tween(110,easing=MotionEase),label="icon lift")
                     Column(Modifier.weight(1f).semantics{selected=active;onClick{if(currentPage!=n.page)a.navigate(n.page);true}}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.size(46.dp,25.dp).background(if(active||lifted)brass().copy(alpha=.12f)else Color.Transparent,RoundedCornerShape(18.dp)),contentAlignment=Alignment.Center){
-                            TiIcon(index,if(active)brass()else studioInk().copy(alpha=.74f),24)
+                        Box(Modifier.graphicsLayer{translationY=lift.value;scaleX=zoom.value;scaleY=zoom.value}.size(46.dp,27.dp).then(if(active||lifted)Modifier.shadow(4.dp,CircleShape).background(Brush.verticalGradient(listOf(Color(0xFF529AFF),Color(0xFF1259DD))),CircleShape).border(1.dp,Color(0x9AFFFFFF),CircleShape)else Modifier),contentAlignment=Alignment.Center){
+                            TiIcon(index,if(active||lifted)Color.White else studioInk().copy(alpha=.74f),24)
                         }
                         Text(n.title,fontSize=11.sp,color=if(active)brass()else studioInk(),fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                     }
@@ -498,7 +502,7 @@ private val LocalLight=compositionLocalOf{false}
         val cell=(maxWidth-8.dp)/5
         val popupWidth=76.dp
         val x=animateFloatAsState(preview.toFloat(),tween(110,easing=MotionEase),label="preview position")
-        Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.tabShadow(17)else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFFFFAFF)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
+        Surface(modifier=Modifier.align(Alignment.TopStart).graphicsLayer{translationX=(4.dp+cell*(x.value+.5f)-popupWidth/2).toPx();translationY=-66.dp.toPx()}.width(popupWidth).height(56.dp).then(if(light)Modifier.tabShadow(17)else Modifier.bubble(17)),shape=RoundedCornerShape(17.dp),color=if(light)Color(0xFFF6F9FF)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)accents[preview].copy(alpha=.7f)else BubbleRim)){
             Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){TiIcon(preview,accents[preview],22);Spacer(Modifier.height(4.dp));Text(navs[preview].title,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=accents[preview])}
         }
     }
@@ -520,7 +524,7 @@ private val LocalLight=compositionLocalOf{false}
 @Composable private fun Section(text:String){Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)}
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){
     val light=LocalLight.current
-    Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=studioInk()),border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
+    Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(light)Color.White.copy(alpha=.82f) else Color.Transparent,contentColor=studioInk()),border=BorderStroke(1.dp,if(light)Color(0xFFBBD3F4) else BubbleRim),modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22))){
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
 }
@@ -627,20 +631,33 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         }
     }
 }
-@Composable private fun SampleHeader(back:()->Unit){
+@Composable private fun NetworkChip(a:MainActivity,onPhoto:Boolean=false){
+    var online by remember(a){mutableStateOf(a.connectedNetwork())}
+    LaunchedEffect(a){while(true){
+        if(a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))online=a.connectedNetwork()
+        kotlinx.coroutines.delay(3000)
+    }}
+    val shape=RoundedCornerShape(50)
+    Row(Modifier.heightIn(min=if(onPhoto)26.dp else 42.dp).clickable{a.navigate("Masters")}.padding(vertical=if(onPhoto)0.dp else 6.dp).background(if(onPhoto)Color(0xBD102340)else studioInk().copy(alpha=.07f),shape).border(1.dp,Color.White.copy(alpha=.32f),shape).padding(horizontal=8.dp,vertical=if(onPhoto)3.dp else 5.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.size(7.dp).background(if(online)Color(0xFF22B880)else Color(0xFFE56464),CircleShape))
+        Spacer(Modifier.width(4.dp))
+        Text(if(online)"Online" else "Offline",fontSize=11.sp,lineHeight=15.sp,fontWeight=FontWeight.SemiBold,color=if(onPhoto)Color.White else studioInk())
+    }
+}
+@Composable private fun SampleHeader(a:MainActivity,back:()->Unit){
     val screen=androidx.compose.ui.platform.LocalConfiguration.current
     val height=when{screen.screenHeightDp<480->44;screen.screenHeightDp<660->55;screen.screenHeightDp<760->70;else->88}
-    val light=LocalLight.current
-    val base=if(light)Color(0xFFF6E9DB)else Color(0xFF211D1D)
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=10.dp).height(height.dp).clip(FieldShape).background(base)){
-        Image(painterResource(R.drawable.silk),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds,alpha=if(light)1f else .15f)
-        Image(painterResource(R.drawable.rack),null,Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.39f),contentScale=ContentScale.Crop,alignment=Alignment.TopCenter)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to base.copy(alpha=.40f),.56f to base.copy(alpha=.96f),.73f to Color.Transparent)))
-        Row(Modifier.align(Alignment.CenterStart).fillMaxWidth(.67f),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick=back){Icon(Icons.Default.ArrowBack,"Back",tint=studioInk())}
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=10.dp).height(height.dp).clip(FieldShape).background(Color(0xFF02040B))){
+        // Anchor at the top and crop the screenshot controls outside the banner.
+        Image(painterResource(R.drawable.ti_jackets),null,Modifier.align(Alignment.TopEnd).fillMaxHeight().aspectRatio(2.05f).graphicsLayer{
+            scaleY=1.21f;transformOrigin=androidx.compose.ui.graphics.TransformOrigin(1f,0f)
+        },contentScale=ContentScale.FillBounds)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xFF02040B),.38f to Color(0xDD02040B),.80f to Color.Transparent)))
+        Row(Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(end=8.dp),verticalAlignment=Alignment.CenterVertically){
+            IconButton(onClick=back){Icon(Icons.Default.ArrowBack,"Back",tint=Color.White)}
             Column{
-                Text("Create Sample",fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,color=studioInk(),fontSize=if(screen.screenWidthDp<365)17.sp else 19.sp,fontWeight=FontWeight.Bold)
-                if(height>=55)Text("Fast Entry",color=studioInk(),fontSize=11.sp,lineHeight=14.sp)
+                Text("Create Sample",fontFamily=tiFont,color=Color.White,fontSize=if(screen.screenWidthDp<365||height<60)16.sp else 19.sp,lineHeight=if(height<60)18.sp else 23.sp,fontWeight=FontWeight.Bold)
+                NetworkChip(a,true)
             }
         }
     }
@@ -707,6 +724,54 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     }
     AndroidView(factory={camera},modifier=modifier)
 }
+@Composable private fun CompactItemDetails(detail:Map<String,String>,dismiss:()->Unit){
+    val fields=remember(detail){
+        val priority=listOf("barcode","itemcode","category1","category2","mrp","standardrate","vendor","department","section","division")
+        detail.entries.filter{it.key!="_lookup_code"&&it.value.isNotBlank()}.sortedBy{
+            val rank=priority.indexOf(it.key.lowercase().replace("_","").replace(" ",""))
+            if(rank<0)100 else rank
+        }
+    }
+    var page by remember(detail){mutableStateOf(0)}
+    var full by remember(detail){mutableStateOf<Pair<String,String>?>(null)}
+    androidx.compose.ui.window.Dialog(onDismissRequest={if(full!=null)full=null else dismiss()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.padding(12.dp).widthIn(max=520.dp).fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=sampleSurface(),contentColor=studioInk(),border=sampleBorder()){
+            BoxWithConstraints(Modifier.padding(horizontal=14.dp,vertical=8.dp)){
+                val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val limit=(((maxHeight.value-125f)/(48f*fontScale)).toInt().coerceIn(1,12))*2
+                val pages=((fields.size+limit-1)/limit).coerceAtLeast(1)
+                val active=page.coerceAtMost(pages-1)
+                Column{
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Text(full?.first?:"Item details",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=18.sp)
+                        TextButton(onClick={if(full!=null)full=null else dismiss()}){Text(if(full!=null)"Back" else "Close")}
+                    }
+                    if(full!=null)Text(full?.second.orEmpty(),Modifier.padding(12.dp))
+                    else{
+                        fields.drop(active*limit).take(limit).chunked(2).forEach{pair->
+                            Row(Modifier.fillMaxWidth()){
+                                pair.forEach{entry->
+                                    val title=entry.key.replace('_',' ')
+                                    Column(Modifier.weight(1f).clickable{full=title to entry.value}.padding(horizontal=5.dp,vertical=5.dp)){
+                                        Text(title,fontSize=11.sp,lineHeight=14.sp,color=brass(),maxLines=1,overflow=TextOverflow.Ellipsis)
+                                        Text(entry.value,fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color=fieldEdge().copy(alpha=.45f))
+                        }
+                        if(pages>1)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                            TextButton(onClick={page=active-1},enabled=active>0){Text("Previous")}
+                            Text("${active+1} / $pages",fontSize=12.sp)
+                            TextButton(onClick={page=active+1},enabled=active+1<pages){Text("Next")}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class,androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun BarcodeWorkspace(a:MainActivity,modifier:Modifier,masterUpdating:Boolean,listState:androidx.compose.foundation.lazy.LazyListState,autoScan:Boolean){
     val filters=remember{mutableStateMapOf<String,String>()}
@@ -793,6 +858,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
             lookup()
         }
     }
+    selected?.let{CompactItemDetails(it){selected=null}}
     LazyColumn(modifier.padding(horizontal=12.dp),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
         item{ModeStrip(listOf("Scan","Browse"),if(autoScan)"Scan" else "Browse"){if((it=="Scan")!=autoScan)a.navigate(if(autoScan)"Barcode" else "Scan")}}
         if(!autoScan)item{
@@ -828,7 +894,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         if(scanning||closing||autoScan)item{
             val light=LocalLight.current
             val shape=RoundedCornerShape(22.dp)
-            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)Color(0xFFE6D9C9)else BubbleRim)){
+            Surface(modifier=Modifier.fillMaxWidth().then(if(light)Modifier.tabShadow(22)else Modifier.bubble(22)),shape=shape,color=if(light)Color.White.copy(alpha=.90f)else Color.Transparent,contentColor=studioInk(),border=BorderStroke(1.dp,if(light)Color(0xFFBBD3F4)else BubbleRim)){
                 BoxWithConstraints(Modifier.fillMaxWidth().height(218.dp).clip(shape)){
                     if(cameraVisible){
                         EmbeddedBarcodeCamera(a,Modifier.fillMaxSize(),torch,onCode={code->
@@ -895,12 +961,6 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         if(error.isNotBlank())item{Panel{Text(error,color=MaterialTheme.colorScheme.error);TextButton(onClick={lookup()}){Text("Retry")}}}
         if(loading&&rows.isEmpty())item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){SkeletonRows()}}
         if(searched&&!loading&&rows.isEmpty()&&error.isBlank())item{Column{if(filters.isEmpty())EmptyState("Item Master is empty","Import or refresh the Item Master.")else EmptyState("Product not found","Try another barcode or refresh your master data.");TextButton(onClick={a.action("refresh")}){Text("Refresh master data")}}}
-        selected?.let{detail->item{
-            Panel{
-                Row(verticalAlignment=Alignment.CenterVertically){Text("Item details",fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));TextButton(onClick={selected=null}){Text("Close")}}
-                detail.forEach{(name,value)->if(name!="_lookup_code"){Row(Modifier.fillMaxWidth().padding(vertical=3.dp)){Text(name.replace('_',' '),Modifier.weight(1f),fontSize=12.sp);Text(value,Modifier.weight(1.2f),fontSize=13.sp,fontWeight=FontWeight.Medium)}}}
-            }
-        }}
         if(selected==null&&(!autoScan||lastRead.isNotBlank()))items(rows.take(200),key={it["_lookup_code"].orEmpty()},contentType={"barcode-result"}){row->
             FastListCard{
                 Surface(onClick={selected=row},color=Color.Transparent,contentColor=studioInk(),modifier=Modifier.fillMaxWidth()){
@@ -921,7 +981,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
                                 else->R.drawable.atelier_hanger
                             }
                         }
-                        Image(painterResource(art),null,Modifier.size(56.dp).background(if(LocalLight.current)Color(0xFFF6E9D6)else Color(0xFF4A3C30),RoundedCornerShape(16.dp)).padding(5.dp))
+                        Image(painterResource(art),null,Modifier.size(56.dp).background(if(LocalLight.current)Color(0xFFE3EFFF)else Color(0xFF233B59),RoundedCornerShape(16.dp)).padding(5.dp),colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(brass(),androidx.compose.ui.graphics.BlendMode.Color))
                         Column(Modifier.weight(1f)){
                             Text(title,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Text(desc,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -998,6 +1058,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
         Row(Modifier.weight(1f).heightIn(min=48.dp).clickable{a.navigate("Samples")},verticalAlignment=Alignment.CenterVertically){
             Text("Recent samples",fontWeight=FontWeight.Bold,fontSize=18.sp)
         }
+        if(hasRecent)TextButton(onClick={prompt=newest},enabled=!clearing){Text("Clear",color=brass())}
         TextButton(onClick={a.navigate("Samples")}){Text("View all",color=brass())}
     }
     if(prompt!=null)AlertDialog(
@@ -1041,10 +1102,10 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
             }
             if(clearing)Box(Modifier.fillMaxWidth(.22f).height(90.dp).graphicsLayer{
                 translationX=size.width*(5.55f*sweep.value-1f)
-            }.background(Brush.horizontalGradient(listOf(Color.Transparent,Color(0xAAFFD582),Color.Transparent))))
+            }.background(Brush.horizontalGradient(listOf(Color.Transparent,Color(0xAA9BD0FF),Color.Transparent))))
         }
     }
-    if(hasRecent)TextButton(onClick={prompt=newest},enabled=!clearing){Text("Clear recent list")}
+
     if(undoTo!=null){
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brass().copy(alpha=.09f)).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
             Text("Recent list cleared",Modifier.weight(1f),fontSize=14.sp)
@@ -1060,8 +1121,7 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     var metrics by remember{mutableStateOf(snapshot.value)}
     var month by remember{mutableStateOf(false)}
     var period by remember{mutableStateOf("All time")}
-    var online by remember{mutableStateOf(a.connectedNetwork())}
-    LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(10000);online=a.connectedNetwork()}}
+    
     LaunchedEffect(month){
         while(true){
             if(a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))a.studioMetrics(month){if(it["range"]==month.toString()){metrics=it;if(month)snapshot.value=it}}
@@ -1087,13 +1147,13 @@ private val firstBrandDraw=java.util.concurrent.atomic.AtomicBoolean(false)
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
         listOf(Triple(3,"Scan","Scan"),Triple(6,"Barcode","Barcode"),Triple(7,"Sync","Masters")).forEach{(i,title,destination)->
             val chip=RoundedCornerShape(17.dp)
-            Column(Modifier.weight(1f).height(78.dp).clip(chip).background(glass).border(1.dp,rim,chip).clickable{a.navigate(destination)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically)){
+            Column(Modifier.weight(1f).height(78.dp).shadow(4.dp,chip).background(if(light)Porcelain else Graphite).border(1.dp,rim,chip).clickable{a.navigate(destination)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically)){
                 TiIcon(i,brass(),28)
                 Text(title,fontWeight=FontWeight.SemiBold,fontSize=14.sp)
             }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal=6.dp).clip(shape).background(glass).border(1.dp,rim,shape).padding(vertical=10.dp)){
+    Column(Modifier.fillMaxWidth().padding(horizontal=6.dp).shadow(4.dp,shape).background(if(light)Porcelain else Graphite).border(1.dp,rim,shape).padding(vertical=10.dp)){
             val start=when(period){"Today"->now.toLocalDate().toString();"Month"->now.toLocalDate().withDayOfMonth(1).toString();else->""}
             val keys=if(period=="Today")listOf("today","vendorsToday","pendingToday")else listOf("samples","rangeVendors","pending")
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -1149,7 +1209,7 @@ private val studioSettings=listOf(
 @Composable private fun SettingsSheet(content:@Composable ColumnScope.()->Unit){
     val shape=RoundedCornerShape(22.dp)
     val light=LocalLight.current
-    Column(Modifier.fillMaxWidth().clip(shape).background(if(light)Porcelain else Graphite)
+    Column(Modifier.fillMaxWidth().shadow(4.dp,shape).background(if(light)Porcelain else Graphite)
         .border(1.dp,if(light)PearlEdge else MidnightEdge,shape).padding(vertical=4.dp)){
         CompositionLocalProvider(LocalContentColor provides studioInk()){content()}
     }
@@ -1375,8 +1435,8 @@ private val studioSettings=listOf(
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(studioInk().copy(alpha=.08f)).padding(3.dp)){
         options.forEach{label->
             val on=value==label
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if(on)brass()else Color.Transparent).semantics{selected=on}.clickable{onPick(label)}.heightIn(min=42.dp),contentAlignment=Alignment.Center){
-                Text(label,fontWeight=FontWeight.SemiBold,fontSize=13.sp,color=if(on){if(LocalLight.current)Color.White else Navy}else studioInk())
+            Box(Modifier.weight(1f).then(if(on)Modifier.shadow(4.dp,RoundedCornerShape(13.dp)).background(Gold)else Modifier.clip(RoundedCornerShape(13.dp))).semantics{selected=on}.clickable{onPick(label)}.heightIn(min=42.dp),contentAlignment=Alignment.Center){
+                Text(label,fontWeight=FontWeight.SemiBold,fontSize=13.sp,color=if(on)Color.White else studioInk())
             }
         }
     }
@@ -1630,7 +1690,7 @@ private fun sizeRank(x:String):Int{
         val gap=when{available<410.dp->2.dp;short->4.dp;tight->5.dp;else->6.dp}
         val grouped=available>=575.dp && !wide && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.2f
         val cellHeight=if(grouped)((available.value-232f-(if(photo==null)0 else 55))/11f).coerceIn(36f,49f).dp else if(short)40.dp else 46.dp
-        val serif=androidx.compose.ui.text.font.FontFamily.Serif
+        val serif=tiFont
         val active=ready&&!saving&&!cutting
         val fieldMap=remember{(fields+Field("Brand","category2",custom=true)).associateBy{it.key}}
         Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal=10.dp,vertical=gap),verticalArrangement=Arrangement.spacedBy(gap)){
@@ -1978,7 +2038,7 @@ private fun sizeRank(x:String):Int{
         }
     }
     val light=LocalLight.current
-    val panel=if(light)Color(0xFB665D65)else Color(0xFB353136)
+    val panel=if(light)Color(0xFB344E73)else Color(0xFB162944)
     val shape=RoundedCornerShape(26.dp)
     Popup(popupPositionProvider=position,onDismissRequest={finish()},
         properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)){
