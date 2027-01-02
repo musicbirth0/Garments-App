@@ -1,1 +1,55 @@
-{"name": "Cloth \u2018O\u2019 Fit", "short_name": "Cloth O Fit", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#eef5ff", "theme_color": "#eef5ff", "icons": [{"src": "studio_mark.png", "sizes": "256x256", "type": "image/png"}], "shortcuts": [{"name": "Create Sample", "url": "./?open=sample", "icons": [{"src": "studio_mark.png", "sizes": "256x256", "type": "image/png"}]}, {"name": "Scan Barcode", "url": "./?open=scan", "icons": [{"src": "studio_mark.png", "sizes": "256x256", "type": "image/png"}]}]}
+{
+  "name": "Cloth \u2018O\u2019 Fit",
+  "short_name": "Cloth O Fit",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef5ff",
+  "theme_color": "#eef5ff",
+  "icons": [
+    {
+      "src": "titanium-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "titanium-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "titanium-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Create Sample",
+      "url": "./?open=sample",
+      "icons": [
+        {
+          "src": "titanium-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "Scan Barcode",
+      "url": "./?open=scan",
+      "icons": [
+        {
+          "src": "titanium-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
+    }
+  ]
+}

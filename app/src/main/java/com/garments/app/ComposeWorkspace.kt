@@ -317,7 +317,7 @@ private val LocalLight=compositionLocalOf{false}
                     val main=page=="Home"||page=="More"
                     if(page=="New Sample")SampleHeader(a){a.backPage()}
                     else Row(Modifier.fillMaxWidth().statusBarsPadding().height(55.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        if(page=="Home")TiIcon(5,brass(),24)
+                        if(page=="Home")Image(painterResource(R.drawable.cloth_titanium_mark),null,Modifier.size(29.dp).clip(RoundedCornerShape(8.dp)))
                         else if(main)StudioMark(5,28)
                         else IconButton(onClick={a.backPage()}){Icon(Icons.Default.ArrowBack,"Back")}
                         Spacer(Modifier.width(7.dp))
